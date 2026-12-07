@@ -10,6 +10,7 @@ frame time on screen) needs a Portfolio wrapper and comes on its own branch.
 | Item | Value |
 | --- | --- |
 | Devkit | trapexit/3do-devkit at `e997dc336ec7173126203c7107af02ed0577cc4f`, in the container image only (`/opt/3do-devkit`) |
+| Image tag | `micropolis-3do-build:ref-71419f5-dk-e997dc3`: the upstream reference commit plus the devkit commit |
 | Compiler | Norcroft ARM C vsn 4.91 (ARM Ltd SDT2.51) **build 130**, native Linux i386 |
 | Flags | The devkit's release flags: `-O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 -apcs 3/32/nofp/swst/wide/softfp` |
 | Defines | Upstream's `-DIS_LINUX -DNO_AIRCRASH`, the same as the reference |
@@ -19,14 +20,15 @@ frame time on screen) needs a Portfolio wrapper and comes on its own branch.
 The devkit ships two builds of the same compiler version:
 - Linux build 130 runs natively in the container.
 - Windows build 128 (`armcc.exe` with `armcc.dll`) needs Microsoft's
-  `MFC42.DLL`, which Wine does not include. It would need `winetricks
-  mfc42`, which downloads Microsoft's redistributable.
+  `MFC42.DLL`, which Wine does not include.
 
-CLAUDE.md and PORT_PLAN say "Wine with Norcroft". This branch uses the
-native build and does not install Wine. Whether builds 128 and 130
-generate identical code has **not** been checked; see "Owner decision".
+**Decided by the owner (PR #3): native Linux build 130 is the pinned 3DO
+compiler, and Wine is not used.** Builds 128 and 130 have not been
+compared. The FZ-1 Tier 3 run is the check on real hardware. A reference
+PR updates the "Wine with Norcroft" wording in `CLAUDE.md` and
+`PORT_PLAN.md`.
 
-## Result: green, pending a run
+## Result: provisionally green (compiles; not yet run)
 
 All 27 files that FUNCTION_MAP is likely to put in core or split compile
 with **no source changes**:
@@ -56,10 +58,12 @@ declaration:
 - `strerror`, which `s_fileio.c` calls without including `<string.h>`.
   glibc's headers include it indirectly; Norcroft's don't.
 
-By the M0a criteria this is **green**: only mechanical header and type
-shims, 0% of functions restructured. Compiling doesn't prove the meaning is
-unchanged, so the static checks below cover what they can. A run against
-the reference closes the rest ("Recommended next steps").
+By the M0a criteria the compile side is green: only mechanical header and
+type shims, 0% of functions restructured. The criteria also require that
+"no expression changes meaning", and compiling can't prove that. So the
+grade stays **provisional** until the Norcroft build runs against the
+reference ("Recommended next steps"). The static checks below cover what
+reading can.
 
 ## Static checks of meaning
 
@@ -84,7 +88,8 @@ no prototype in scope. Cross-checked with ctags against the definitions:
   only safe while every argument fits in 16 bits. Every call site seen
   passes coordinates, tile numbers, flags or message numbers, but the
   port will add prototypes, so the function-level comparison must test
-  these with out-of-range values.
+  these with out-of-range values. This is listed under "Carried to M0b"
+  below.
 
 **Falling off the end of non-void functions.** Norcroft flags 249
 functions that can return without a value. Only two have callers that
@@ -95,10 +100,23 @@ might use the result:
   those cases returns.
 So no garbage return value reaches the simulation.
 
-**Evaluation order.** Only one line has two RNG calls in one expression:
-`s_sim.c:1233`, the clock seed, which the seed seam replaces. This
-line-by-line check misses multi-line expressions; the M0b inventory covers
-those.
+**Evaluation order.** No line has two RNG calls in one expression. The
+search matched only `s_sim.c:1233`, and only because `SeedRand(` contains
+`Rand(`: that line makes one `sim_rand()` call, plus the clock reads the
+seed seam replaces. This line-by-line check misses multi-line expressions;
+the M0b inventory covers those.
+
+**Other warnings.** Every warning class in the logs is accounted for:
+
+| Warning | Count | Effect |
+| --- | --- | --- |
+| Inventing `extern int` / implicit return type / deprecated K&R declaration | 372 / 281 / 276 | The original's K&R style. The checks above show the semantic cases. |
+| Implicit or non-value return in a non-void function | 198 + 51 | Checked above: no result reaches the simulation. |
+| Variable or static declared but not used; unused label | 31 | None. |
+| `apcs /wide` is less efficient | 27 | Flag note from the devkit's flags. |
+| Assignment used as a condition | 13 | None. `if (x = ...)` has one fixed meaning in C, so this is a style warning, not a compiler difference. |
+| `long` argument for a `%d` format | 11 | None. `long` and `int` are both 32 bits on x86 `-m32` and on ARM. |
+| Dangling `else` | 1 | None. C binds it to the nearest `if` on every compiler. |
 
 **`char`.** ARM `char` is unsigned. The only numeric plain-`char` data in
 these files is `PowerStackX`/`PowerStackY` (`s_power.c:69`), which hold
@@ -126,9 +144,9 @@ stack, so it's **green** with a wide margin. The total includes UI-heavy
 files the port won't carry (`w_graph.c`, much of `w_tool.c` and
 `w_sprite.c`).
 
-## Owner decision
+## Owner decision (made)
 
-**Norcroft build 130 (native Linux) as the pinned compiler, without Wine.**
+**Native Linux build 130 as the pinned compiler, without Wine: chosen.**
 - *For:* it runs natively in the image, and it's the same compiler version
   as the Windows build. Tier 3 on the FZ-1 checks the real hardware
   anyway.
@@ -136,8 +154,20 @@ files the port won't carry (`w_graph.c`, much of `w_tool.c` and
   Comparing them needs Microsoft's `MFC42.DLL` (`winetricks mfc42`) in the
   image, or a one-off compile on a Windows machine.
 
-Either way, `CLAUDE.md` and `PORT_PLAN.md` need a reference PR so they
-name the compiler actually used.
+A reference PR updates `CLAUDE.md` and `PORT_PLAN.md` (including M0c's
+"ISO build (Norcroft under Wine)") to name the compiler actually used.
+
+## Carried to M0b
+
+- **FUNCTION_MAP:** the 27 files probed here are a superset of the likely
+  core and split files. `w_graph.c`, `w_keys.c` and `w_con.c` may turn
+  out display-only, which makes the size figures above conservative.
+- **Function-level harness:** test `ConnecTile`, `DoSPZone`, `MoveMapSim`,
+  `RepairZone`, `SendMesAt`, `bulldozer_tool`, `setWandState`, `tally`
+  and `GetIndString` with `short` arguments outside 16 bits. The reference
+  calls them unprototyped and the port won't.
+- **Evaluation-order inventory:** look for multi-line expressions with more
+  than one side-effecting call.
 
 ## Recommended next steps
 
