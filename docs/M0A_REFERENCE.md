@@ -38,10 +38,9 @@ answers, disasters started on demand, or save and load. Those need the
 script format and input layer from M0b/M0c, and the cross-check must be
 extended to them before this claim covers the whole simulation.
 
-**Pinned image is not final.** `container/` pins gcc, clang and the i386
-tools. Wine and the Norcroft toolchain, which PORT_PLAN also requires in
-the same image, arrive with the Norcroft/ISO branch. The image is rebuilt
-then, and its tag changes from `ref-71419f5`.
+**Pinned image.** `container/` pins gcc, clang, the i386 tools and,
+since `m0a/norcroft-core`, the 3do-devkit with native Norcroft. Wine is
+not installed; see `docs/M0A_NORCROFT.md` for the decision this needs.
 
 Still open for M0a: the Norcroft compile of the original core, the
 devkit ISO boot on the FZ-1, the FZ-1 speed test, and measuring the GUI
