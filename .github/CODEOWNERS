@@ -1,0 +1,12 @@
+# Protected paths (see docs/PORT_PLAN.md, "Governance of protected paths").
+# Changes here need owner approval through a reference PR.
+/ref/                   @benthepoet
+/tests/golden/          @benthepoet
+/tests/scripts/         @benthepoet
+/tests/STATE_MANIFEST   @benthepoet
+/tests/harness/         @benthepoet
+/docs/STUB_SPEC.md      @benthepoet
+/docs/PORT_PLAN.md      @benthepoet
+/CLAUDE.md              @benthepoet
+/.claude/agents/        @benthepoet
+/.github/CODEOWNERS     @benthepoet

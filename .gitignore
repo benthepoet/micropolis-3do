@@ -1,0 +1,6 @@
+build/
+out/
+*.o
+*.obj
+*.iso
+.claude/settings.local.json
