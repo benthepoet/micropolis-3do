@@ -80,9 +80,12 @@ no prototype in scope. Cross-checked with ctags against the definitions:
   uses a result. `TickCount` returns a 32-bit `long`, the same as `int`.
   `short tally()` is called from `w_sprite.c` and returns small tile
   categories.
-- Parameters affected by default promotion: no `float` parameters.
-  `SetDemand(double, double, double)` is called with doubles. Nine
-  functions take `short` parameters and are called unprototyped:
+- Parameters affected by default promotion, among calls made from the 27
+  probed files: no `float` parameters. (`drawMonth` in `w_graph.c` takes a
+  `float`, but it is defined before its calls, so they are prototyped.)
+  `SetDemand(double, double, double)` is called with doubles. Within the
+  probed files, nine functions take `short` parameters and are called
+  unprototyped:
   `ConnecTile`, `DoSPZone`, `MoveMapSim`, `RepairZone`, `SendMesAt`,
   `bulldozer_tool`, `setWandState`, `tally` and `GetIndString`. That is
   only safe while every argument fits in 16 bits. Every call site seen
@@ -162,10 +165,14 @@ A reference PR updates `CLAUDE.md` and `PORT_PLAN.md` (including M0c's
 - **FUNCTION_MAP:** the 27 files probed here are a superset of the likely
   core and split files. `w_graph.c`, `w_keys.c` and `w_con.c` may turn
   out display-only, which makes the size figures above conservative.
-- **Function-level harness:** test `ConnecTile`, `DoSPZone`, `MoveMapSim`,
-  `RepairZone`, `SendMesAt`, `bulldozer_tool`, `setWandState`, `tally`
-  and `GetIndString` with `short` arguments outside 16 bits. The reference
-  calls them unprototyped and the port won't.
+- **Function-level harness:** test every function the reference calls
+  unprototyped with `short` parameters, using arguments outside 16 bits.
+  The port will add prototypes and the reference doesn't. Build that list
+  from the full call graph of `src/sim`, not from this spike, which saw
+  only calls made from the 27 probed files. Round 2 of the review on #3
+  found more callers in UI files: `DoTool` (`w_editor.c:290`),
+  `doKeyDown`/`doKeyUp` (`w_editor.c:450`), `DoSetMapState`
+  (`w_map.c:141`) and `LoadScenario` (`w_sim.c`).
 - **Evaluation-order inventory:** look for multi-line expressions with more
   than one side-effecting call.
 
