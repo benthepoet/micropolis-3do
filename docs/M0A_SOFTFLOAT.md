@@ -23,6 +23,14 @@ The owner chose our own C89 library over Berkeley SoftFloat 3e, which
 would need `long long` helpers written in ARM assembly, and over removing
 floats from the core. It lives in `platform/softfp/`; see its README.
 
+**Licensing.** `softfp.c` follows SoftFloat Release 2 closely, so it is
+treated as a derivative work (owner's decision on #5). The Release 2c
+notice is in its header, and both releases' notices are in
+`platform/softfp/SOFTFLOAT-NOTICES`. Release 2's notice asks users to
+indemnify the author. Whether that fits GPLv3 is disputed, so it joins the
+pre-release legal review in PORT_PLAN. If the answer is no, `softfp.c` is
+restructured; the tests here define the behaviour it must keep.
+
 ## Result
 
 | Check | Result |
