@@ -10,7 +10,7 @@ Accuracy means matching the original exactly, bugs included. Never change simula
 
 - `ref/micropolis-activity/` holds the original source, pinned to the reference commit. It is never edited.
 - `ref/patches/` holds the reviewed patch layer for the headless reference: interface stubs, the trace hook, seed injection and shared math functions. It's a protected path.
-- All builds run in the pinned container image tagged with the reference: gcc, clang, 32-bit libraries, and Wine with Norcroft. Never build with tools from outside it.
+- All builds run in the pinned container image, tagged with the reference and devkit commits: gcc, clang, 32-bit libraries, and the 3do-devkit's native Linux Norcroft ARM C 4.91 (build 130). Never build with tools from outside it.
 - `ref/build/` builds the reference. Use pinned gcc with `-m32 -msse2 -mfpmath=sse -std=gnu89 -fwrapv -fno-strict-aliasing -ffp-contract=off -O0`, and cross-check with clang and at `-O2`. The reference is built as `gnu89` because the pinned source uses `//` comments; `core/` stays strict `-std=c89 -pedantic`.
 - `core/` holds the ported sim core, in C89. It's built for both PC and 3DO.
 - `platform/` holds the 3DO layer: video, input (controller and mouse), audio, storage, and the test-mode checksum display.
@@ -87,5 +87,5 @@ Adjust these paths to the actual repo, but keep the core/platform split and the 
 
 ## Toolchain
 
-- 3DO: trapexit's 3do-devkit (Norcroft ARM C, Portfolio 2.5). `make` produces the ISO.
+- 3DO: trapexit's 3do-devkit (Norcroft ARM C 4.91, native Linux build 130; Portfolio 2.5). `make` produces the ISO.
 - Test daily in the Opera libretro core. Test on the FZ-1 through the ODE at least once per milestone. The emulator is not authoritative for timing or load times.
