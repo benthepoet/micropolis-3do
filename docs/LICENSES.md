@@ -1,0 +1,14 @@
+# Licenses
+
+Every component in the repo, its license and where it came from. M0b
+completes this file: it adds the full list of obligations from EA's
+additional terms, fonts, art, audio and devkit parts.
+
+| Component | Path | License | Source | Ships on the 3DO disc |
+| --- | --- | --- | --- | --- |
+| Micropolis (micropolis-activity) | `ref/micropolis-activity/` | GPLv3 with EA's additional terms under GPL section 7 (`README` lines 53 onward: no SimCity trademark, keep the notice and terms, liability indemnity) | https://github.com/SimHacker/micropolis at `71419f5` | As source (GPL); the port in `core/` is derived from it |
+| Tcl 6.4 (bundled with Micropolis) | `ref/micropolis-activity/src/tcl/` | UC Berkeley permissive notice (copyright 1987-1992 Regents of the University of California) | Same | No. Reference build only |
+| Tk (bundled with Micropolis) | `ref/micropolis-activity/src/tk/` | UC Berkeley permissive notice | Same | No. Headers only, for the reference build |
+| TclX (bundled with Micropolis) | `ref/micropolis-activity/src/tclx/` | Permissive notice (copyright 1992 Karl Lehenbauer and Mark Diekhans) | Same | No. Headers only, for the reference build |
+| Headless reference layer | `ref/patches/`, `ref/build/` | GPLv3 (new code, AI-assisted) | This repo | No |
+| Build container | `container/` | GPLv3 (new code, AI-assisted) | This repo; base image `debian:bookworm-20251208`, packages from snapshot.debian.org `20251208T000000Z` | No |
