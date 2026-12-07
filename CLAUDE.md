@@ -11,7 +11,7 @@ Accuracy means matching the original exactly, bugs included. Never change simula
 - `ref/micropolis-activity/` holds the original source, pinned to the reference commit. It is never edited.
 - `ref/patches/` holds the reviewed patch layer for the headless reference: interface stubs, the trace hook, seed injection and shared math functions. It's a protected path.
 - All builds run in the pinned container image tagged with the reference: gcc, clang, 32-bit libraries, and Wine with Norcroft. Never build with tools from outside it.
-- `ref/build/` builds the reference. Use pinned gcc with `-m32 -msse2 -mfpmath=sse -std=c89 -fwrapv -fno-strict-aliasing -ffp-contract=off -O0`, and cross-check with clang and at `-O2`.
+- `ref/build/` builds the reference. Use pinned gcc with `-m32 -msse2 -mfpmath=sse -std=gnu89 -fwrapv -fno-strict-aliasing -ffp-contract=off -O0`, and cross-check with clang and at `-O2`. The reference is built as `gnu89` because the pinned source uses `//` comments; `core/` stays strict `-std=c89 -pedantic`.
 - `core/` holds the ported sim core, in C89. It's built for both PC and 3DO.
 - `platform/` holds the 3DO layer: video, input (controller and mouse), audio, storage, and the test-mode checksum display.
 - `tests/` holds the function-level harness, the scripts, the golden traces, `STATE_MANIFEST` and the trace diff/dump tool.
