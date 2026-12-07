@@ -30,6 +30,19 @@ call log, one `frame<TAB>Tcl command` per line.
 
 A full 30,000-frame run takes under 2 s, with the hash computed every frame.
 
+**What "identical" covers.** The cross-check runs the start paths with no
+player input. The scenarios run until they pause on their end-of-scenario
+dialog, the bundled cities run 30,000 frames, and the generated maps are
+empty cities that only age. It does not exercise tools, budget-dialog
+answers, disasters started on demand, or save and load. Those need the
+script format and input layer from M0b/M0c, and the cross-check must be
+extended to them before this claim covers the whole simulation.
+
+**Pinned image is not final.** `container/` pins gcc, clang and the i386
+tools. Wine and the Norcroft toolchain, which PORT_PLAN also requires in
+the same image, arrive with the Norcroft/ISO branch. The image is rebuilt
+then, and its tag changes from `ref-71419f5`.
+
 Still open for M0a: the Norcroft compile of the original core, the
 devkit ISO boot on the FZ-1, the FZ-1 speed test, and measuring the GUI
 game's pace at each speed. Those come on other branches.
@@ -88,6 +101,20 @@ These belong in the "split" column of FUNCTION_MAP:
 - The earthquake ends on wall-clock time (3000 ms), not after a frame
   count, so in the X11 game its length in frames depends on machine
   speed. The stub spec must fix it; the virtual clock gives 50 ms frames.
+
+### State manifest (M0b)
+
+The provisional hash in `ref/patches/headless/statehash.c` is a
+hand-written list. The M0b `tests/STATE_MANIFEST` must include at least
+everything it hashes, and in particular `ProblemTaken`. BUG-001 reads
+`ProblemTaken[0]` as simulation input.
+
+### Virtual-clock readers
+
+`flagBlink` (`sim.c` `sim_update`) and the editor's `BobHeight` offset
+(`w_editor.c`) read `now_time.tv_usec`. Both are display-only, but
+`flagBlink` is in the provisional hash, so the hash depends on the
+virtual-clock model. The stub spec has to record that model.
 
 ### UI flows the stub spec must script
 

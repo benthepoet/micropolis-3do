@@ -45,6 +45,7 @@ extern Sim *MakeNewSim(void);
 extern int sim_command_init(), map_command_init(), editor_command_init();
 extern int graph_command_init(), date_command_init(), sprite_command_init();
 extern int DoNewEditor(SimView *view), DoNewMap(SimView *view);
+extern int DoAdjustPan(SimView *view);
 extern int SeedRand(int seed);
 extern int sim_rand(void);
 
@@ -111,7 +112,8 @@ static XDisplay *fake_display(void)
   return xd;
 }
 
-/* The field defaults from w_x.c InitNewView, plus visible = 1. */
+/* w_x.c InitNewView's field defaults and initial geometry, plus
+   visible = 1 and type = -1. */
 static SimView *new_fake_view(char *title, int class, int w, int h)
 {
   SimView *view = (SimView *)calloc(1, sizeof(SimView));
@@ -135,6 +137,28 @@ static SimView *new_fake_view(char *title, int class, int w, int h)
   view->tkwin = (Tk_Window)new_fake_tkwin();
   view->x = fake_display();
   view->x->references++;
+
+  /* The geometry InitNewView ends with (w_x.c:608-612):
+       if (w == EDITOR_W) w = 256; if (h == EDITOR_H) h = 256;
+       view->pan_x = w / 2; view->pan_y = h / 2;
+       DoResizeView(view, w, h);
+     DoResizeView can't run headless: it needs X pixmaps, and with the
+     stubbed XCreatePixmap it would call sim_exit. So its size fields are
+     set here exactly as it sets them (w_x.c:726-752), and its last
+     editor step, DoAdjustPan, runs as written. */
+  if (w == EDITOR_W) w = 256;
+  if (h == EDITOR_H) h = 256;
+  view->pan_x = w / 2; view->pan_y = h / 2;
+  view->w_width = w;
+  view->w_height = h;
+  if (class == Map_Class) {
+    view->m_width = w;
+    view->m_height = h;
+  } else {
+    view->m_width = (w + 31) & (~15);
+    view->m_height = (h + 31) & (~15);
+    DoAdjustPan(view);
+  }
   return view;
 }
 

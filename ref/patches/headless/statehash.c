@@ -22,6 +22,9 @@
 extern short Spdcycle, Fcycle, Scycle, AvCityTax, NewPower;
 extern short PosStackN, SMapXStack[], SMapYStack[];
 extern short Cycle;
+extern short ProblemTaken[], EvalValid, AverageCityScore, CashFlow;
+extern QUAD LastCityPop;
+extern char PowerStackX[], PowerStackY[];
 extern QUAD DonDither;
 extern short specialBase;
 extern int sim_loops;
@@ -150,7 +153,7 @@ unsigned long hl_hash_state(void)
   L(CityPop); L(deltaCityPop); L(CityAssValue);
 
   /* Money and budget. */
-  L(TotalFunds); S(CityTax); S(TaxFlag); S(AvCityTax);
+  L(TotalFunds); S(CashFlow); S(CityTax); S(TaxFlag); S(AvCityTax);
   L(TaxFund); L(RoadFund); L(PoliceFund); L(FireFund);
   L(RoadSpend); L(PoliceSpend); L(FireSpend);
   L(roadMaxValue); L(policeMaxValue); L(fireMaxValue);
@@ -166,6 +169,8 @@ unsigned long hl_hash_state(void)
   hshorts(ProblemTable, PROBNUM);
   hshorts(ProblemVotes, PROBNUM);
   hshorts(ProblemOrder, 4);
+  hshorts(ProblemTaken, PROBNUM);         /* read by BUG-001 */
+  S(EvalValid); S(AverageCityScore); L(LastCityPop);
 
   /* Settings and game state. */
   S(GameLevel); S(ScenarioID); S(SimSpeed); S(SimMetaSpeed);
@@ -186,6 +191,10 @@ unsigned long hl_hash_state(void)
   S(PolMaxX); S(PolMaxY); S(TrafMaxX); S(TrafMaxY);
   S(CrimeMaxX); S(CrimeMaxY); S(CCx); S(CCy); S(Zsource);
   L(PowerStackNum); L(absDist); L(DonDither);
+  for (x = 0; x < PWRSTKSIZE; x++) {
+    h8((unsigned char)PowerStackX[x]);  /* plain char: hash the byte */
+    h8((unsigned char)PowerStackY[x]);
+  }
   S(PosStackN);
   hshorts(SMapXStack, MAXDIS_ + 1);
   hshorts(SMapYStack, MAXDIS_ + 1);

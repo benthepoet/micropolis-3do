@@ -77,10 +77,16 @@ The pinned source runs simulation code from display code:
   The colormap setup in `w_x.c:317` calls it when colours can't be
   allocated.
 
+`g_cam.c` also calls `Rand16()`, but only in the camera code, which
+needs `-DCAM`. Upstream's Linux build leaves CAM off, so it never runs.
+
 So the reference fixes the display: one colour display with one editor
 view and one map view, both visible, never skipping. That's the default
 single-player layout. The views carry `InitNewView`'s defaults (AutoGoto 0,
-as `weditor.tcl:521` sets) with type `-1`, so no pixels are drawn and
+as `weditor.tcl:521` sets) and its initial geometry: the editor is
+clamped to 256x256 and the pan is centred. `DoResizeView`'s size fields
+are set as it sets them, because it needs X pixmaps, and `DoAdjustPan`
+runs as written. The view type is `-1`, so no pixels are drawn and
 every other line of `DoUpdateEditor` and `DoUpdateMap` runs as written.
 
 ### Not supported yet

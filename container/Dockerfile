@@ -26,7 +26,8 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
  && ln -s /usr/bin/clang-14 /usr/local/bin/clang \
  && rm -rf /var/lib/apt/lists/*
 
-# Wine and the Norcroft toolchain (3do-devkit) are added by the
-# M0a ISO/Norcroft branch.
+# NOT FINAL: Wine and the Norcroft toolchain (3do-devkit), which
+# PORT_PLAN requires in this same image, are added by the M0a
+# Norcroft/ISO branch. The image tag changes then.
 
 WORKDIR /work
