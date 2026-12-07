@@ -1,0 +1,100 @@
+# Reference patch layer
+
+The headless reference is the pinned upstream source
+(`ref/micropolis-activity/`, see `ref/UPSTREAM.md`) built **unmodified**,
+plus the files in this directory. Nothing in `ref/micropolis-activity/` is
+edited, and no upstream line is patched.
+
+Everything that differs from the shipped X11 game is listed here. Review
+this list, not a diff of upstream.
+
+## How it is built
+
+`ref/build/Makefile` compiles:
+
+- every file in upstream's `src/sim/makefile` `SRCS` list, with upstream's
+  defines (`-DIS_LINUX -DNO_AIRCRASH`);
+- the bundled Tcl 6.4 (`src/tcl/`, upstream's `libtcl.a` object list), so
+  the game's `sim` commands and `Eval()` callbacks run through a real Tcl
+  interpreter;
+- `headless/*.c` from this directory.
+
+The flags are the pinned ones: `-m32 -msse2 -mfpmath=sse -std=gnu89
+-fwrapv -fno-strict-aliasing -ffp-contract=off`, at `-O0` for the
+reference. Tk, X11, Xpm and XShm are not linked.
+
+## Build-level changes to upstream objects
+
+| Change | Where | Why |
+| --- | --- | --- |
+| `-Dmain=upstream_main` | `sim.c` | The driver owns startup. Upstream `main()` is still compiled, just never called. |
+| `objcopy --redefine-sym next=ref_rand_next --globalize-symbol=...` | `rand.o` | Exposes the generator's `static next` to the state hash. No code changes. |
+| `objcopy --redefine-sym Tcl_Eval=TclRealEval` | Tcl objects | Calls inside Tcl go straight to the evaluator. Only the game's calls reach the logging `Tcl_Eval`. |
+| `-Wl,--wrap=gettimeofday` | link | Every clock read returns the virtual clock. |
+| `-Wl,--wrap=RandomlySeedRand` | link | Seed seam: see below. |
+| `-fno-toplevel-reorder` | gcc builds above `-O0` only | Keeps globals in source order, as gcc `-O0` and clang do. BUG-001 reads past an array, so the layout changes behaviour. Cross-check builds only; the reference is gcc `-O0`. |
+| `-Wno-return-type` | clang builds only | clang treats upstream's `return;` in implicit-int functions as an error even under `-w`. Diagnostic only. |
+
+## Headless files
+
+| File | Replaces | Behaviour the simulation can observe |
+| --- | --- | --- |
+| `headless/driver.c` | `main()`, `tk_main()`, `Tk_MainLoop()` | Startup in upstream's order. One editor view and one map view (see "Display views"). The seed seam. Frame loop and trace output. |
+| `headless/tk_events.c` | Tk event loop, timers, idle callbacks, `Tk_GetUid`; `Tcl_Eval` | Virtual clock. Timers fire in deadline order, and idle callbacks run as in Tk 3.x. Every game `Tcl_Eval` is logged and hashed. |
+| `headless/toolkit_stubs.c` | 95 Tk/X11/Xpm/XShm functions | None. Each returns 0 and only draws or manages windows. |
+| `headless/headless.tcl` | `res/micropolis.tcl` | Mirrors every UI proc on the supported start paths that calls back into `sim`, with the same calls in the same order. Everything else falls through to `unknown` and does nothing. |
+| `headless/statehash.c` | (new) | Provisional M0a state hash. It is replaced by `tests/STATE_MANIFEST` in M0b. |
+
+### Seed seam
+
+Upstream `RandomlySeedRand()` (`s_sim.c`) runs
+`SeedRand(time.tv_usec ^ time.tv_sec ^ sim_rand())`. It is called by
+`InitWillStuff()` on every city load, scenario start and new map, and at
+the end of `GenerateMap()`. The wrapper runs `SeedRand(seed ^ sim_rand())`:
+only the clock is replaced, and the `sim_rand()` step is kept.
+
+### Virtual clock
+
+The clock starts at a fixed epoch and moves only when the event loop jumps
+to the next timer. Code takes zero virtual time. The original's frame
+timer (`MicropolisTimerProc`, with `sim_delay` and the 50 ms minimum
+while `NeedRest` or `ShakeNow` is set) and the earthquake timer
+(`earthquake_delay`, 3000 ms) run on this clock. In the X11 game the
+time between frames also includes the frame's own run time, so the number
+of frames an earthquake lasts was never deterministic. The stub spec has
+to fix it. With the virtual clock, frames are 50 ms apart while shaking.
+
+### Display views
+
+The pinned source runs simulation code from display code:
+
+- `DoUpdateEditor` (`w_editor.c:906-909`) and `DoUpdateMap`
+  (`w_map.c:397-400`) call `Rand(16)` twice per `ShakeNow` level, for
+  every visible view, every time it updates during an earthquake.
+- Tile animation (`animateTiles`) runs only from `DoUpdateEditor`, when a
+  visible editor updates.
+- `ditherMap` (`g_map.c:294`) calls `Rand16()` on monochrome displays.
+  The colormap setup in `w_x.c:317` calls it when colours can't be
+  allocated.
+
+`g_cam.c` also calls `Rand16()`, but only in the camera code, which
+needs `-DCAM`. Upstream's Linux build leaves CAM off, so it never runs.
+
+So the reference fixes the display: one colour display with one editor
+view and one map view, both visible, never skipping. That's the default
+single-player layout. The views carry `InitNewView`'s defaults (AutoGoto 0,
+as `weditor.tcl:521` sets) and its initial geometry: the editor is
+clamped to 256x256 and the pan is centred. `DoResizeView`'s size fields
+are set as it sets them, because it needs X pixmaps, and `DoAdjustPan`
+runs as written. The view type is `-1`, so no pixels are drawn and
+every other line of `DoUpdateEditor` and `DoUpdateMap` runs as written.
+
+### Not supported yet
+
+The driver stops with `# stopped: no pending events` when the simulation
+pauses for the UI:
+- the budget dialog when funds are short (`UIShowBudgetAndWait`),
+- the end of a scenario (`UILoseGame`), and
+- the splash screen (start without `-s`, `-l` or `-g`).
+
+The scripted answers for these come with `docs/STUB_SPEC.md` (M0b).
