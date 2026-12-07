@@ -27,8 +27,9 @@ floats from the core. It lives in `platform/softfp/`; see its README.
 
 | Check | Result |
 | --- | --- |
-| PC, against x86 SSE2 | 609,953,027 checks, 0 mismatches. Random bit patterns; nearby exponents (cancellation); short significands (exact ties); subnormals; huge values; integers; every special value against every special value. |
-| The PC test itself | Three planted bugs (tie rounding, division sticky bit, signed-zero comparison) were each caught. |
+| PC, against x86 SSE2 | 636,755,428 checks, 0 mismatches, including exact default-NaN bits and every unsigned conversion. Random bit patterns; nearby exponents (cancellation); short significands (exact ties); subnormals; huge values; integers; every special value against every special value. |
+| The PC test itself | `make mutation-test`: three planted bugs (tie rounding, division sticky bit, signed-zero comparison) are each caught. |
+| Helper set | `make check-helpers`: the 23 helpers the 27 probe objects reference are all exported. This must be rerun on `core/` objects once they exist. |
 | ARM60 (ARMulator), Norcroft-compiled | 330,000 checks, 0 mismatches, on 6,000 vectors of 55 expressions. Exercises all 23 helpers the simulation calls, including the reversed forms, plus the `ToolDrag` and `* .7` shapes. |
 | Strict C89 | `softfp.c` and the PC test build with `-std=c89 -pedantic -Wall -Wextra -Werror`. |
 

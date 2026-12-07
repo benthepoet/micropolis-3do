@@ -17,9 +17,9 @@
 
 #include "softfp.h"
 
-/* Static asserts: the code assumes unsigned long has at least 32 bits;
-   CLAUDE.md requires exactly 32 on both targets. */
-typedef char sf_assert_long_32[(sizeof(unsigned long) * 8 >= 32) ? 1 : -1];
+/* Static assert: unsigned long is exactly 32 bits on both targets
+   (CLAUDE.md). The M32 masks would also keep wider longs correct. */
+typedef char sf_assert_long_32[(sizeof(unsigned long) * 8 == 32) ? 1 : -1];
 
 #define M32 0xFFFFFFFFUL
 
@@ -544,12 +544,14 @@ unsigned long sf_d2u(SfDouble a)
   int aexp = D_EXP(a), shift;
   U64 sig = D_FRAC(a);
 
-  if (D_SIGN(a) || aexp > 0x41E) {
-    /* Negative, >= 2^32, inf or NaN: undefined in C. */
-    if (D_SIGN(a) && aexp < 0x3FF) return 0;      /* -1 < a <= -0 */
-    return 0x80000000UL;
+  /* Matches gcc 12 -m32 SSE2 for (unsigned)double, including ranges C
+     leaves undefined. gcc emits: a >= 2^31 ? cvttsd2si(a - 2^31) ^ 2^31
+     : cvttsd2si(a). So NaN and a < 2^31 behave like (int)a,
+     2^31 <= a < 2^32 truncates, and a >= 2^32 gives 0. */
+  if (d_isnan(a) || D_SIGN(a) || aexp < 0x41E) {
+    return (unsigned long)sf_d2i(a) & M32;
   }
-  if (aexp < 0x3FF) return 0;
+  if (aexp > 0x41E) return 0;
   sig = d_with_implicit(sig);
   shift = 0x433 - aexp;
   return shr64(sig, shift).lo;
@@ -877,9 +879,11 @@ unsigned long sf_f2u(SfFloat a)
   int aexp = F_EXP(a & M32), shift;
   unsigned long sig = F_FRAC(a);
 
-  if (F_SIGN(a & M32)) return aexp < 0x7F ? 0UL : 0x80000000UL;
-  if (aexp > 0x9E) return 0x80000000UL;
-  if (aexp < 0x7F) return 0;
+  /* As sf_d2u: gcc 12 -m32 SSE2 semantics for (unsigned)float. */
+  if (f_isnan(a & M32) || F_SIGN(a & M32) || aexp < 0x9E) {
+    return (unsigned long)sf_f2i(a) & M32;
+  }
+  if (aexp > 0x9E) return 0;
   sig = ((sig | 0x00800000UL) << 8) & M32;
   shift = 0x9E - aexp;
   return sig >> shift;

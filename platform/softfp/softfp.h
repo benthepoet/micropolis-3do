@@ -60,8 +60,11 @@ int sf_fle(SfFloat a, SfFloat b);
 int sf_fgt(SfFloat a, SfFloat b);
 int sf_fge(SfFloat a, SfFloat b);
 
-/* Conversions. Integer results truncate toward zero. A value out of
-   range, or NaN, gives 0x80000000 (SSE's "integer indefinite"). */
+/* Conversions. Integer results truncate toward zero. For signed
+   results, a value out of range, or NaN, gives 0x80000000 (SSE's
+   "integer indefinite"). Unsigned results follow gcc 12 -m32 SSE2
+   exactly, including the ranges C leaves undefined: NaN and values below
+   2^31 convert as (unsigned)(int)a, and values from 2^32 up give 0. */
 SfDouble sf_i2d(long i);
 SfDouble sf_u2d(unsigned long u);
 long sf_d2i(SfDouble a);

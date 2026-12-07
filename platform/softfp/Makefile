@@ -48,3 +48,14 @@ $(OUT)/armtest: $(OUT)/vectors.inc softfp.c norcroft_abi.c test/kernel.c test/ar
 	armcc -c $(ARMCFLAGS) -I$(OUT) test/armtest.c -o $(OUT)/armtest.o
 	armlink -aif -o $@ $(OUT)/start.o $(OUT)/semihost.o $(OUT)/armtest.o \
 	  $(OUT)/kernel.o $(OUT)/norcroft_abi.o $(OUT)/softfp.o
+
+# ---- helper completeness: every helper the M0a probe objects reference --
+.PHONY: check-helpers
+check-helpers: $(OUT)/armtest
+	../../spike/norcroft/probe.sh > /dev/null
+	./check_helpers.sh $(OUT)/norcroft_abi.o ../../build/norcroft-probe/*.o
+
+# ---- the PC test must catch planted bugs ---------------------------------
+.PHONY: mutation-test
+mutation-test: | $(OUT)
+	./test/mutation_test.sh $(OUT)

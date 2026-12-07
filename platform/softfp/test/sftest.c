@@ -181,11 +181,16 @@ static void fail_d(const char *op, SfDouble a, SfDouble b, SfDouble want,
   }
 }
 
+/* NaN payloads are only compared when no input is a NaN: then the result
+   must be exactly SSE's default NaN. With NaN inputs, which operand an
+   instruction treats as "first" is the compiler's choice. */
+static int nan_inputs;
+
 static void check_d(const char *op, SfDouble a, SfDouble b, SfDouble want,
                     SfDouble got)
 {
   n_checks++;
-  if (d_isnan_bits(want) && d_isnan_bits(got)) return;  /* payload not checked */
+  if (nan_inputs && d_isnan_bits(want) && d_isnan_bits(got)) return;
   if (want.hi != got.hi || want.lo != got.lo) fail_d(op, a, b, want, got);
 }
 
@@ -193,7 +198,7 @@ static void check_f(const char *op, SfFloat a, SfFloat b, SfFloat want,
                     SfFloat got)
 {
   n_checks++;
-  if (f_isnan_bits(want) && f_isnan_bits(got)) return;
+  if (nan_inputs && f_isnan_bits(want) && f_isnan_bits(got)) return;
   if (want != got && n_fail++ < 20) {
     printf("FAIL %s a=%08lx b=%08lx want=%08lx got=%08lx\n", op, a, b, want,
            got);
@@ -219,6 +224,7 @@ static void test_double(SfDouble a, SfDouble b)
   volatile double r;
   double ha = to_host_d(a), hb = to_host_d(b);
 
+  nan_inputs = d_isnan_bits(a) || d_isnan_bits(b);
   vd1 = ha;
   vd2 = hb;
   r = vd1 + vd2; check_d("dadd", a, b, from_host_d(r), sf_dadd(a, b));
@@ -238,8 +244,9 @@ static void test_double(SfDouble a, SfDouble b)
     check_i("d2i", a.hi, a.lo, 0, (long)iv, sf_d2i(a));
     check_f("d2f", a.hi, a.lo, from_host_f(fv), sf_d2f(a));
   }
-  /* d2u: only where C defines it, 0 <= a < 2^32. */
-  if (!d_isnan_bits(a) && ha >= 0.0 && ha < 4294967296.0) {
+  /* d2u over every input: sf_d2u matches gcc 12 even where C leaves the
+     result undefined. */
+  {
     volatile unsigned int uv = (unsigned int)vd1;
     check_i("d2u", a.hi, a.lo, 0, (long)uv, (long)sf_d2u(a));
   }
@@ -250,6 +257,7 @@ static void test_float(SfFloat a, SfFloat b)
   volatile float r;
   float ha = to_host_f(a);
 
+  nan_inputs = f_isnan_bits(a) || f_isnan_bits(b);
   vf1 = ha;
   vf2 = to_host_f(b);
   r = vf1 + vf2; check_f("fadd", a, b, from_host_f(r), sf_fadd(a, b));
@@ -270,7 +278,7 @@ static void test_float(SfFloat a, SfFloat b)
     check_d("f2d", from_host_d(0.0), from_host_d(0.0), from_host_d(dv),
             sf_f2d(a));
   }
-  if (!f_isnan_bits(a) && ha >= 0.0f && ha < 4294967296.0f) {
+  {
     volatile unsigned int uv = (unsigned int)vf1;
     check_i("f2u", 0, a, 0, (long)uv, (long)sf_f2u(a));
   }
@@ -285,8 +293,10 @@ static void test_int(unsigned long u)
   volatile double d;
   volatile float f;
 
+  nan_inputs = 0;
   d = (double)si; check_d("i2d", from_host_d(0.0), from_host_d(0.0), from_host_d(d), sf_i2d(si));
   d = (double)ui; check_d("u2d", from_host_d(0.0), from_host_d(0.0), from_host_d(d), sf_u2d(ui));
+  nan_inputs = 0;
   f = (float)si;  check_f("i2f", (SfFloat)si, 0, from_host_f(f), sf_i2f(si));
   f = (float)ui;  check_f("u2f", ui, 0, from_host_f(f), sf_u2f(ui));
 }

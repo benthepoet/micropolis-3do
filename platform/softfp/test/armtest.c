@@ -43,14 +43,20 @@ int main(void)
 
   for (k = 0; k < N_VECTORS; k++) {
     const unsigned long *expect = v + KERNEL_IN;
+    /* NaN payloads must match exactly unless an input is a NaN (then the
+       operand order is the compiler's choice). */
+    int nan_in = is_nan_d(v[0], v[1]) || is_nan_d(v[2], v[3]) ||
+                 is_nan_f(v[4]) || is_nan_f(v[5]);
     kernel(v, out);
     for (t = kernel_types, idx = 0, w = 0; *t; t++, idx++) {
       int ok;
       if (*t == 'D') {
         ok = (out[w] == expect[w] && out[w + 1] == expect[w + 1]) ||
-             (is_nan_d(out[w], out[w + 1]) && is_nan_d(expect[w], expect[w + 1]));
+             (nan_in && is_nan_d(out[w], out[w + 1]) &&
+              is_nan_d(expect[w], expect[w + 1]));
       } else if (*t == 'F') {
-        ok = out[w] == expect[w] || (is_nan_f(out[w]) && is_nan_f(expect[w]));
+        ok = out[w] == expect[w] ||
+             (nan_in && is_nan_f(out[w]) && is_nan_f(expect[w]));
       } else {
         ok = out[w] == expect[w];
       }
