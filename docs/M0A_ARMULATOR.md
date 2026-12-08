@@ -81,7 +81,7 @@ Big-endian, the write adds 1 to `LastMessage[1]`. `SetMessageField` skips
 a message equal to `LastMessage`, so after the write it could resend a
 message the reference skips. That would be an extra `UISetMessage` in the
 call log. The UBSan reference build shows the write happening within
-30,000 frames in 10 of the 16 cases (s1, s2, s6, s7, s8 and all four
+30,000 frames in 9 of the 16 cases (s1, s2, s6, s7, s8 and all four
 cities).
 
 **Observed.** The first full run, without a pad, matched in 14 of the 16
