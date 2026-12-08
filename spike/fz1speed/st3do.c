@@ -409,7 +409,7 @@ static void menu_draw(int sel)
   if (first < 0) first = 0;
   scr_fill(MakeRGB15(0, 0, 0));
   scr_text(0, "Micropolis M0a speed test", YELLOW);
-  scr_text(1, "Up/Down: choose  A: run 50 years", GREY);
+  scr_text(1, "Up/Down: choose  A/B/C: run", GREY);
   for (i = first; i < ST_NRUNS && i < first + 17; i++) {
     sprintf(line, "%c %s", i == sel ? '>' : ' ', st_runs[i].label);
     scr_text(3 + i - first, line, i == sel ? WHITE : GREY);
@@ -428,7 +428,8 @@ static int menu(void)
     u32 b = 0;
     WaitVBL(vbl, 1);
     DoControlPad(1, &b, 0);
-    if (b & ControlA) return sel;
+    /* Any action button starts: emulators map the 3DO pad differently. */
+    if (b & (ControlA | ControlB | ControlC | ControlStart)) return sel;
     if (b & ControlDown) { sel = (sel + 1) % ST_NRUNS; menu_draw(sel); }
     if (b & ControlUp) { sel = (sel + ST_NRUNS - 1) % ST_NRUNS; menu_draw(sel); }
   }
