@@ -6,7 +6,11 @@ ISO that boots on the FZ-1 through the ODE and shows the tile sheet.
 ```sh
 container/build.sh                         # once: image r2 has the disc base files
 container/run.sh make -C spike/fz1boot     # build/fz1boot/micropolis-boottest.iso
+container/run.sh make -C spike/fz1boot check   # cels match the source pages
 ```
+
+The build is reproducible: two clean builds give the same ISO, sha256
+`584852c16ceb456577835777b6821975126a495458ffc802b3d5b293ca0049ac`.
 
 ## What it shows
 
@@ -34,7 +38,11 @@ and names the file.
   14 colours).
 - `main.c` is compiled with Norcroft and the devkit's release flags,
   linked against the devkit's Portfolio 2.5 libraries, and stamped with
-  `modbin`, as the devkit's own Makefile does.
+  `modbin`, as the devkit's own Makefile does, except for `--time`. That
+  puts the build time in `LaunchMe`, and `3dt` derives the disc's IDs
+  from `LaunchMe`, so it would make every ISO different.
+- `make check` converts each cel back with `3it to-png` and requires it to
+  match its source page at 5 bits per channel (`celcheck.py`).
 - The disc is the devkit's `takeme/` (Portfolio OS, boot code,
   signatures, its default banner and `AppStartup`) plus `LaunchMe` and
   `tiles/`. `3dt pack` makes the ISO.

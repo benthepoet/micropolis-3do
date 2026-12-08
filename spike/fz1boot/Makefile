@@ -58,13 +58,21 @@ $(OUT)/main.o: $(HERE)/main.c
 
 $(DISC)/LaunchMe: $(OUT)/main.o $(OUT)/disc.stamp
 	armlink -o $@ $(LDFLAGS) $(STARTUP) $(LIBS) $(OUT)/main.o > $(OUT)/link.log
-	modbin --name=micropolis-boottest --time --stack=$(STACKSIZE) $@ $@
+	modbin --name=micropolis-boottest --stack=$(STACKSIZE) $@ $@
 
 $(ISO): $(DISC)/LaunchMe $(CELS)
 	3dt pack $(DISC) -o $@
 	@ls -l $@
 
+# Each cel, converted back to PNG, must match its source page at 5 bits
+# per channel.
+check: $(CELS)
+	for p in $(PAGES); do \
+	  3it to-png -o $(OUT)/png/back$$p.png $(DISC)/tiles/page$$p.cel > /dev/null && \
+	  python3 $(HERE)/celcheck.py $(OUT)/png/page$$p.png $(OUT)/png/back$$p.png || exit 1; \
+	done
+
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all clean
+.PHONY: all check clean
