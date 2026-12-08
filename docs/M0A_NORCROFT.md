@@ -30,6 +30,9 @@ PR updates the "Wine with Norcroft" wording in `CLAUDE.md` and
 
 ## Result: provisionally green (compiles; not yet run)
 
+**Update:** green, now measured. The Norcroft-built original runs
+identically to the reference in the ARMulator (`docs/M0A_ARMULATOR.md`).
+
 All 27 files that FUNCTION_MAP is likely to put in core or split compile
 with **no source changes**:
 - `s_*.c` (12)
@@ -178,14 +181,9 @@ A reference PR updates `CLAUDE.md` and `PORT_PLAN.md` (including M0c's
 
 ## Recommended next steps
 
-1. **Run the Norcroft build against the reference on the PC.** The devkit
-   includes `armsd`, ARM's debugger with the ARMulator, which models the
-   ARM60 big-endian (`armsd -Big -PRocessor ARM60 -Exec`). Linking the
-   Norcroft-built original with the headless layer and a small freestanding
-   runtime (allocator, `sprintf`, semihosted output) would compare
-   Norcroft's traces with the gcc reference frame by frame. That would turn
-   "green, pending a run" into a measured result. The same rig could later
-   run the port's core on every PR, without the Opera core.
+1. **Run the Norcroft build against the reference on the PC.** Done:
+   see `docs/M0A_ARMULATOR.md`. The whole Norcroft-built reference runs in
+   the ARMulator and matches the gcc reference.
 2. **`m0a/fz1-speed`:** a Portfolio program that loads a large city from
    disc, runs the original core at full speed and shows the worst frame
    time. It's for the owner's FZ-1.
