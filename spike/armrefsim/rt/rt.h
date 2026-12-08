@@ -37,6 +37,7 @@ extern long rt_swi_flen(int handle);
 void rt_unsupported(const char *name);
 void rt_set_errno(int e);
 void rt_console(const char *s);
+void rt_console_num(long n);
 void rt_flush_all(void);
 
 /* rt_malloc.c */

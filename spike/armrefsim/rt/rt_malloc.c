@@ -68,6 +68,11 @@ void *malloc(size_t n)
       return (void *)(p + 1);
     }
   }
+  rt_console("rt: malloc of ");
+  rt_console_num((long)n);
+  rt_console(" failed, ");
+  rt_console_num((long)heap_bytes_free);
+  rt_console(" free\n");
   rt_unsupported("malloc (heap exhausted)");
   return NULL;
 }

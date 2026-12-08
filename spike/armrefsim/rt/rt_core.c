@@ -35,7 +35,7 @@ void rt_console(const char *s)
   rt_swi_write0(s);
 }
 
-static void rt_console_num(long n)
+void rt_console_num(long n)
 {
   char buf[16];
   int i = 15;
