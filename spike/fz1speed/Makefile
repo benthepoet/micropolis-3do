@@ -51,7 +51,7 @@ LIBS := $(addprefix $(LIBPATH)/3do/, \
           operamath.lib pgl.lib string.lib Subscriber.lib swi.lib) \
         $(addprefix $(LIBPATH)/community/, \
           cpplib.lib example_folio.lib svc_funcs.lib svc_mem.lib libc.lib)
-STACKSIZE := 131072
+STACKSIZE := 262144
 
 # armrefsim's objects, less the three rebuilt here and its entry.
 SIM_OBJS := $(patsubst $(ARSOUT)/sim/sim.o,$(OUT)/sim.o, \
@@ -85,8 +85,8 @@ $(OUT)/tk_events.o: $(PATCHES)/tk_events.c | $(OUT)
 $(OUT)/driver.o: $(PATCHES)/driver.c | $(OUT)
 	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -Dmain=hl_main -c $< -o $@
 
-$(OUT)/st3do.o: $(HERE)/st3do.c $(OUT)/expected.h $(ARS)/rt/rt.h | $(OUT)
-	armcc $(ARMCFLAGS) -I$(DK)/include/3do -I$(OUT) -c $< -o $@
+$(OUT)/st3do.o: $(HERE)/st3do.c $(OUT)/expected.h $(ARS)/rt/rt.h $(HERE)/Makefile | $(OUT)
+	armcc $(ARMCFLAGS) -I$(DK)/include/3do -I$(OUT) -DST_STACKSIZE=$(STACKSIZE) -c $< -o $@
 
 $(OUT)/expected.h: $(HERE)/expected.sh $(REFSIM) $(OUT)/disc.stamp
 	sh $(HERE)/expected.sh $(REFSIM) $(DISC) $(FRAMES) $(EVERY) > $@.tmp

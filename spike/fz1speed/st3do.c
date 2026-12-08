@@ -104,6 +104,32 @@ static void scr_show(void)
 #define GREEN  MakeRGB15(0, 31, 0)
 #define RED    MakeRGB15(31, 6, 6)
 
+/* ---- stack gauge ---------------------------------------------------- */
+
+/* The build has no stack checks (-zpno_check_stack), so an overflow
+   silently overwrites memory. main paints the unused stack; the results
+   show how much of it was ever used. */
+#define STACK_PAINT 0x5AA5C33CUL
+static unsigned long *stk_lo, *stk_hi;
+
+static void stack_paint(void)
+{
+  unsigned long here, *p;
+  stk_hi = &here - 256;                          /* 1 KB below this frame */
+  stk_lo = (unsigned long *)((char *)&here - ST_STACKSIZE + 8192);
+  for (p = stk_lo; p < stk_hi; p++) *p = STACK_PAINT;
+}
+
+/* Bytes used below the paint's top; -1 if the paint is all gone. */
+static long stack_used(void)
+{
+  unsigned long *p = stk_lo;
+  if (p == NULL) return 0;
+  while (p < stk_hi && *p == STACK_PAINT) p++;
+  if (p == stk_lo) return -1L;
+  return (long)((char *)stk_hi - (char *)p);
+}
+
 /* ---- console ---------------------------------------------------------- */
 
 #define CON_LINES 6
@@ -112,6 +138,7 @@ static char con_line[CON_LINES][CON_W];
 static int con_n = 0;
 static char con_cur[CON_W];
 static int con_len = 0;
+static int con_cont = 0;          /* current line continues a wrapped one */
 static char last_hash[CON_W];     /* last "frame citytime funds hash" line */
 static char rt_msg[CON_W];        /* first "rt:" error line, kept for the results */
 
@@ -119,7 +146,7 @@ static void con_end_line(void)
 {
   int i;
   con_cur[con_len] = '\0';
-  if (con_cur[0] >= '0' && con_cur[0] <= '9')
+  if (!con_cont && con_cur[0] >= '0' && con_cur[0] <= '9')
     strcpy(last_hash, con_cur);
   /* The runtime prints its error before the buffered output is flushed,
      so the error can scroll off; keep it. */
@@ -138,10 +165,10 @@ void rt_swi_write0(const char *s)
 {
   kprintf("%s", s);
   for (; *s; s++) {
-    if (*s == '\n') con_end_line();
+    if (*s == '\n') { con_end_line(); con_cont = 0; }
     else {
       con_cur[con_len++] = *s;
-      if (con_len == 38) con_end_line();   /* wrap at the screen width */
+      if (con_len == 38) { con_end_line(); con_cont = 1; }   /* wrap */
     }
   }
 }
@@ -371,9 +398,17 @@ static void show_progress(int final)
   sprintf(line, "Frame %d/%ld  year %ld  funds %ld", sim_loops, FRAMES_50_YEARS,
           (long)StartingYear + CityTime / 48L, TotalFunds);
   scr_text(1, line, WHITE);
-  sprintf(line, "Heap %ld KB, least free %lu KB", heap_size / 1024L,
-          rt_heap_least_free() / 1024UL);
-  scr_text(2, line, GREY);
+  {
+    long su = stack_used();
+    if (su < 0)
+      sprintf(line, "Heap free %lu/%ldK  Stack OVERFLOW",
+              rt_heap_least_free() / 1024UL, heap_size / 1024L);
+    else
+      sprintf(line, "Heap free %lu/%ldK  Stack used %ld/%ldK",
+              rt_heap_least_free() / 1024UL, heap_size / 1024L,
+              su / 1024L, (long)ST_STACKSIZE / 1024L);
+    scr_text(2, line, su < 0 ? RED : GREY);
+  }
   avg = n_frames ? (sum_s * 1000UL + sum_us / 1000UL) * 1000UL / n_frames : 0UL;
   sprintf(line, "Avg %s ms  Worst %s ms", ms(a, avg), ms(b, worst));
   scr_text(3, line, WHITE);
@@ -462,6 +497,7 @@ int main(int argc, char **argv)
   int n = 0;
 
   (void)argc; (void)argv;
+  stack_paint();
 
   /* Heap for the runtime's malloc: the largest DRAM block, less a
      margin for Portfolio. This comes first. rt_malloc.c's malloc and
