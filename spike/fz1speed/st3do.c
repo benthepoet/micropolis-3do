@@ -67,6 +67,7 @@ short *st_keep_bug001_pad = bug001_pad;
 static ScreenContext sc;
 static int scr_cur = 0;
 static int scr_ok = 0;
+static long heap_size = 0;
 
 static void scr_fill(Color c)
 {
@@ -132,7 +133,10 @@ void rt_swi_write0(const char *s)
   kprintf("%s", s);
   for (; *s; s++) {
     if (*s == '\n') con_end_line();
-    else if (con_len < CON_W - 1) con_cur[con_len++] = *s;
+    else {
+      con_cur[con_len++] = *s;
+      if (con_len == 38) con_end_line();   /* wrap at the screen width */
+    }
   }
 }
 
@@ -387,10 +391,11 @@ static void show_progress(int final)
    buffers and stays there. */
 void rt_swi_exit(void)
 {
+  Item vbl = GetVBLIOReq();
   if (con_len) con_end_line();
   show_progress(1);
   show_progress(1);
-  for (;;) WaitVBL(GetVBLIOReq(), 60);
+  for (;;) WaitVBL(vbl, 60);
 }
 
 /* ---- menu and start --------------------------------------------------- */
@@ -404,11 +409,13 @@ static void menu_draw(int sel)
   if (first < 0) first = 0;
   scr_fill(MakeRGB15(0, 0, 0));
   scr_text(0, "Micropolis M0a speed test", YELLOW);
-  scr_text(1, "Up/Down choose, A start. 50 game years.", GREY);
+  scr_text(1, "Up/Down: choose  A: run 50 years", GREY);
   for (i = first; i < ST_NRUNS && i < first + 17; i++) {
     sprintf(line, "%c %s", i == sel ? '>' : ' ', st_runs[i].label);
     scr_text(3 + i - first, line, i == sel ? WHITE : GREY);
   }
+  sprintf(line, "Heap %ld KB", heap_size / 1024L);
+  scr_text(21, line, GREY);
   scr_show();
 }
 
@@ -437,13 +444,12 @@ int main(int argc, char **argv)
 
   (void)argc; (void)argv;
 
-  if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) return 1;
-  scr_ok = 1;
-  InitControlPad(1);
-  timer_io = GetTimerIOReq();
-
   /* Heap for the runtime's malloc: the largest DRAM block, less a
-     margin for Portfolio. */
+     margin for Portfolio. This comes first. rt_malloc.c's malloc and
+     free replace Portfolio's in this link, so the library calls below
+     (CreateBasicDisplay and the rest) already allocate from it; before
+     rt_heap_init its free list is empty and malloc stops the run. The
+     screens themselves are VRAM, which this DRAM block leaves alone. */
   for (size = 1536L * 1024L; size >= 256L * 1024L; size -= 32L * 1024L) {
     heap = (char *)AllocMem(size, MEMTYPE_DRAM);
     if (heap != NULL) break;
@@ -455,7 +461,13 @@ int main(int argc, char **argv)
   if (heap == NULL) { kprintf("speed test: no memory\n"); return 1; }
   rt_heap_init(heap, heap + size);
   rt_stdio_init(NULL);
+  heap_size = size;
   kprintf("speed test: heap %ld bytes\n", size);
+
+  if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) return 1;
+  scr_ok = 1;
+  InitControlPad(1);
+  timer_io = GetTimerIOReq();
 
   run_index = menu();
 
