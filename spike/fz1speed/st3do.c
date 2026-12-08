@@ -426,7 +426,7 @@ static void show_progress(int final)
   scr_fill(MakeRGB15(0, 0, 0));
   sprintf(line, "Micropolis speed test: %s", run->label);
   scr_text(0, line, YELLOW);
-  sprintf(line, "Frame %d/%ld  year %ld  funds %ld", sim_loops, FRAMES_50_YEARS,
+  sprintf(line, "Frame %d/%ld  yr %ld  $%ld", sim_loops, FRAMES_50_YEARS,
           (long)StartingYear + CityTime / 48L, TotalFunds);
   scr_text(1, line, WHITE);
   {
@@ -448,7 +448,7 @@ static void show_progress(int final)
   scr_text(4, line, GREY);
   sprintf(line, "Worst without Tcl UI time: %s ms", ms(d, worst_notcl));
   scr_text(5, line, WHITE);
-  sprintf(line, "Over 8 ms: %lu  16.7: %lu  33.3: %lu", over8, over16, over33);
+  sprintf(line, "Over 8/16.7/33.3 ms: %lu %lu %lu", over8, over16, over33);
   scr_text(6, line, WHITE);
   scr_text(8, "Worst by phase (ms):", GREY);
   for (i = 0; i < 16; i += 4) {
@@ -461,7 +461,7 @@ static void show_progress(int final)
     int match = strcmp(last_hash, run->expect) == 0;
     scr_text(14, "Last state line (frame time funds hash):", GREY);
     scr_text(15, last_hash[0] ? last_hash : "(none)", WHITE);
-    sprintf(line, "gcc reference: %s", run->expect);
+    sprintf(line, "gcc ref:   %s", run->expect);
     scr_text(16, line, WHITE);
     scr_text(17, match ? "MATCH" : "DIFFERENT", match ? GREEN : RED);
     if (rt_msg[0]) scr_text(18, rt_msg, RED);
