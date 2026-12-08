@@ -11,4 +11,6 @@ additional terms, fonts, art, audio and devkit parts.
 | Tk (bundled with Micropolis) | `ref/micropolis-activity/src/tk/` | UC Berkeley permissive notice | Same | No. Headers only, for the reference build |
 | TclX (bundled with Micropolis) | `ref/micropolis-activity/src/tclx/` | Permissive notice (copyright 1992 Karl Lehenbauer and Mark Diekhans) | Same | No. Headers only, for the reference build |
 | Headless reference layer | `ref/patches/`, `ref/build/` | GPLv3 (new code, AI-assisted) | This repo | No |
+| 3do-devkit (Norcroft ARM C 4.91 SDT 2.51, Portfolio 2.5 headers and libraries, trapexit's tools) | container image only, `/opt/3do-devkit` | Mixed: ARM SDT and the 3DO SDK are proprietary; trapexit's components carry their own licenses (devkit README) | https://github.com/trapexit/3do-devkit at `e997dc3` | Linked Portfolio libraries only. Get legal advice before release (PORT_PLAN, Licensing). Never committed to this repo |
+| Norcroft spike shims | `spike/norcroft/` | GPLv3 (new code, AI-assisted) | This repo | No |
 | Build container | `container/` | GPLv3 (new code, AI-assisted) | This repo; base image `debian:bookworm-20251208`, packages from snapshot.debian.org `20251208T000000Z` | No |

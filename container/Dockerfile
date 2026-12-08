@@ -26,8 +26,23 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
  && ln -s /usr/bin/clang-14 /usr/local/bin/clang \
  && rm -rf /var/lib/apt/lists/*
 
-# NOT FINAL: Wine and the Norcroft toolchain (3do-devkit), which
-# PORT_PLAN requires in this same image, are added by the M0a
-# Norcroft/ISO branch. The image tag changes then.
+# 3DO toolchain: trapexit's 3do-devkit at a pinned commit. It provides
+# Norcroft ARM C 4.91 (SDT 2.51) as native Linux i386 binaries (build 130)
+# and Windows binaries (build 128), plus the Portfolio 2.5 headers and
+# libraries. The devkit lives only in this image, never in the repo
+# (CLAUDE.md: no SDK files in core/ or platform/). Only bin/, include/,
+# lib/ and README.md are kept. The native Linux compiler is used; Wine is
+# not installed (see docs/M0A_NORCROFT.md, "Which Norcroft build").
+ARG DEVKIT_COMMIT=e997dc336ec7173126203c7107af02ed0577cc4f
+RUN git clone --filter=blob:none --no-checkout \
+      https://github.com/trapexit/3do-devkit.git /tmp/devkit \
+ && git -C /tmp/devkit checkout -q ${DEVKIT_COMMIT} \
+ && mkdir -p /opt/3do-devkit \
+ && cp -a /tmp/devkit/bin /tmp/devkit/include /tmp/devkit/lib \
+          /tmp/devkit/README.md /opt/3do-devkit/ \
+ && echo ${DEVKIT_COMMIT} > /opt/3do-devkit/COMMIT \
+ && rm -rf /tmp/devkit
+ENV TDO_DEVKIT_PATH=/opt/3do-devkit
+ENV PATH=/opt/3do-devkit/bin/buildtools/linux:/opt/3do-devkit/bin/tools/linux:/opt/3do-devkit/bin/compiler/linux:$PATH
 
 WORKDIR /work
