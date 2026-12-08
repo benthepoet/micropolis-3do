@@ -10,7 +10,7 @@ container/run.sh make -C spike/fz1boot check   # cels match the source pages
 ```
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`584852c16ceb456577835777b6821975126a495458ffc802b3d5b293ca0049ac`.
+`13c4f5e13acc52f068ada3ebd1ccc2b1c30a9cb4e8f0ef4e44aaac7abc6306e1`.
 
 ## What it shows
 

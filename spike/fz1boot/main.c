@@ -8,6 +8,11 @@
  * count of displayed frames, so a frozen picture is easy to tell from a
  * running program.
  *
+ * DisplayScreen() does not wait for the vertical blank, so each pass
+ * waits for one (WaitVBL) before drawing into the other buffer, which is
+ * on screen until then. Without the wait the buffer being cleared is
+ * still visible, and the picture flickers.
+ *
  * Spike code, not part of core/ or platform/. It uses the devkit's
  * Portfolio 2.5 libraries as the devkit's own examples do.
  */
@@ -83,6 +88,7 @@ int main(int argc, char **argv)
     int page = 0;
     int cur = 0;
     int i;
+    Item vbl;
     Err err;
 
     (void)argc;
@@ -97,6 +103,9 @@ int main(int argc, char **argv)
     err = InitControlPad(1);
     if (err < 0)
         fail("InitControlPad failed", err);
+    vbl = GetVBLIOReq();
+    if (vbl < 0)
+        fail("GetVBLIOReq failed", vbl);
 
     for (i = 0; i < NPAGES; i++) {
         pages[i] = LoadCel((char *)files[i], MEMTYPE_CEL);
@@ -117,13 +126,14 @@ int main(int argc, char **argv)
         if (last > NTILES - 1)
             last = NTILES - 1;
 
-        fill(bm, 0, 0, SCREEN_W, SCREEN_H, MakeRGB15(0, 0, 0));
         DrawCels(bm, pages[page]);
+        fill(bm, 0, PAGE_H, SCREEN_W, SCREEN_H, MakeRGB15(0, 0, 0));
         sprintf(line, "Tiles %3d-%3d  page %d/%d  frame %lu",
                 first, last, page + 1, NPAGES, frames);
         text(bm, 8, PAGE_H + 4, line, MakeRGB15(31, 31, 31));
 
         DisplayScreen(sc.sc_Screens[cur], 0);
+        WaitVBL(vbl, 1);
         cur = !cur;
         frames++;
 
