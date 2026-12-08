@@ -24,6 +24,7 @@ typedef struct Block {
 
 static Block *free_list = NULL;   /* address order */
 static unsigned long heap_bytes_free = 0;
+static unsigned long heap_least_free = 0;  /* low-water mark */
 
 void rt_heap_init(char *base, char *top)
 {
@@ -34,6 +35,12 @@ void rt_heap_init(char *base, char *top)
   free_list->next = NULL;
   free_list->units = (t - b) / UNIT;
   heap_bytes_free = t - b;
+  heap_least_free = heap_bytes_free;
+}
+
+unsigned long rt_heap_least_free(void)
+{
+  return heap_least_free;
 }
 
 void *malloc(size_t n)
@@ -56,6 +63,7 @@ void *malloc(size_t n)
         *link = p->next;
       }
       heap_bytes_free -= p->units * UNIT;
+      if (heap_bytes_free < heap_least_free) heap_least_free = heap_bytes_free;
       p->next = NULL;
       return (void *)(p + 1);
     }

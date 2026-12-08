@@ -113,6 +113,7 @@ static int con_n = 0;
 static char con_cur[CON_W];
 static int con_len = 0;
 static char last_hash[CON_W];     /* last "frame citytime funds hash" line */
+static char rt_msg[CON_W];        /* first "rt:" error line, kept for the results */
 
 static void con_end_line(void)
 {
@@ -120,6 +121,11 @@ static void con_end_line(void)
   con_cur[con_len] = '\0';
   if (con_cur[0] >= '0' && con_cur[0] <= '9')
     strcpy(last_hash, con_cur);
+  /* The runtime prints its error before the buffered output is flushed,
+     so the error can scroll off; keep it. */
+  if (rt_msg[0] == '\0' && strncmp(con_cur, "rt:", 3) == 0 &&
+      strncmp(con_cur, "rt: exit", 8) != 0)
+    strcpy(rt_msg, con_cur);
   if (con_n == CON_LINES) {
     for (i = 1; i < CON_LINES; i++) strcpy(con_line[i - 1], con_line[i]);
     con_n--;
@@ -343,6 +349,14 @@ static char *ms(char *buf, unsigned long us)
   return buf;
 }
 
+/* "12.3" ms, rounded, for the phase table. */
+static char *ms1(char *buf, unsigned long us)
+{
+  us += 50UL;
+  sprintf(buf, "%lu.%lu", us / 1000UL, (us % 1000UL) / 100UL);
+  return buf;
+}
+
 static void show_progress(int final)
 {
   char line[64], a[16], b[16], c[16], d[16];
@@ -357,6 +371,9 @@ static void show_progress(int final)
   sprintf(line, "Frame %d/%ld  year %ld  funds %ld", sim_loops, FRAMES_50_YEARS,
           (long)StartingYear + CityTime / 48L, TotalFunds);
   scr_text(1, line, WHITE);
+  sprintf(line, "Heap %ld KB, least free %lu KB", heap_size / 1024L,
+          rt_heap_least_free() / 1024UL);
+  scr_text(2, line, GREY);
   avg = n_frames ? (sum_s * 1000UL + sum_us / 1000UL) * 1000UL / n_frames : 0UL;
   sprintf(line, "Avg %s ms  Worst %s ms", ms(a, avg), ms(b, worst));
   scr_text(3, line, WHITE);
@@ -369,9 +386,9 @@ static void show_progress(int final)
   scr_text(6, line, WHITE);
   scr_text(8, "Worst by phase (ms):", GREY);
   for (i = 0; i < 16; i += 4) {
-    sprintf(line, "%2d %-7s%2d %-7s%2d %-7s%2d %s",
-            i, ms(a, phase_worst[i]), i + 1, ms(b, phase_worst[i + 1]),
-            i + 2, ms(c, phase_worst[i + 2]), i + 3, ms(d, phase_worst[i + 3]));
+    sprintf(line, "%2d %-6s %2d %-6s %2d %-6s %2d %s",
+            i, ms1(a, phase_worst[i]), i + 1, ms1(b, phase_worst[i + 1]),
+            i + 2, ms1(c, phase_worst[i + 2]), i + 3, ms1(d, phase_worst[i + 3]));
     scr_text(9 + i / 4, line, WHITE);
   }
   if (final) {
@@ -381,6 +398,7 @@ static void show_progress(int final)
     sprintf(line, "gcc reference: %s", run->expect);
     scr_text(16, line, WHITE);
     scr_text(17, match ? "MATCH" : "DIFFERENT", match ? GREEN : RED);
+    if (rt_msg[0]) scr_text(18, rt_msg, RED);
     for (i = 0; i < con_n && i < 3; i++)
       scr_text(19 + i, con_line[con_n - 1 - i], GREY);
   }

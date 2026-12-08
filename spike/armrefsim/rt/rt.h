@@ -41,6 +41,7 @@ void rt_flush_all(void);
 
 /* rt_malloc.c */
 void rt_heap_init(char *base, char *top);
+unsigned long rt_heap_least_free(void);
 
 /* rt_stdio.c */
 void rt_stdio_init(const char *stdout_path);
