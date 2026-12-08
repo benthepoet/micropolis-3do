@@ -184,6 +184,13 @@ typedef struct {
   long pos;
 } StFile;
 static StFile files[MAX_FILES];
+static char open_fail[CON_W];     /* latest failed open, for the results */
+static int open_most = 0;         /* most files open at once */
+
+static void note_open_fail(const char *why, const char *name)
+{
+  sprintf(open_fail, "%.10s %.27s", why, name);
+}
 
 /* Opens read-only; the whole file is read into the heap. A directory
    opens with length 1 and refuses reads, which is how rt_posix.c tells
@@ -197,22 +204,25 @@ int rt_swi_open(const char *name, int mode)
   int h;
   long bs, blocks;
 
-  if (mode != RT_OPEN_R && mode != RT_OPEN_RB) return -1;
+  if (mode != RT_OPEN_R && mode != RT_OPEN_RB) {
+    note_open_fail("mode", name);
+    return -1;
+  }
   for (h = 0; h < MAX_FILES; h++)
     if (!files[h].used) { sf = &files[h]; break; }
-  if (sf == NULL) return -1;
+  if (sf == NULL) { note_open_fail("no handle", name); return -1; }
 
   f = OpenDiskFile((char *)name);
-  if (f < 0) return -1;
+  if (f < 0) { note_open_fail("open", name); return -1; }
   io = CreateIOReq(NULL, 0, f, 0);
-  if (io < 0) { CloseDiskFile(f); return -1; }
+  if (io < 0) { CloseDiskFile(f); note_open_fail("ioreq", name); return -1; }
 
   memset(&info, 0, sizeof info);
   memset(&fs, 0, sizeof fs);
   info.ioi_Command = CMD_STATUS;
   info.ioi_Recv.iob_Buffer = &fs;
   info.ioi_Recv.iob_Len = sizeof fs;
-  if (DoIO(io, &info) < 0) goto fail;
+  if (DoIO(io, &info) < 0) { note_open_fail("status", name); goto fail; }
 
   sf->is_dir = (fs.fs.ds_DeviceFlagWord & FILE_IS_DIRECTORY) != 0;
   sf->pos = 0;
@@ -231,12 +241,21 @@ int rt_swi_open(const char *name, int mode)
       info.ioi_Offset = 0;
       info.ioi_Recv.iob_Buffer = sf->data;
       info.ioi_Recv.iob_Len = (int32)(blocks * bs);
-      if (DoIO(io, &info) < 0) { free(sf->data); goto fail; }
+      if (DoIO(io, &info) < 0) {
+        free(sf->data);
+        note_open_fail("read", name);
+        goto fail;
+      }
     }
   }
   DeleteIOReq(io);
   CloseDiskFile(f);
   sf->used = 1;
+  {
+    int i, k = 0;
+    for (i = 0; i < MAX_FILES; i++) k += files[i].used;
+    if (k > open_most) open_most = k;
+  }
   return h;
 
 fail:
@@ -434,6 +453,9 @@ static void show_progress(int final)
     scr_text(16, line, WHITE);
     scr_text(17, match ? "MATCH" : "DIFFERENT", match ? GREEN : RED);
     if (rt_msg[0]) scr_text(18, rt_msg, RED);
+    sprintf(line, "Files open at most %d of %d", open_most, MAX_FILES);
+    scr_text(22, line, GREY);
+    if (open_fail[0]) scr_text(23, open_fail, RED);
     for (i = 0; i < con_n && i < 3; i++)
       scr_text(19 + i, con_line[con_n - 1 - i], GREY);
   }
