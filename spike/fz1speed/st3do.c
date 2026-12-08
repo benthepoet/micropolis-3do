@@ -212,7 +212,19 @@ int rt_swi_open(const char *name, int mode)
     if (!files[h].used) { sf = &files[h]; break; }
   if (sf == NULL) { note_open_fail("no handle", name); return -1; }
 
-  f = OpenDiskFile((char *)name);
+  /* The sim builds "sim/res/" + "/stri.301"; POSIX ignores the doubled
+     slash but OpenDiskFile fails on it. */
+  {
+    char path[256];
+    const char *s = name;
+    int k = 0;
+    while (*s != '\0' && k < (int)sizeof path - 1) {
+      if (!(*s == '/' && k > 0 && path[k - 1] == '/')) path[k++] = *s;
+      s++;
+    }
+    path[k] = '\0';
+    f = OpenDiskFile(path);
+  }
   if (f < 0) { note_open_fail("open", name); return -1; }
   io = CreateIOReq(NULL, 0, f, 0);
   if (io < 0) { CloseDiskFile(f); note_open_fail("ioreq", name); return -1; }
@@ -454,9 +466,9 @@ static void show_progress(int final)
     scr_text(17, match ? "MATCH" : "DIFFERENT", match ? GREEN : RED);
     if (rt_msg[0]) scr_text(18, rt_msg, RED);
     sprintf(line, "Files open at most %d of %d", open_most, MAX_FILES);
-    scr_text(22, line, GREY);
-    if (open_fail[0]) scr_text(23, open_fail, RED);
-    for (i = 0; i < con_n && i < 3; i++)
+    scr_text(21, line, GREY);
+    if (open_fail[0]) scr_text(22, open_fail, RED);
+    for (i = 0; i < con_n && i < 2; i++)
       scr_text(19 + i, con_line[con_n - 1 - i], GREY);
   }
   scr_show();
