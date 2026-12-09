@@ -37,8 +37,9 @@ Kobe (`cities/kobe.cty`, the largest bundled city):
 | 3 | 3 | 196.5 | 196.5 | 3.9 |
 | 4 (5 us, skips 500) | 1 | 13,191 | 2,641 | 0.3 |
 
-Haight (`cities/haight.cty`) gives the same figures to within 1%
-(`build/guigame/pace.md` has both tables, with a `CityTime` cross-check
+Haight (`cities/haight.cty`) gives the same figures to within 1% at
+priorities 0–3; at priority 4, which is machine-bound, it ran 13,905
+frames/s against Kobe's 13,191 (`build/guigame/pace.md` has both tables, with a `CityTime` cross-check
 column: ticks counted against steps / 16).
 
 What this shows:

@@ -2,7 +2,7 @@
 # M0a: measure the original GUI game's pace at each speed and priority.
 #
 #   container/run.sh make -C spike/guipace          # build the game
-#   container/run.sh make -C spike/guipace measure  # run it (about 20 min)
+#   container/run.sh make -C spike/guipace measure  # run it (about 18 min)
 #
 # The game is built from a copy of ref/micropolis-activity/src with its
 # own makefiles, unchanged; only CC is set (32-bit, gnu89, and the glibc
@@ -20,7 +20,9 @@ SECS ?= 33
 .PHONY: all measure clean
 all: $(OUT)/sim-pace
 
-$(OUT)/upstream.stamp: $(HERE)/svid_compat.h
+# Rebuilds when the shim or the pinned source changes.
+UPSTREAM_SRC := $(shell find $(ROOT)/ref/micropolis-activity/src -type f)
+$(OUT)/upstream.stamp: $(HERE)/svid_compat.h $(UPSTREAM_SRC)
 	rm -rf $(SRC)
 	mkdir -p $(OUT)
 	cp -a $(ROOT)/ref/micropolis-activity/src $(SRC)
