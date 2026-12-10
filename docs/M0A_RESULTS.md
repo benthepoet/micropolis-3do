@@ -51,7 +51,8 @@ at Fast (25.1 ms a step), 13.3 at Medium, 8.0 at Slow.
 What that means:
 - All figures are at the fastest speed (`sim Speed 3`), the only one
   the speed test runs.
-- Small and medium cities fit easily at Fast.
+- Scenario 1, a small city, fits at Fast on average (7.6 ms), though
+  its worst frame is 155 ms.
 - Medium and Slow were not measured. Their steps are 3 and 5 times
   longer (75 and 125 ms), but the heavy scans run more often per step
   there (`SpdPwr` 4 and 2 cycles instead of 5; `SpdPtl` 7 and 2 instead
