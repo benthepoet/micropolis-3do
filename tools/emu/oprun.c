@@ -27,8 +27,9 @@
  *                  as 16-bit big-endian 0RRRRRGGGGGBBBBB values, row by
  *                  row (the 3DO frame buffer format; tools/m1/render.py
  *                  writes the same), taking the top 5 bits of each 8-bit
- *                  channel. The first line of stdout for each shot gives
- *                  its size.
+ *                  channel. A frame the core reports as a duplicate saves
+ *                  the last picture drawn, which is what the screen shows.
+ *                  stdout gets a line for each shot with its size.
  *
  * Frames count from 1: frame 1 is the first retro_run. Exit status is 0
  * when every frame ran and every shot was written.
@@ -60,6 +61,13 @@ static enum retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static long frame;               /* frame being run, from 1 */
 static unsigned held;            /* retro joypad bits held this frame */
 static int failed;
+
+/* The last picture the core drew. A frame where the core reports a
+   duplicate (data == NULL) shows this picture again, so a shot on such a
+   frame saves it. */
+static unsigned char *last;
+static unsigned last_w, last_h;
+static size_t last_pitch;
 
 static void die(const char *fmt, ...)
 {
@@ -196,15 +204,19 @@ static void write_shot(const char *path, const void *data, unsigned w,
         g = c5(p[1]);
         b = c5(p[0]);
       } else if (pixfmt == RETRO_PIXEL_FORMAT_RGB565) {
+        /* Top 5 of the 6 green bits: the 3DO's own 5. */
         unsigned p = row[x * 2] | (row[x * 2 + 1] << 8);
         r = (int)(p >> 11);
         g = (int)((p >> 6) & 31);
         b = (int)(p & 31);
-      } else {
+      } else if (pixfmt == RETRO_PIXEL_FORMAT_0RGB1555) {
         unsigned p = row[x * 2] | (row[x * 2 + 1] << 8);
         r = (int)((p >> 10) & 31);
         g = (int)((p >> 5) & 31);
         b = (int)(p & 31);
+      } else {
+        die("unknown pixel format %d", (int)pixfmt);
+        return;
       }
       v = ((unsigned)r << 10) | ((unsigned)g << 5) | (unsigned)b;
       fputc((int)(v >> 8), f);
@@ -221,8 +233,24 @@ static void video_refresh(const void *data, unsigned w, unsigned h,
 {
   int i;
 
-  if (data == NULL)
-    return;                      /* duplicate frame: nothing new to save */
+  if (data != NULL) {
+    if (last == NULL || last_pitch * last_h < pitch * h) {
+      free(last);
+      last = (unsigned char *)malloc(pitch * h);
+      if (last == NULL)
+        die("out of memory");
+    }
+    memcpy(last, data, pitch * h);
+    last_w = w;
+    last_h = h;
+    last_pitch = pitch;
+  }
+  if (last == NULL)
+    return;                      /* nothing drawn yet */
+  data = last;
+  w = last_w;
+  h = last_h;
+  pitch = last_pitch;
   for (i = 0; i < nshots; i++)
     if (shots[i].frame == frame && !shots[i].done) {
       write_shot(shots[i].path, data, w, h, pitch);
@@ -322,8 +350,13 @@ int main(int argc, char **argv)
       system_dir = v;
     else if (strcmp(a, "--iso") == 0)
       iso = v;
-    else if (strcmp(a, "--frames") == 0)
-      frames = atol(v);
+    else if (strcmp(a, "--frames") == 0) {
+      char *end;
+
+      frames = strtol(v, &end, 10);
+      if (*end != '\0' || frames < 1)
+        die("bad --frames %s", v);
+    }
     else if (strcmp(a, "--log") == 0)
       log = v;
     else if (strcmp(a, "--opt") == 0) {
@@ -353,6 +386,8 @@ int main(int argc, char **argv)
       if (colon == NULL || nshots == MAX_ITEMS)
         die("bad --shot %s", v);
       shots[nshots].frame = atol(v);
+      if (shots[nshots].frame < 1)
+        die("bad --shot %s", v);
       shots[nshots++].path = colon + 1;
     } else
       die("unknown argument %s", a);
@@ -361,6 +396,9 @@ int main(int argc, char **argv)
   if (core == NULL || iso == NULL || frames < 1)
     die("usage: oprun --core CORE.so --system DIR --iso IMAGE --frames N "
         "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] [--log PATH]");
+  for (i = 0; i < nshots; i++)
+    if (shots[i].frame > frames)
+      die("--shot at frame %ld is past --frames %ld", shots[i].frame, frames);
   if (log != NULL)
     redirect_log(log);
 
