@@ -55,8 +55,9 @@ not authoritative for timing):
 
 The rest is the frames where the position row is redrawn, about 18.7
 ms in Opera: one frame in 8 at most, while scrolling. The "Draw"
-figure is a guide: it times the drawing calls, which return once the
-cel engine has drawn, as Opera models it.
+figure is a guide: it times the drawing calls, so if the cel engine
+were still drawing when they return, it would read low. The scroll
+speed itself is the real measure.
 
 ## The gate
 
