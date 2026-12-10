@@ -46,9 +46,17 @@ since the canonical form is the file's own byte order.
 data, as `OUT.png` and as `OUT.rgb555` in the 3DO frame buffer's pixel
 format. The 5 positions, which X steps through, are (-16, -16), (800, 600),
 (333, 777), (1616, -16) and (1616, 1376): both ends of each axis, the
-middle, and one off the 16-pixel grid. Hide the status lines with C
-before comparing. The automatic comparison needs the emulator capture
-that M0c builds; until then, compare by eye with Opera screenshots.
+middle, and one off the 16-pixel grid. `tools/m1/fbcheck.sh` (`make -C platform/m1 fbcheck`, image r4 or
+later) runs the ISO headless in Opera with `tools/emu/oprun` (PR #14),
+hides the status lines with C, steps through the positions with X,
+saves each screen and compares it with `render.py`'s. On 2026-12-10 all
+5 were pixel-identical, with Opera's built-in boot ROM and with a real
+FZ-1 BIOS (run locally).
+
+That check found that the cel engine writes black as "near black" (red
+1 of 31) unless a cel sets `CCB_NOBLK`, because the display shows a
+frame-buffer pixel of exactly 0 as its background colour. The tile cels
+set it, so the tiles' black is the original's black.
 
 ## How it works
 
@@ -67,7 +75,7 @@ that M0c builds; until then, compare by eye with Opera screenshots.
   under the function-level comparison, and replaces it.
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`d8c2ea491ac6675ca6f0c522271fdd4ca0d66ce7b56420ae5c3aed2718fbe13b`.
+`6bf3e2a9009f24909912e02fa2711dbb6ef967f48e527d2f261f51b0cf64992c`.
 
 ## Owner hardware checklist (FZ-1)
 

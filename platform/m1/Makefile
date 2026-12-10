@@ -94,9 +94,21 @@ $(ISO): $(DISC)/LaunchMe $(OUT)/files.stamp
 	3dt pack $(DISC) -o $@
 	@ls -l $@
 
+# M1's frame-buffer check: the ISO run headless in Opera must equal
+# render.py at the 5 check positions. Needs image r4 or later (the Opera
+# core) and tools/emu/oprun.
+OPERA_CORE ?= /opt/opera/opera_libretro.so
+
+fbcheck: $(ISO) $(GEN)/tiles.4bpp $(GEN)/tiles.plut
+	$(MAKE) -C $(UP)/tools/emu
+	mkdir -p $(OUT)/emu-sys
+	rm -rf $(OUT)/fbcheck
+	sh $(TOOLS)/fbcheck.sh $(UP)/build/emu/oprun $(OPERA_CORE) \
+	  $(OUT)/emu-sys $(ISO) $(GEN) $(OUT)/fbcheck
+
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all clean FORCE
+.PHONY: all clean fbcheck FORCE
 
 FORCE:

@@ -15,7 +15,13 @@
  * The CCB values are those 3it writes for a 16x16 coded 4-bit cel with
  * its preamble in the CCB (flags 0x47E64420, PRE0 0x3C3, PRE1 0x100F),
  * with absolute pointers. CCB_BGND is set, so index 0 (dirt) is drawn,
- * not transparent.
+ * not transparent. CCB_NOBLK is also set: without it the cel engine
+ * writes black as "near black" (red 1 of 31), because the display shows
+ * a frame-buffer pixel of exactly 0 as its background colour. With it,
+ * the tiles' black is written as 0 and shown as the background, black,
+ * the colour the original draws. Found by the frame-buffer check
+ * (tools/m1/fbcheck.sh, with tools/emu/oprun from PR #14); Opera models it
+ * (opera_madam.c, RGB15_NEAR_BLACK).
  *
  * The tile number follows the original editor (g_bigmap.c:121-129),
  * without the lightning-bolt blink for unpowered zones, which is
@@ -39,7 +45,7 @@
 #define TILE_FLAGS (CCB_NPABS | CCB_SPABS | CCB_PPABS | CCB_LDSIZE | \
                     CCB_LDPRS | CCB_LDPPMP | CCB_LDPLUT | CCB_CCBPRE | \
                     CCB_YOXY | CCB_ACW | CCB_ACCW | CCB_ACE | CCB_USEAV | \
-                    CCB_BGND)
+                    CCB_BGND | CCB_NOBLK)
 #define TILE_PRE0 (PRE0_BPP_4 | ((16 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT))
 #define TILE_PRE1 (PRE1_TLLSB_PDC0 | \
                    ((16 - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT))
