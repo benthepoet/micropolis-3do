@@ -31,7 +31,8 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
 # and Windows binaries (build 128), plus the Portfolio 2.5 headers and
 # libraries. The devkit lives only in this image, never in the repo
 # (CLAUDE.md: no SDK files in core/ or platform/). Only bin/, include/,
-# lib/ and README.md are kept. The native Linux compiler is used; Wine is
+# lib/, takeme/ (the boot disc base files: Portfolio OS, boot code, signatures)
+# and README.md are kept. The native Linux compiler is used; Wine is
 # not installed (see docs/M0A_NORCROFT.md, "Which Norcroft build").
 ARG DEVKIT_COMMIT=e997dc336ec7173126203c7107af02ed0577cc4f
 RUN git clone --filter=blob:none --no-checkout \
@@ -39,7 +40,7 @@ RUN git clone --filter=blob:none --no-checkout \
  && git -C /tmp/devkit checkout -q ${DEVKIT_COMMIT} \
  && mkdir -p /opt/3do-devkit \
  && cp -a /tmp/devkit/bin /tmp/devkit/include /tmp/devkit/lib \
-          /tmp/devkit/README.md /opt/3do-devkit/ \
+          /tmp/devkit/README.md /tmp/devkit/takeme /opt/3do-devkit/ \
  && echo ${DEVKIT_COMMIT} > /opt/3do-devkit/COMMIT \
  && rm -rf /tmp/devkit
 ENV TDO_DEVKIT_PATH=/opt/3do-devkit
