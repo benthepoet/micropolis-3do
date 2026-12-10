@@ -224,55 +224,41 @@ owner and STUB_SPEC to decide:
    in order. Tool inputs also set `NeedRest = 5` (section 2), which
    spaces the next 5 frames 50 ms apart.
 
-## 6. The headless reference differs: no 50 ms rest
+## 6. The headless reference's 50 ms rest (fixed in PR #11)
 
-**Finding (M0b).** The 50 ms minimum of section 2 never applies in the
-headless reference. `ReallyStartMicropolisTimer` tests `NeedRest` and
-`ShakeNow` inside a loop over `XDisplays` (`w_tk.c:603-617`). The
-headless driver makes a fake display for its views
-(`ref/patches/headless/driver.c:95-113`) but never links it into
-`XDisplays`, so the list is empty, the loop body never runs, and every
-frame is `sim_delay` apart.
+**Finding (M0b), fixed.** Until PR #11, the 50 ms minimum of section 2
+never applied in the headless reference. `ReallyStartMicropolisTimer`
+tests `NeedRest` and `ShakeNow` inside a loop over `XDisplays`
+(`w_tk.c:603-617`). The headless driver made a fake display for its
+views but never linked it into `XDisplays`, so the loop body never ran
+and every frame was `sim_delay` apart. PR #11 links it, as upstream's
+`FindXDisplay` does (`w_x.c:482`), with an empty Tk display (no mouse
+button held, no grab).
 
-Evidence, 2026-12-10:
+Evidence, 2026-12-10, from a scratch relink of the reference with a
+wrapper around `Tk_CreateMicroTimerHandler` that logs each delay
+(Haight, an earthquake at virtual 5 s, 400 frames):
 
-- **Reference.** The reference was relinked with a wrapper around
-  `Tk_CreateMicroTimerHandler` that logs the delay it is asked for
-  (a scratch build; nothing committed). Haight ran with an earthquake
-  at virtual 5 s. All 400 frames asked for 25,000 us, including the 10
-  with `NeedRest` set after play started and the 120 with `ShakeNow`
-  set.
-- **Original.** The GUI game's pace log (PR #9,
-  `build/guigame/pace-kobe.log`, 20 ms samples) shows frames 1-10 after
-  play started arriving 40 and 60 ms apart, 50 ms on average. After
-  that they arrive 20 and 40 ms apart, 25 ms on average.
+| | Before PR #11 | After |
+| --- | --- | --- |
+| Frames with `NeedRest` set after play starts | 25,000 us | 50,000 us (frames 2-10) |
+| Frames with `ShakeNow` set | 120, at 25,000 us | 60, at 50,000 us |
 
-Effects on the reference:
+The original agrees: the GUI game's pace log (PR #9, 20 ms samples)
+shows frames 1-10 after play started arriving 50 ms apart on average,
+then 25 ms.
 
-- An earthquake lasts 120 frames instead of about 60. Every shaken
-  frame makes `2 x ShakeNow` `Rand(16)` calls per visible view
-  (`M0A_REFERENCE.md`), so after a quake the reference's random stream
-  is not the original's.
-- The first 10 frames after play starts are 25 ms apart in virtual
-  time instead of 50, which shifts `flagBlink` and `TickCount()` for
-  the rest of the run.
+Frame 1 is still 25 ms after the start in both: the first timer is
+armed in `UIStartMicropolis`'s `update`, before `AddPlayer` creates the
+views and so before any display is on the list
+(`micropolis.tcl:4733-4741`).
 
-`ref/patches/README.md` ("Virtual clock") and `M0A_REFERENCE.md` say
-frames are 50 ms apart while shaking; that describes the original, not
-what the reference does.
-
-The fix belongs to the patch layer, which is protected: a reference
-PR for the owner to approve. It must make the reference take the 50 ms
-branch with one display, as the original does, without making the
-other `XDisplays` loops (`w_x.c:151-195`, `UpdateFlush`) touch a fake X
-connection. It will change the reference's state hashes from the first
-frame after play starts, so anything that records expected hashes
-(`spike/fz1speed/expected.sh` regenerates them; there are no golden
-traces yet) must be regenerated after it lands.
+PR #11 changed the reference's state hashes from frame 11, and the
+earthquake scenario's city from the quake on.
+`spike/fz1speed/expected.sh` regenerates its expected values at build
+time; there are no golden traces yet.
 
 ## Open items
-
-- The headless reference's missing 50 ms rest (section 6): reference PR.
 
 - The budget dialog's 30-second auto-cancel runs on wall time in the
   original (section 3). STUB_SPEC has to say whether the port models it
