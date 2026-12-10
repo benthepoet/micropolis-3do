@@ -4,6 +4,10 @@
 # Base image is pinned by digest; packages come from a fixed
 # snapshot.debian.org timestamp so rebuilding the image gives the
 # same tool versions.
+#
+# The i386 X libraries, Xvfb and bison build and run the original GUI
+# game for the M0a pace measurement (spike/guipace), on a virtual
+# display; nothing in the port links X.
 FROM debian:bookworm-20251208@sha256:7e5bc0e499a8d50cb1e32287944a90b9ec8fd7d500673e75daff3f52882f5798
 
 ARG SNAPSHOT=20251208T000000Z
@@ -21,6 +25,7 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
       clang-14 \
       make patch diffutils python3 ca-certificates git \
       libx11-dev libxext-dev libxpm-dev \
+      libx11-dev:i386 libxext-dev:i386 libxpm-dev:i386 xvfb xauth bison \
       universal-ctags valgrind libc6-dbg:i386 \
  && ln -s /usr/bin/gcc-12 /usr/local/bin/gcc \
  && ln -s /usr/bin/clang-14 /usr/local/bin/clang \

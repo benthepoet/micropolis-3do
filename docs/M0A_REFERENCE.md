@@ -8,7 +8,7 @@ building it revealed, for TIMEBASE, STUB_SPEC and FUNCTION_MAP in M0b.
 ## How to run it
 
 ```sh
-container/build.sh                       # pinned image, tag ref-71419f5-dk-e997dc3-r2
+container/build.sh                       # pinned image, tag ref-71419f5-dk-e997dc3-r3
 container/run.sh make -C ref/build       # gcc -O0 reference -> build/ref-gcc-O0/refsim
 container/run.sh build/ref-gcc-O0/refsim -H ref/micropolis-activity \
     -T ref/patches/headless/headless.tcl -s 2 -S 7 -f 5000 -c build/calls.txt
@@ -44,7 +44,9 @@ not installed; see `docs/M0A_NORCROFT.md` for the decision this needs.
 
 Still open for M0a: the Norcroft compile of the original core, the
 devkit ISO boot on the FZ-1, the FZ-1 speed test, and measuring the GUI
-game's pace at each speed. Those come on other branches.
+game's pace at each speed. Those come on other branches. The GUI pace is
+measured in `spike/guipace/README.md`: 39.8 steps/s (a game year in
+19.3 s) at the default priority and speed.
 
 ## Findings for M0b
 
