@@ -8,7 +8,7 @@ building it revealed, for TIMEBASE, STUB_SPEC and FUNCTION_MAP in M0b.
 ## How to run it
 
 ```sh
-container/build.sh                       # pinned image, tag ref-71419f5-dk-e997dc3-r3
+container/build.sh                       # pinned image, tag ref-71419f5-dk-e997dc3-r4
 container/run.sh make -C ref/build       # gcc -O0 reference -> build/ref-gcc-O0/refsim
 container/run.sh build/ref-gcc-O0/refsim -H ref/micropolis-activity \
     -T ref/patches/headless/headless.tcl -s 2 -S 7 -f 5000 -c build/calls.txt
