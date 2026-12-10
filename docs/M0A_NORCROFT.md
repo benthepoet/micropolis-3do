@@ -10,7 +10,7 @@ frame time on screen) needs a Portfolio wrapper and comes on its own branch.
 | Item | Value |
 | --- | --- |
 | Devkit | trapexit/3do-devkit at `e997dc336ec7173126203c7107af02ed0577cc4f`, in the container image only (`/opt/3do-devkit`) |
-| Image tag | `micropolis-3do-build:ref-71419f5-dk-e997dc3`: the upstream reference commit plus the devkit commit |
+| Image tag | `micropolis-3do-build:ref-71419f5-dk-e997dc3-r2`: the upstream reference commit plus the devkit commit |
 | Compiler | Norcroft ARM C vsn 4.91 (ARM Ltd SDT2.51) **build 130**, native Linux i386 |
 | Flags | The devkit's release flags: `-O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 -apcs 3/32/nofp/swst/wide/softfp` |
 | Defines | Upstream's `-DIS_LINUX -DNO_AIRCRASH`, the same as the reference |
