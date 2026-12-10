@@ -12,7 +12,7 @@
  * Usage:
  *   oprun --core CORE.so --system DIR --iso IMAGE --frames N
  *         [--opt KEY=VALUE]... [--press FRAME:LEN:BUTTONS]...
- *         [--shot FRAME:PATH]... [--log PATH]
+ *         [--shot FRAME:PATH]... [--log PATH [--until TEXT]]
  *
  *   --system DIR   libretro system directory (where a BIOS file would be)
  *   --opt          a core option, e.g. --opt opera_bios=panafz1.bin.
@@ -30,9 +30,16 @@
  *                  channel. A frame the core reports as a duplicate saves
  *                  the last picture drawn, which is what the screen shows.
  *                  stdout gets a line for each shot with its size.
+ *   --until        stop once TEXT has appeared in the --log file, which
+ *                  is checked every 60 frames; --frames is then the most
+ *                  that may run, and the run fails (exit 3) if TEXT has
+ *                  not appeared by then. Shots after the stop are not
+ *                  taken, and fail the run.
  *
  * Frames count from 1: frame 1 is the first retro_run. Exit status is 0
- * when every frame ran and every shot was written.
+ * when every frame ran (or --until's text appeared) and every shot was
+ * written; 1 when a shot is missing, 2 for a usage or start-up error,
+ * 3 when --until's text never appeared.
  *
  * C89, POSIX dlopen. Built in the pinned image (tools/emu/Makefile).
  */
@@ -61,6 +68,44 @@ static enum retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 static long frame;               /* frame being run, from 1 */
 static unsigned held;            /* retro joypad bits held this frame */
 static int failed;
+
+/* --until: the text, and a second handle on the log to look for it. */
+static const char *until;
+static FILE *logr;
+static char seen[4096];
+static size_t nseen;
+
+/* Read what the log has gained since the last look; return 1 once
+   `until` is in it. A match may cross a read boundary, so the last
+   strlen(until) - 1 bytes are kept for the next look. */
+static int until_seen(void)
+{
+  size_t keep = strlen(until) - 1, n;
+
+  fflush(stderr);
+  clearerr(logr);
+  for (;;) {
+    n = fread(seen + nseen, 1, sizeof seen - 1 - nseen, logr);
+    if (n == 0)
+      return 0;
+    nseen += n;
+    seen[nseen] = '\0';
+    /* The log is text; a NUL in it would hide what follows from strstr. */
+    {
+      size_t i;
+
+      for (i = nseen - n; i < nseen; i++)
+        if (seen[i] == '\0')
+          seen[i] = ' ';
+    }
+    if (strstr(seen, until) != NULL)
+      return 1;
+    if (nseen > keep) {
+      memmove(seen, seen + nseen - keep, keep);
+      nseen = keep;
+    }
+  }
+}
 
 /* The last picture the core drew. A frame where the core reports a
    duplicate (data == NULL) shows this picture again, so a shot on such a
@@ -359,6 +404,11 @@ int main(int argc, char **argv)
     }
     else if (strcmp(a, "--log") == 0)
       log = v;
+    else if (strcmp(a, "--until") == 0) {
+      until = v;
+      if (strlen(until) == 0 || strlen(until) >= sizeof seen / 2)
+        die("bad --until %s", v);
+    }
     else if (strcmp(a, "--opt") == 0) {
       const char *eq = strchr(v, '=');
       char *key;
@@ -399,12 +449,20 @@ int main(int argc, char **argv)
   }
   if (core == NULL || iso == NULL || frames < 1)
     die("usage: oprun --core CORE.so --system DIR --iso IMAGE --frames N "
-        "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] [--log PATH]");
+        "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] "
+        "[--log PATH [--until TEXT]]");
+  if (until != NULL && log == NULL)
+    die("--until needs --log");
   for (i = 0; i < nshots; i++)
     if (shots[i].frame > frames)
       die("--shot at frame %ld is past --frames %ld", shots[i].frame, frames);
   if (log != NULL)
     redirect_log(log);
+  if (until != NULL) {
+    logr = fopen(log, "r");
+    if (logr == NULL)
+      die("cannot read back %s", log);
+  }
 
   lib = dlopen(core, RTLD_NOW | RTLD_LOCAL);
   if (lib == NULL)
@@ -436,14 +494,26 @@ int main(int argc, char **argv)
     die("the core could not load %s", iso);
   r_set_port(0, RETRO_DEVICE_JOYPAD);
 
-  for (frame = 1; frame <= frames; frame++)
+  for (frame = 1; frame <= frames; frame++) {
     r_run();
+    if (until != NULL && frame % 60 == 0 && until_seen())
+      break;
+  }
+  if (until != NULL) {
+    if (frame > frames && !until_seen()) {
+      printf("oprun: \"%s\" not seen in %ld frames\n", until,
+              frames);
+      failed = 3;
+    } else
+      printf("until %ld\n", frame <= frames ? frame : frames);
+  }
 
   for (i = 0; i < nshots; i++)
     if (!shots[i].done) {
       fprintf(stderr, "oprun: no picture at frame %ld for %s\n",
               shots[i].frame, shots[i].path);
-      failed = 1;
+      if (!failed)
+        failed = 1;
     }
   fflush(stdout);
   fflush(stderr);

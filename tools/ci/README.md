@@ -1,0 +1,22 @@
+# tools/ci: what CI runs
+
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main`, on GitHub-hosted runners, in the pinned image (built from
+`container/Dockerfile`, cached between runs). It uses no secrets: the
+emulator boots with Opera's built-in open boot ROM, and a 3DO BIOS is
+never uploaded anywhere.
+
+| Job | Runs | Fails when |
+|---|---|---|
+| Tier 1 | `ref/build/crosscheck.sh` | gcc/clang at -O0/-O2, or a repeated run, give different traces |
+| 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
+| Tier 2 | `make -C tools/emu speedcheck` | the 3DO build of the reference sim, in Opera, differs from the PC reference (Scenarios 1-8) |
+
+Each check runs the same way locally, through `container/run.sh`.
+
+`iso-sha256.txt` holds the bytes of the discs tested on the FZ-1. A PR
+that changes a disc on purpose updates the file and says why.
+
+To come, as M0c and later milestones add them: the function-level
+comparison and the script suite (Tier 1), the 3DO test-mode build
+running the scripts (Tier 2), and the strict C89 build of `core/`.
