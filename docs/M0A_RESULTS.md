@@ -7,7 +7,7 @@ is graded green, amber or red as the plan defines them. Hardware figures
 are from the owner's FZ-1 (Panasonic FZ-1 through a Fixel-based ODE,
 Sony WEGA CRT, composite) on 2026-12-10.
 
-**Outcome: pass, pending the owner's sign-off at the end.** Four checks
+**Outcome: pass, signed off by the owner on 2026-12-10.** Four checks
 are green. Speed is amber, graded by the owner on 2026-12-10, with the
 named tasks below.
 
@@ -122,5 +122,8 @@ confirmed on hardware, before M2 sets its frame-time target.
 
 ## Owner sign-off
 
-- [ ] M0a passed, speed amber with the three named tasks above, and the
+- [x] M0a passed, speed amber with the three named tasks above, and the
   two measurements outstanding.
+
+Signed off by the owner on 2026-12-10, by approving the merge of this
+document (PR #12).
