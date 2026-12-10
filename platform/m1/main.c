@@ -135,6 +135,7 @@ int main(int argc, char **argv)
     char line[64];
     unsigned long sum;
     int city = 0, check = 0, show = 1, cur = 0;
+    u32 held = 0;
     int sx = checks[1][0], sy = checks[1][1];
     Item vbl;
     Err err;
@@ -160,6 +161,7 @@ int main(int argc, char **argv)
     for (;;) {
         Item bm = sc.sc_BitmapItems[cur];
         u32 buttons = 0;
+        u32 pressed;
         int step;
 
         mv_draw(bm, citybuf + MAP_OFFSET, sx, sy);
@@ -182,6 +184,11 @@ int main(int argc, char **argv)
                            ControlRight | ControlA);
         if (err < 0)
             fail("DoControlPad failed", "");
+        /* L, R, X and C act once per press. DoControlPad reports buttons
+           outside its continuous mask only when they go down, but take
+           the edge here too, so a held button never repeats. */
+        pressed = buttons & ~held;
+        held = buttons;
         step = (buttons & ControlA) ? 16 : 4;
         if (buttons & ControlLeft)
             sx -= step;
@@ -193,17 +200,17 @@ int main(int argc, char **argv)
             sy += step;
         sx = clamp(sx, MV_MIN_SX, MV_MAX_SX);
         sy = clamp(sy, MV_MIN_SY, MV_MAX_SY);
-        if (buttons & (ControlLeftShift | ControlRightShift)) {
-            city = (buttons & ControlRightShift)
+        if (pressed & (ControlLeftShift | ControlRightShift)) {
+            city = (pressed & ControlRightShift)
                 ? (city + 1) % NCITIES : (city + NCITIES - 1) % NCITIES;
             sum = load_city(city);
         }
-        if (buttons & ControlX) {
+        if (pressed & ControlX) {
             sx = checks[check][0];
             sy = checks[check][1];
             check = (check + 1) % 5;
         }
-        if (buttons & ControlC)
+        if (pressed & ControlC)
             show = !show;
     }
 }

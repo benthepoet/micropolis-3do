@@ -2,7 +2,8 @@
  *
  * 3DO map view.
  *
- * The 960 tiles are 4-bit coded cels sharing one 16-colour PLUT
+ * The 960 tiles are 4-bit coded cels sharing one 16-entry PLUT (the
+ * tile art uses 14 colours)
  * (tools/m1/tiles4.py): tile n's pixels are the 128 bytes at n * 128 in
  * m1/tiles.4bpp. The view is a fixed list of 21 x 16 cels, enough to
  * cover the screen at any pixel offset. Each frame points every cel at
@@ -18,7 +19,10 @@
  *
  * The tile number follows the original editor (g_bigmap.c:121-129),
  * without the lightning-bolt blink for unpowered zones, which is
- * animation (M3). tools/m1/render.py draws the same view on the PC.
+ * animation (M3), and without the editor's dynamic filter
+ * (g_bigmap.c:131-136). That filter is on only after the editor's
+ * DynamicFilter command sets it (w_editor.c:716-729); weditor.tcl starts
+ * it at 0 (line 76). tools/m1/render.py draws the same view on the PC.
  */
 #include "mapview.h"
 

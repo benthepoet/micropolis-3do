@@ -67,7 +67,7 @@ that M0c builds; until then, compare by eye with Opera screenshots.
   under the function-level comparison, and replaces it.
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`7b2a8b5aa5820322076bad5bd396dd45453327a7770c109e0acf763c6830cc4d`.
+`d8c2ea491ac6675ca6f0c522271fdd4ca0d66ce7b56420ae5c3aed2718fbe13b`.
 
 ## Owner hardware checklist (FZ-1)
 
