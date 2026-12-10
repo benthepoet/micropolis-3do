@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # M1 frame-buffer check (PORT_PLAN, M1 gate): the 3DO build's screen,
 # run headless in Opera by tools/emu/oprun, must equal tools/m1/render.py's
-# PC render exactly at the 5 check positions.
+# PC render exactly at the 5 check positions, with the status lines
+# hidden. A sixth screen, at the last position with the status shown, is
+# checked by statuscheck.py: the map outside the status box exactly, and
+# inside it only the map or the overlay's own colours.
 #
 # The M1 program starts on Scenario 1 at (800, 600). C hides the status
 # lines; each X press moves to the next check position, in the order
@@ -28,6 +31,8 @@ for p in $POSITIONS; do
   args="$args --press $f:3:x --shot $((f + 20)):$OUT/opera_$p.rgb555"
   f=$((f + 40))
 done
+args="$args --press $f:3:c --shot $((f + 20)):$OUT/opera_status.rgb555"
+f=$((f + 40))
 # shellcheck disable=SC2086
 "$OPRUN" --core "$CORE" --system "$SYS" --iso "$ISO" --frames "$f" \
   --log "$OUT/oprun.log" $OPRUN_OPTS $args > "$OUT/oprun.out"
@@ -43,4 +48,6 @@ for p in $POSITIONS; do
     fail=1
   fi
 done
+# The last position, now with the status shown.
+python3 "$HERE/statuscheck.py" "$OUT/opera_status.rgb555" "$OUT/pc_$p.rgb555" || fail=1
 exit $fail

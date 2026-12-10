@@ -54,7 +54,9 @@ not authoritative for timing):
 | Top edge, status shown | 50% | 98% |
 
 The rest is the frames where the position row is redrawn, about 18.7
-ms in Opera: one frame in 8 at most, while scrolling.
+ms in Opera: one frame in 8 at most, while scrolling. The "Draw"
+figure is a guide: it times the drawing calls, which return once the
+cel engine has drawn, as Opera models it.
 
 ## The gate
 
@@ -78,7 +80,12 @@ format. The 5 positions, which X steps through, are (-16, -16), (800, 600),
 middle, and one off the 16-pixel grid. `tools/m1/fbcheck.sh` (`make -C platform/m1 fbcheck`, image r4 or
 later) runs the ISO headless in Opera with `tools/emu/oprun` (PR #14),
 hides the status lines with C, steps through the positions with X,
-saves each screen and compares it with `render.py`'s. On 2026-12-10 all
+saves each screen and compares it with `render.py`'s. A sixth screen, at the last position with the
+status shown, is checked by `tools/m1/statuscheck.py`: outside the
+status box it must equal the render exactly, and inside it each pixel
+is either the map or one of the overlay's two colours (the system
+font's light grey text on a dark grey box: `DrawText8` ignores the pen
+colours, in Opera and on the FZ-1), with every row drawn. On 2026-12-10 all
 5 were pixel-identical, with Opera's built-in boot ROM and with a real
 FZ-1 BIOS (run locally).
 

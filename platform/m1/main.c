@@ -143,7 +143,10 @@ static int st_init(void)
 }
 
 /* Draw the rows that changed into the status bitmap: clear the row to
-   0 (transparent), then draw its text on a near-black box. ROW_H is
+   0 (transparent), then draw its text. DrawText8 with the system font
+   draws light grey text on a dark grey box whatever the pens say (in
+   Opera and on the FZ-1), so the pens set here have no visible effect;
+   the words MATCH and DIFFERENT carry the result. ROW_H is
    even, so a row's lines are whole line pairs of the left/right form,
    one contiguous block of ST_BW * ROW_H pixels. While scrolling only the
    position row changes, so only it is drawn. */
