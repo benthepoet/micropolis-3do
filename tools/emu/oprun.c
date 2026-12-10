@@ -385,9 +385,13 @@ int main(int argc, char **argv)
 
       if (colon == NULL || nshots == MAX_ITEMS)
         die("bad --shot %s", v);
-      shots[nshots].frame = atol(v);
-      if (shots[nshots].frame < 1)
-        die("bad --shot %s", v);
+      {
+        char *end;
+
+        shots[nshots].frame = strtol(v, &end, 10);
+        if (end != colon || shots[nshots].frame < 1)
+          die("bad --shot %s", v);
+      }
       shots[nshots++].path = colon + 1;
     } else
       die("unknown argument %s", a);
