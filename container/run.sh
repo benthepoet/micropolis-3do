@@ -5,4 +5,4 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 exec docker run --rm -u "$(id -u):$(id -g)" -v "$ROOT:/work" -w /work \
-  micropolis-3do-build:ref-71419f5-dk-e997dc3-r2 "$@"
+  micropolis-3do-build:ref-71419f5-dk-e997dc3-r3 "$@"
