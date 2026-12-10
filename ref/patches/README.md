@@ -69,7 +69,7 @@ The 50 ms rest is applied inside `ReallyStartMicropolisTimer`'s loop over
 `XDisplays` (`w_tk.c:603-617`). Upstream's `FindXDisplay` adds each
 display to that list (`w_x.c:482`); the driver's fake display is added
 the same way, with an empty Tk display (no mouse button held, no grab).
-Until `ref/fifty-ms-rest` it was not, so the reference never rested:
+Until PR #11 it was not, so the reference never rested:
 every frame was `sim_delay` apart and quakes lasted 120 frames.
 
 On the `-s`/`-l`/`-g` start paths the first frame timer is armed in
