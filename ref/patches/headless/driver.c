@@ -109,6 +109,16 @@ static XDisplay *fake_display(void)
   for (i = 0; i < OBJN + 8; i++) {
     xd->objects[i] = (Pixmap *)calloc(64, sizeof(Pixmap));
   }
+  /* w_x.c FindXDisplay puts every display on XDisplays (w_x.c:482).
+     ReallyStartMicropolisTimer applies the 50 ms rest for NeedRest and
+     ShakeNow only inside its loop over that list (w_tk.c:603-617), so
+     without this the reference never rests. Its Tk display has no
+     button window and no grab, as when no mouse button is held. The
+     list's other readers, UpdateFlush's XFlush/XSync loops, reach the
+     stubs in toolkit_stubs.c. */
+  xd->tkDisplay = (TkDisplay *)calloc(1, sizeof(TkDisplay));
+  xd->next = XDisplays;
+  XDisplays = xd;
   return xd;
 }
 

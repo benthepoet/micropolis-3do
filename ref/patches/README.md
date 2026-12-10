@@ -62,7 +62,21 @@ while `NeedRest` or `ShakeNow` is set) and the earthquake timer
 (`earthquake_delay`, 3000 ms) run on this clock. In the X11 game the
 time between frames also includes the frame's own run time, so the number
 of frames an earthquake lasts was never deterministic. The stub spec has
-to fix it. With the virtual clock, frames are 50 ms apart while shaking.
+to fix it. With the virtual clock, frames are 50 ms apart while shaking,
+so a quake lasts 60 frames, and 50 ms apart while `NeedRest` counts down.
+
+The 50 ms rest is applied inside `ReallyStartMicropolisTimer`'s loop over
+`XDisplays` (`w_tk.c:603-617`). Upstream's `FindXDisplay` adds each
+display to that list (`w_x.c:482`); the driver's fake display is added
+the same way, with an empty Tk display (no mouse button held, no grab).
+Until PR #11 it was not, so the reference never rested:
+every frame was `sim_delay` apart and quakes lasted 120 frames.
+
+On the `-s`/`-l`/`-g` start paths the first frame timer is armed in
+`UIStartMicropolis`'s `update`, before `AddPlayer` creates the views,
+the same order as upstream (`micropolis.tcl:4733-4741`). The display
+list is still empty then, so frame 1 comes 25 ms after the start, and
+frames 2 to 10 are 50 ms apart (`NeedRest` 9 down to 1).
 
 ### Display views
 
@@ -88,6 +102,8 @@ clamped to 256x256 and the pan is centred. `DoResizeView`'s size fields
 are set as it sets them, because it needs X pixmaps, and `DoAdjustPan`
 runs as written. The view type is `-1`, so no pixels are drawn and
 every other line of `DoUpdateEditor` and `DoUpdateMap` runs as written.
+The fake display is on `XDisplays`, as upstream's displays are (see
+"Virtual clock").
 
 ### Not supported yet
 
