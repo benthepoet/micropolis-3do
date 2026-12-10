@@ -12,15 +12,23 @@
 #define MV_WORLD_Y 100
 #define MV_SCREEN_W 320
 #define MV_SCREEN_H 240
-#define MV_MAX_SX (MV_WORLD_X * 16 - MV_SCREEN_W)   /* 1600 */
-#define MV_MAX_SY (MV_WORLD_Y * 16 - MV_SCREEN_H)   /* 1360 */
+/* The view may scroll MV_MARGIN pixels past each edge of the map, where
+   the screen is black, so the edge tiles can be brought inside a CRT's
+   overscan (PR #7 measured up to about 12 px hidden on the owner's TV). */
+#define MV_MARGIN 16
+#define MV_MIN_SX (-MV_MARGIN)
+#define MV_MIN_SY (-MV_MARGIN)
+#define MV_MAX_SX (MV_WORLD_X * 16 - MV_SCREEN_W + MV_MARGIN)   /* 1616 */
+#define MV_MAX_SY (MV_WORLD_Y * 16 - MV_SCREEN_H + MV_MARGIN)   /* 1376 */
 
 /* Loads the tile set from disc. Returns 0, or a negative error with
    *what naming the file that failed. */
 Err mv_init(const char **what);
 
 /* Draws the view of map (Map[x][y] at map[x * MV_WORLD_Y + y]) whose top
-   left corner is map pixel (sx, sy) into bitmap. */
+   left corner is map pixel (sx, sy) into bitmap. sx and sy may be in
+   MV_MIN_SX..MV_MAX_SX and MV_MIN_SY..MV_MAX_SY; outside the map the
+   screen is black. */
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy);
 
 #endif

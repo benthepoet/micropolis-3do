@@ -3,7 +3,7 @@
 """PC render of the M1 map view, for comparison with the 3DO frame buffer.
 
 Draws the 320x240 view of a city file at scroll position (SX, SY) in
-pixels, from the same tiles.4bpp and tiles.plut the 3DO build uses, with
+pixels (from -16 to 16 past the far edge, black outside the map), from the same tiles.4bpp and tiles.plut the 3DO build uses, with
 the original editor's tile rule (g_bigmap.c:121-129, without the unpowered
 lightning blink, which is animation and comes in M3):
 
@@ -25,6 +25,7 @@ W, H = 320, 240
 WORLD_X, WORLD_Y = 120, 100
 LOMASK, TILE_COUNT = 1023, 960
 MAP_OFFSET = 3120          # bytes of history before the map in a .cty file
+MARGIN = 16                # the view may scroll this far past each edge
 
 
 def load_map(path):
@@ -45,7 +46,8 @@ def render(gendir, city, sx, sy):
     plut = struct.unpack(">16H", open(os.path.join(gendir, "tiles.plut"),
                                        "rb").read())
     cmap = load_map(city)
-    if not (0 <= sx <= WORLD_X * 16 - W and 0 <= sy <= WORLD_Y * 16 - H):
+    if not (-MARGIN <= sx <= WORLD_X * 16 - W + MARGIN
+            and -MARGIN <= sy <= WORLD_Y * 16 - H + MARGIN):
         sys.exit("scroll position out of range")
     out = []
     for py in range(H):
@@ -53,6 +55,9 @@ def render(gendir, city, sx, sy):
         row = []
         for px in range(W):
             mx = sx + px
+            if not (0 <= mx < WORLD_X * 16 and 0 <= my < WORLD_Y * 16):
+                row.append(0)          # black past the map's edge
+                continue
             t = tile_number(cmap[(mx >> 4) * WORLD_Y + (my >> 4)])
             b = tiles[t * 128 + (my & 15) * 8 + ((mx & 15) >> 1)]
             row.append(plut[(b >> 4) if (mx & 1) == 0 else (b & 15)])

@@ -7,7 +7,9 @@
  * m1/tiles.4bpp. The view is a fixed list of 21 x 16 cels, enough to
  * cover the screen at any pixel offset. Each frame points every cel at
  * its tile's pixels and moves it to its place; cels past the map's edge
- * are skipped. The cel engine clips cels that run off the screen.
+ * are skipped, and the screen is cleared to black first when the view
+ * reaches past an edge (mapview.h, MV_MARGIN). The cel engine clips cels
+ * that run off the screen.
  *
  * The CCB values are those 3it writes for a 16x16 coded 4-bit cel with
  * its preamble in the CCB (flags 0x47E64420, PRE0 0x3C3, PRE1 0x100F),
@@ -84,11 +86,26 @@ Err mv_init(const char **what)
 
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
 {
-    int tx0 = sx >> 4;
-    int ty0 = sy >> 4;
-    int ox = sx & 15;
-    int oy = sy & 15;
+    /* sx and sy are at least -16, so these divide non-negative values. */
+    int tx0 = (sx + 16) / 16 - 1;
+    int ty0 = (sy + 16) / 16 - 1;
+    int ox = (sx + 16) % 16;
+    int oy = (sy + 16) % 16;
     int r, c;
+
+    /* Past the map's edge no cel is drawn, so clear the screen first. */
+    if (sx < 0 || sy < 0 || sx > MV_WORLD_X * 16 - MV_SCREEN_W ||
+        sy > MV_WORLD_Y * 16 - MV_SCREEN_H) {
+        GrafCon gc;
+        Rect rect;
+
+        rect.rect_XLeft = 0;
+        rect.rect_YTop = 0;
+        rect.rect_XRight = MV_SCREEN_W;
+        rect.rect_YBottom = MV_SCREEN_H;
+        SetFGPen(&gc, MakeRGB15(0, 0, 0));
+        FillRect(bitmap, &gc, &rect);
+    }
 
     for (r = 0; r < ROWS; r++) {
         for (c = 0; c < COLS; c++) {
@@ -97,7 +114,7 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
             int my = ty0 + r;
             unsigned short tile;
 
-            if (mx >= MV_WORLD_X || my >= MV_WORLD_Y) {
+            if (mx < 0 || my < 0 || mx >= MV_WORLD_X || my >= MV_WORLD_Y) {
                 cel->ccb_Flags |= CCB_SKIP;
                 continue;
             }

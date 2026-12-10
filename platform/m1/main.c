@@ -26,7 +26,9 @@
 #include "displayutils.h"
 #include "event.h"
 #include "graphics.h"
+#include "mem.h"
 #include "operror.h"
+#include "string.h"
 #include "stdio.h"
 
 #include "mapview.h"
@@ -46,8 +48,8 @@ static ScreenContext sc;
 static unsigned short citybuf[CITY_BYTES / 2];
 
 static const int checks[5][2] = {
-    { 0, 0 }, { 800, 600 }, { 333, 777 }, { MV_MAX_SX, 0 },
-    { MV_MAX_SX, MV_MAX_SY }
+    { MV_MIN_SX, MV_MIN_SY }, { 800, 600 }, { 333, 777 },
+    { MV_MAX_SX, MV_MIN_SY }, { MV_MAX_SX, MV_MAX_SY }
 };
 
 static void fill(Item bm, int x0, int y0, int x1, int y1, Color c)
@@ -104,19 +106,27 @@ static unsigned long map_checksum(const unsigned short *map)
     return h;
 }
 
+/* LoadFile, as for the tiles: it sizes its own buffer for the disc's
+   block reads. LoadFileHere into a buffer of exactly the file's size
+   failed in Opera. */
 static unsigned long load_city(int n)
 {
     s32 size = 0;
+    void *data = LoadFile(m1_cities[n].file, &size, MEMTYPE_ANY);
 
-    if (LoadFileHere(m1_cities[n].file, &size, citybuf, CITY_BYTES) == NULL
-        || size != CITY_BYTES)
+    if (data == NULL || size != CITY_BYTES) {
+        if (data != NULL)
+            UnloadFile(data);
         fail("Could not load", m1_cities[n].file);
+    }
+    memcpy(citybuf, data, (size_t)CITY_BYTES);
+    UnloadFile(data);
     return map_checksum(citybuf + MAP_OFFSET);
 }
 
-static int clamp(int v, int hi)
+static int clamp(int v, int lo, int hi)
 {
-    return v < 0 ? 0 : (v > hi ? hi : v);
+    return v < lo ? lo : (v > hi ? hi : v);
 }
 
 int main(int argc, char **argv)
@@ -181,8 +191,8 @@ int main(int argc, char **argv)
             sy -= step;
         if (buttons & ControlDown)
             sy += step;
-        sx = clamp(sx, MV_MAX_SX);
-        sy = clamp(sy, MV_MAX_SY);
+        sx = clamp(sx, MV_MIN_SX, MV_MAX_SX);
+        sy = clamp(sy, MV_MIN_SY, MV_MAX_SY);
         if (buttons & (ControlLeftShift | ControlRightShift)) {
             city = (buttons & ControlRightShift)
                 ? (city + 1) % NCITIES : (city + NCITIES - 1) % NCITIES;
