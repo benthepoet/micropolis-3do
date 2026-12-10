@@ -64,7 +64,7 @@ RT_OBJS  := $(addprefix $(ARSOUT)/rt/,rt_div.o rt_ctype.o $(RT_C:.c=.o))
 FP_OBJS  := $(ARSOUT)/fp/softfp.o $(ARSOUT)/fp/norcroft_abi.o
 OBJS     := $(OUT)/st3do.o $(RT_OBJS) $(SIM_OBJS) $(TCL_OBJS) $(HL_OBJS) $(FP_OBJS)
 
-.PHONY: all clean armrefsim
+.PHONY: all clean armrefsim FORCE
 all: $(ISO)
 
 armrefsim:
@@ -72,7 +72,11 @@ armrefsim:
 
 $(OBJS): | armrefsim
 
-$(REFSIM):
+# Always ask ref/build's make, which tracks the reference and patch-layer
+# sources, so expected.h follows any change to the reference. make
+# re-reads the binary's time afterwards, so an up-to-date reference
+# doesn't regenerate expected.h.
+$(REFSIM): FORCE
 	$(MAKE) -C $(ROOT)/ref/build
 
 $(OUT)/sim.o: $(SIMDIR)/sim.c | $(OUT)
@@ -138,3 +142,5 @@ $(OUT):
 
 clean:
 	rm -rf $(OUT)
+
+FORCE:
