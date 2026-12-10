@@ -17,7 +17,22 @@ $(OUT)/oprun: $(HERE)/oprun.c
 	mkdir -p $(OUT)
 	gcc -std=gnu89 -Wall -Wextra -Werror -O2 -I$(OPERA_INC) $< -o $@ -ldl
 
+OPERA_CORE ?= /opt/opera/opera_libretro.so
+ST := $(UP)/build/fz1speed
+
+# Tier 2 on the M0a speed-test disc (speedcheck.sh). ENTRIES picks menu
+# labels, comma-separated, given on make's command line (an exported
+# variable doesn't reach the container), e.g.
+#   container/run.sh make -C tools/emu speedcheck ENTRIES="Scenario 1,City kobe.cty"
+# Default Scenarios 1-8.
+speedcheck: $(OUT)/oprun
+	$(MAKE) -C $(UP)/spike/fz1speed
+	mkdir -p $(OUT)/sys
+	rm -rf $(OUT)/speedcheck
+	ENTRIES="$(ENTRIES)" sh $(HERE)/speedcheck.sh $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(ST) \
+	  $(UP)/build/ref-gcc-O0/refsim $(OUT)/speedcheck
+
 clean:
 	rm -f $(OUT)/oprun
 
-.PHONY: all clean
+.PHONY: all clean speedcheck

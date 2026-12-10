@@ -51,3 +51,21 @@ The image builds Opera at a pinned commit from source
 (`container/Dockerfile`; `/opt/opera/COMMIT`) and keeps the core,
 `libretro.h` and Opera's licence. Opera is a test tool only and is never
 on a release disc.
+
+## Tier 2 check: the speed-test disc
+
+`container/run.sh make -C tools/emu speedcheck` builds the M0a
+speed-test disc (`spike/fz1speed`), runs menu entries in Opera, and
+requires each run's state lines (a `frame citytime funds hash` line
+every game year, with the header and stop lines) to equal the gcc -O0
+PC reference's for the same arguments, line for line. That disc is the
+reference sim compiled by Norcroft for the 3DO, so this checks the 3DO
+compiler and runtime against the PC build. Default entries are
+Scenarios 1-8 (about 7 minutes); pick others with a make variable on
+the command line, which reaches the container where an exported
+variable does not: `container/run.sh make -C tools/emu speedcheck
+ENTRIES="Scenario 1,City kobe.cty"`.
+
+oprun's `--until "rt: exit"` ends each run when the program exits, which
+is when its buffered output reaches the log. A check with a reference
+run at a different seed fails, with the first differing lines shown.
