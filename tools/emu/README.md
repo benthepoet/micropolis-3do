@@ -61,8 +61,10 @@ every game year, with the header and stop lines) to equal the gcc -O0
 PC reference's for the same arguments, line for line. That disc is the
 reference sim compiled by Norcroft for the 3DO, so this checks the 3DO
 compiler and runtime against the PC build. Default entries are
-Scenarios 1-8 (about 7 minutes); pick others with
-`ENTRIES="Scenario 1,City kobe.cty"`.
+Scenarios 1-8 (about 7 minutes); pick others with a make variable on
+the command line, which reaches the container where an exported
+variable does not: `container/run.sh make -C tools/emu speedcheck
+ENTRIES="Scenario 1,City kobe.cty"`.
 
 oprun's `--until "rt: exit"` ends each run when the program exits, which
 is when its buffered output reaches the log. A check with a reference

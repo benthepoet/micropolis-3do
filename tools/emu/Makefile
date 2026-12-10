@@ -21,8 +21,10 @@ OPERA_CORE ?= /opt/opera/opera_libretro.so
 ST := $(UP)/build/fz1speed
 
 # Tier 2 on the M0a speed-test disc (speedcheck.sh). ENTRIES picks menu
-# labels, comma-separated, e.g. make speedcheck ENTRIES="Scenario 1,City
-# kobe.cty"; default Scenarios 1-8.
+# labels, comma-separated, given on make's command line (an exported
+# variable doesn't reach the container), e.g.
+#   container/run.sh make -C tools/emu speedcheck ENTRIES="Scenario 1,City kobe.cty"
+# Default Scenarios 1-8.
 speedcheck: $(OUT)/oprun
 	$(MAKE) -C $(UP)/spike/fz1speed
 	mkdir -p $(OUT)/sys
