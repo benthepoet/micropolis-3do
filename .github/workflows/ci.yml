@@ -88,10 +88,14 @@ jobs:
           cache-from: type=gha,scope=image
       - name: Speed-test disc, Scenarios 1-8, equal to the PC reference
         run: container/run.sh make -s -C tools/emu speedcheck
+      - name: M1 map view, 5 screens equal to the PC render
+        run: container/run.sh make -s -C platform/m1 fbcheck
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tier2-logs
-          path: build/emu/speedcheck/
+          path: |
+            build/emu/speedcheck/
+            build/m1/fbcheck/
           if-no-files-found: ignore
