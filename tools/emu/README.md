@@ -67,5 +67,10 @@ variable does not: `container/run.sh make -C tools/emu speedcheck
 ENTRIES="Scenario 1,City kobe.cty"`.
 
 oprun's `--until "rt: exit"` ends each run when the program exits, which
-is when its buffered output reaches the log. A check with a reference
+is when its buffered output reaches the log. `--wall-timeout` (from
+Opera's own test harness, `tools/test_harness.c`) ends a run that takes
+too long in real time, exit 4, so a hung program fails in minutes
+rather than at the CI job's 60-minute limit; speedcheck gives each run
+20 minutes (`WALL=1200`, about 10 times the longest run on a CI
+runner). A check with a reference
 run at a different seed fails, with the first differing lines shown.

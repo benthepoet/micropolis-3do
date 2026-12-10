@@ -7,11 +7,12 @@
 # same arguments, line for line. This is the reference sim compiled by
 # Norcroft for the 3DO, checked whole against the PC build.
 #
-# Usage: [ENTRIES=label,label] speedcheck.sh OPRUN CORE SYSTEMDIR STDIR REFSIM OUTDIR
+# Usage: [ENTRIES=label,label] [WALL=seconds] speedcheck.sh OPRUN CORE SYSTEMDIR STDIR REFSIM OUTDIR
 #   STDIR   build/fz1speed: the ISO, expected.h and disc/ from its make
 #   REFSIM  build/ref-gcc-O0/refsim, the build expected.h was made from
 #   ENTRIES menu labels to run, comma-separated, e.g. "Scenario 1,City
 #           kobe.cty"; default Scenarios 1-8
+#   WALL    real-time limit for each run, in seconds; default 1200
 # Run it with: container/run.sh make -C tools/emu speedcheck
 set -e
 OPRUN=$1 CORE=$2 SYS=$3 ST=$4 REFSIM=$5 OUT=$6
@@ -46,9 +47,11 @@ for label in "$@"; do
     presses="$presses --press $f:2:down"; f=$((f + 10)); k=$((k + 1))
   done
   presses="$presses --press $f:2:a"
-  # At most 4 video frames a sim frame, as Kobe needs on the FZ-1.
+  # At most 4 video frames a sim frame, as Kobe needs on the FZ-1, and
+  # at most WALL seconds of real time (default 20 minutes), so a hung
+  # run fails long before the CI job's own limit.
   "$OPRUN" --core "$CORE" --system "$SYS" --iso "$ISO" \
-    --frames $((f + 4 * FRAMES)) $presses \
+    --frames $((f + 4 * FRAMES)) --wall-timeout "${WALL:-1200}" $presses \
     --log "$OUT/$tag.log" --until "rt: exit" > "$OUT/$tag.oprun" || {
     echo "$label: emulator run failed: $(cat "$OUT/$tag.oprun")"; fail=1; continue; }
   # The sim's output: from the reference's header line to its stop line.
