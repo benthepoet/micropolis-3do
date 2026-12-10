@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# CI for every PR and every push to main (CLAUDE.md, Testing; PORT_PLAN,
+# Test tiers). Everything runs in the pinned image, built from
+# container/Dockerfile and cached between runs. GitHub-hosted runners:
+# the emulator boots with Opera's built-in open boot ROM, so no 3DO BIOS
+# is needed, and this workflow uses no secrets.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Pinned image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Image tag from container/build.sh
+        id: tag
+        run: echo "tag=$(sed -n 's/.*docker build -t \([^ ]*\) .*/\1/p' container/build.sh)" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: container
+          tags: ${{ steps.tag.outputs.tag }}
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,scope=image,mode=max
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+  tier1:
+    name: Tier 1 (PC reference cross-check)
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: container
+          tags: ${{ needs.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=image
+      - name: gcc and clang, -O0 and -O2, identical traces
+        run: container/run.sh ref/build/crosscheck.sh
+
+  isos:
+    name: 3DO builds
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: container
+          tags: ${{ needs.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=image
+      - name: ISOs build, reproducibly, to the recorded bytes
+        run: container/run.sh sh tools/ci/isos.sh
+
+  tier2:
+    name: Tier 2 (Opera, headless)
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: container
+          tags: ${{ needs.image.outputs.tag }}
+          load: true
+          cache-from: type=gha,scope=image
+      - name: Speed-test disc, Scenarios 1-8, equal to the PC reference
+        run: container/run.sh make -s -C tools/emu speedcheck
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tier2-logs
+          path: build/emu/speedcheck/
+          if-no-files-found: ignore
