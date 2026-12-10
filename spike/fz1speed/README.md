@@ -14,7 +14,7 @@ container/run.sh make -C spike/fz1speed       # build/fz1speed/micropolis-speedt
 ```
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`5087fb5db70f39d1e3e8ca852507ad9099bdb12e7529a508fa734dab014fe654`.
+`17f8f1b5cfa5fb4a37fd7df5e71cb84e9feee556d9edebac8f14af6afe65d34b`.
 
 ## What it does
 
@@ -39,6 +39,11 @@ screen:
   reference's, and MATCH or DIFFERENT
 - any runtime error in red, the last console lines, and the latest
   failed file open (failed opens are normal while Tcl probes paths)
+
+All text stays inside the CRT title-safe area: 16 px in from the sides
+and top, 36 characters a line, 23 rows ending at y = 222. Overscan hides
+the edges of the picture on a TV, so a photo of the screen shows every
+line in full.
 
 A frame is timed from `SimFrame` to the end of `MoveObjects`, with the
 microsecond timer. Calls into the Tcl interface inside it (the headless
@@ -81,7 +86,8 @@ None of the 3DO files are committed. They come from the pinned image.
 ## Opera results (not authoritative)
 
 2026-12-08, from build `74518153`, which differs from the one above only
-in three results-screen lines shortened afterwards to fit the screen.
+in the results-screen layout: lines shortened, and later moved inside
+the title-safe area.
 PORT_PLAN grades on the FZ-1 only; these show the test works and where
 the time goes.
 

@@ -81,13 +81,25 @@ static void scr_fill(Color c)
   FillRect(sc.sc_BitmapItems[scr_cur], &gc, &r);
 }
 
+/* Text stays inside the CRT title-safe area: 16 px from the left and
+   right of the 320x240 screen (36 characters of 8 px) and 16 px from the
+   top. 23 rows of 9 px end at y = 222. Overscan hides the screen's edges
+   on a TV, so nothing is drawn outside this. */
+#define SAFE_X 16
+#define SAFE_Y 16
+#define ROW_H 9
+#define SAFE_COLS 36
+
 static void scr_text(int row, const char *s, Color c)
 {
   GrafCon gc;
+  char clip[SAFE_COLS + 1];
+  strncpy(clip, s, SAFE_COLS);
+  clip[SAFE_COLS] = '\0';
   SetFGPen(&gc, c);
   SetBGPen(&gc, MakeRGB15(0, 0, 0));
-  MoveTo(&gc, 8, 8 + row * 10);
-  DrawText8(&gc, sc.sc_BitmapItems[scr_cur], (const u8 *)s);
+  MoveTo(&gc, SAFE_X, SAFE_Y + row * ROW_H);
+  DrawText8(&gc, sc.sc_BitmapItems[scr_cur], (const u8 *)clip);
 }
 
 /* The other buffer is shown from the next vertical blank. Updates are at
@@ -168,7 +180,7 @@ void rt_swi_write0(const char *s)
     if (*s == '\n') { con_end_line(); con_cont = 0; }
     else {
       con_cur[con_len++] = *s;
-      if (con_len == 38) { con_end_line(); con_cont = 1; }   /* wrap */
+      if (con_len == SAFE_COLS) { con_end_line(); con_cont = 1; }   /* wrap */
     }
   }
 }
@@ -189,7 +201,7 @@ static int open_most = 0;         /* most files open at once */
 
 static void note_open_fail(const char *why, const char *name)
 {
-  sprintf(open_fail, "%.10s %.27s", why, name);
+  sprintf(open_fail, "%.8s %.27s", why, name);
 }
 
 /* Opens read-only; the whole file is read into the heap. A directory
@@ -424,18 +436,18 @@ static void show_progress(int final)
 
   if (!scr_ok) return;
   scr_fill(MakeRGB15(0, 0, 0));
-  sprintf(line, "Micropolis speed test: %s", run->label);
+  sprintf(line, "Speed test: %s", run->label);
   scr_text(0, line, YELLOW);
-  sprintf(line, "Frame %d/%ld  yr %ld  $%ld", sim_loops, FRAMES_50_YEARS,
+  sprintf(line, "Frame %d/%ld yr %ld $%ld", sim_loops, FRAMES_50_YEARS,
           (long)StartingYear + CityTime / 48L, TotalFunds);
   scr_text(1, line, WHITE);
   {
     long su = stack_used();
     if (su < 0)
-      sprintf(line, "Heap free %lu/%ldK  Stack OVERFLOW",
+      sprintf(line, "Heap free %lu/%ldK Stack OVERFLOW",
               rt_heap_least_free() / 1024UL, heap_size / 1024L);
     else
-      sprintf(line, "Heap free %lu/%ldK  Stack used %ld/%ldK",
+      sprintf(line, "Heap free %lu/%ldK Stack %ld/%ldK",
               rt_heap_least_free() / 1024UL, heap_size / 1024L,
               su / 1024L, (long)ST_STACKSIZE / 1024L);
     scr_text(2, line, su < 0 ? RED : GREY);
@@ -443,25 +455,25 @@ static void show_progress(int final)
   avg = n_frames ? (sum_s * 1000UL + sum_us / 1000UL) * 1000UL / n_frames : 0UL;
   sprintf(line, "Avg %s ms  Worst %s ms", ms(a, avg), ms(b, worst));
   scr_text(3, line, WHITE);
-  sprintf(line, " at frame %lu, phase %d (Tcl UI %s)", worst_frame,
+  sprintf(line, "at frame %lu ph %d, Tcl UI %s", worst_frame,
           worst_phase, ms(c, worst_tcl));
   scr_text(4, line, GREY);
-  sprintf(line, "Worst without Tcl UI time: %s ms", ms(d, worst_notcl));
+  sprintf(line, "Worst minus Tcl UI: %s ms", ms(d, worst_notcl));
   scr_text(5, line, WHITE);
-  sprintf(line, "Over 8/16.7/33.3 ms: %lu %lu %lu", over8, over16, over33);
+  sprintf(line, "Over 8/16.7/33.3: %lu %lu %lu", over8, over16, over33);
   scr_text(6, line, WHITE);
   scr_text(8, "Worst by phase (ms):", GREY);
   for (i = 0; i < 16; i += 4) {
-    sprintf(line, "%2d %-6s %2d %-6s %2d %-6s %2d %s",
+    sprintf(line, "%2d %-5s %2d %-5s %2d %-5s %2d %s",
             i, ms1(a, phase_worst[i]), i + 1, ms1(b, phase_worst[i + 1]),
             i + 2, ms1(c, phase_worst[i + 2]), i + 3, ms1(d, phase_worst[i + 3]));
     scr_text(9 + i / 4, line, WHITE);
   }
   if (final) {
     int match = strcmp(last_hash, run->expect) == 0;
-    scr_text(14, "Last state line (frame time funds hash):", GREY);
+    scr_text(14, "Last state line:", GREY);
     scr_text(15, last_hash[0] ? last_hash : "(none)", WHITE);
-    sprintf(line, "gcc ref:   %s", run->expect);
+    sprintf(line, "gcc ref: %s", run->expect);
     scr_text(16, line, WHITE);
     scr_text(17, match ? "MATCH" : "DIFFERENT", match ? GREEN : RED);
     if (rt_msg[0]) scr_text(18, rt_msg, RED);
