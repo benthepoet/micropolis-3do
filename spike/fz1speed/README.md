@@ -98,7 +98,7 @@ the time goes.
 | Run | Result | Avg | Worst (phase) | Over 16.7 ms | Over 33.3 ms |
 | --- | --- | --- | --- | --- | --- |
 | Scenario 1 | MATCH `22272 1394 15030 28e15602` | 7.8 ms | 153 ms (12) | 2,584 of 23,034 | 477 |
-| City kobe.cty | MATCH `38400 71432 50409 5fa46675` | 24.6 ms | 526 ms (11) | 16,432 of 38,400 | 99… (cut off on screen) |
+| City kobe.cty | MATCH `38400 71432 50409 5fa46675` | 24.6 ms | 526 ms (11) | 16,432 of 38,400 | 99… (cut off on screen; 9,620 on the FZ-1) |
 
 Kobe's worst per phase (ms): 0 40, 1 77, 2 74, 3 81, 4 77, 5 83, 6 61,
 7 44, 8 40, 9 48, 10 10, 11 526, 12 180, 13 30, 14 137, 15 30.
