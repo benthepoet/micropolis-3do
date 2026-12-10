@@ -49,6 +49,23 @@ RUN git clone --filter=blob:none --no-checkout \
  && echo ${DEVKIT_COMMIT} > /opt/3do-devkit/COMMIT \
  && rm -rf /tmp/devkit
 ENV TDO_DEVKIT_PATH=/opt/3do-devkit
+
+# Opera, the 3DO emulator as a libretro core, at a pinned commit, for the
+# headless emulator tests (Tier 2, tools/emu/oprun). Built from source
+# here; only the core, its licence, libretro.h and the commit id are kept.
+# It boots discs with its built-in open boot ROM (trapexit's opera-boot),
+# so no 3DO BIOS is needed; a BIOS file is never part of the image.
+ARG OPERA_COMMIT=973f5dd1b9a85b9631c837c3de91bfac976487c7
+RUN git clone --filter=blob:none --no-checkout \
+      https://github.com/libretro/opera-libretro.git /tmp/opera \
+ && git -C /tmp/opera checkout -q ${OPERA_COMMIT} \
+ && make -C /tmp/opera -j4 platform=unix > /tmp/opera-build.log 2>&1 \
+ && mkdir -p /opt/opera/include \
+ && cp /tmp/opera/opera_libretro.so /tmp/opera/LICENSE /opt/opera/ \
+ && cp /tmp/opera/libretro-common/include/libretro.h /opt/opera/include/ \
+ && echo ${OPERA_COMMIT} > /opt/opera/COMMIT \
+ && rm -rf /tmp/opera /tmp/opera-build.log
+ENV OPERA_CORE=/opt/opera/opera_libretro.so
 ENV PATH=/opt/3do-devkit/bin/buildtools/linux:/opt/3do-devkit/bin/tools/linux:/opt/3do-devkit/bin/compiler/linux:$PATH
 
 WORKDIR /work
