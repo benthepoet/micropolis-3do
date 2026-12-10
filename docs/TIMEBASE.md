@@ -26,11 +26,18 @@ timer `MicropolisTimerProc` (`w_tk.c:579-594`) calls it while
 3. `sim_loops++`. This is the frame counter.
 4. `sim_update()` (`sim.c:249-266`), every frame:
    - `flagBlink` is set from the clock's microseconds (section 3);
-   - `TilesAnimated = 0`;
-   - `sim_update_editors()`: each editor view's `DoUpdateEditor`, which
-     runs `animateTiles()` when `DoAnimation` is set
-     (`w_editor.c:872-875`), and `DoUpdateHeads()`, which runs
-     `updateDate()` and so `doMessage()` (`w_update.c:150-190`);
+   - `TilesAnimated = 0`, only `if (SimSpeed && !heat_steps)`
+     (`sim.c:254-256`);
+   - `sim_update_editors()`: each editor view's `DoUpdateEditor`, then
+     `DoUpdateHeads()`, which runs `updateDate()` and so `doMessage()`
+     (`w_update.c:150-190`). `DoUpdateEditor` returns early for an
+     invisible view, and, unless the screen is shaking, on frames that
+     `sim_skips` or the view's own `skips` skip (`w_editor.c:844-864`).
+     Otherwise it runs `animateTiles()` if `DoAnimation && SimSpeed &&
+     !heat_steps && !TilesAnimated`, and sets `TilesAnimated = 1`
+     (`w_editor.c:872-875`). So tiles animate **once per frame**, in the
+     first editor view that gets that far, however many views there
+     are;
    - `sim_update_maps()`, `sim_update_graphs()`;
    - `sim_update_budgets()` and `sim_update_evaluations()`, skipped
      while `sim_skips != 0 && sim_skip != 0`;
@@ -40,8 +47,11 @@ Steps 1 and 2 are the simulation proper. Step 4 is display code that
 also writes simulation state: `NewMapFlags`, `NewMap`, `CensusChanged`,
 `EvalChanged`, `NewGraph`, `TilesAnimated`, `flagBlink`, `MesNum`,
 `LastMesTime`, the date wrap in `updateDate`, and, while the screen
-shakes, the random-number stream (`M0A_REFERENCE.md`, "Findings for
-M0b"). The port runs all of step 4's state effects every frame, in this
+shakes, the random-number stream: every visible editor *and* map
+view that updates makes `2 x ShakeNow` `Rand(16)` calls
+(`w_editor.c:906-909`, outside its `view->invalid` test;
+`w_map.c:397-400`, inside a test that `ShakeNow` makes true). See
+`M0A_REFERENCE.md`, "Findings for M0b". The port runs all of step 4's state effects every frame, in this
 order, whether or not anything is drawn.
 
 `heat_steps` (`sim.c:565-576`) replaces steps 1 and 2 with the
@@ -100,8 +110,16 @@ must keep them. The checksum is taken after every frame, after step 4.
   a Tk grab, but that branch is empty (`w_tk.c:606-614`), so input does
   not change the spacing.
   `MicropolisTimerProc` decrements `NeedRest` once per firing.
-  `UIPlayGame` sets `sim NeedRest 10`, so the first 10 frames after
-  play starts are at least 50 ms apart.
+  Two things set it, both from Tcl:
+  - `UIPlayGame` sets `sim NeedRest 10` (`micropolis.tcl:5094`), so the
+    first 10 frames after play starts are at least 50 ms apart.
+  - Every editor tool event sets `sim NeedRest 5`: `EditorToolDown`,
+    `EditorToolDrag` and `EditorToolUp` (`micropolis.tcl:2530, 2536,
+    2557`). So each tool press, each drag step and each release makes
+    the next 5 frames at least 50 ms apart. Through the virtual clock
+    (section 3) that changes `flagBlink` and `TickCount()`, so a
+    scripted tool call must set `NeedRest` to 5 as the original's
+    handler does; STUB_SPEC records it with the tool seam.
 - `SimSpeed == 0` (paused, or speed set to 0) stops the timer. No frames
   run, so `sim_loops` stops too. The budget dialog (`UIShowBudgetAndWait`
   calls `sim Pause`) and the lose-game dialog stop frames until they are
@@ -203,7 +221,8 @@ owner and STUB_SPEC to decide:
 4. **Inputs land between frames.** A script input "at frame N" applies
    after frame N's checksum and before frame N+1, on the same virtual
    time as frame N. Inputs while paused land with no frame in between,
-   in order.
+   in order. Tool inputs also set `NeedRest = 5` (section 2), which
+   spaces the next 5 frames 50 ms apart.
 
 ## 6. The headless reference differs: no 50 ms rest
 
