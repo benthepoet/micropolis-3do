@@ -144,7 +144,7 @@ timer.
 | Frame timer | `w_tk.c:598-635` | When frames run | `delay` apart (section 2) |
 | `flagBlink` | `sim.c:251-253` | `flagBlink`: +1 in the first half of each second, -1 in the second | From the virtual microseconds |
 | `TickCount()` | `w_stubs.c:100-106`, used by `doMessage` (`s_msg.c:308-318`) | `LastMesTime`, and `MesNum` when the timeout (meant as 30 s) fires | Overflows; see BUG-002 |
-| Earthquake end | `w_tk.c:700-712`, `earthquake_delay` 3,000 ms | `ShakeNow` back to 0, so the number of shaken frames | 3,000 ms of virtual time. In the original, frames are 50 ms apart while shaking, so about 60 frames; the headless reference gives 120 (section 6) |
+| Earthquake end | `w_tk.c:700-712`, `earthquake_delay` 3,000 ms | `ShakeNow` back to 0, so the number of shaken frames | 3,000 ms of virtual time. In the original, frames are 50 ms apart while shaking, so about 60 frames. The headless reference gave 120 until PR #11 (section 6) |
 | Fire bombs | `res/micropolis.tcl:4925-4930`, `after 300/600/900` | Three more `sim FireBomb` calls (Hamburg) | At virtual 300, 600 and 900 ms |
 | `RandomlySeedRand()` | `s_sim.c:1227-1233` | The random-number seed | Replaced by the injected seed (`-S`) |
 | `start_time`, `beat_time`, `now_time` | `sim.c`, `s_gen.c`, `s_fileio.c`, `w_stubs.c` | Nothing hashed | Not modelled |
