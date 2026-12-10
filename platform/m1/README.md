@@ -24,8 +24,37 @@ measured up to about 12 px hidden on the owner's TV).
 The disc has the 8 scenarios and the 24 bundled cities. It starts on
 Scenario 1 (Dullsville) at x 800, y 600. The status lines sit inside the
 title-safe area (16 px in from the sides and top) and show the city, the
-scroll position, and the loaded map's checksum with MATCH or DIFFERENT
-against the reference.
+scroll position, the loaded map's checksum with MATCH or DIFFERENT
+against the reference, and "Draw N ms worst": the longest a frame's
+drawing took in the last second. Under 16.7 ms, every frame is drawn in
+time and scrolling runs at full speed.
+
+## Scrolling speed (FZ-1, PR #13)
+
+The owner's first FZ-1 run found scrolling slower with the status lines
+shown, and slower along the top edge. The view moves one step a frame,
+and a frame whose drawing takes longer than a sixtieth of a second
+misses its vertical blank, so the scroll slows down with it. Two costs
+were doing that:
+
+- At an edge the whole screen was cleared every frame. Now only the
+  black strip past the edge is filled.
+- The status text was drawn into the screen every frame. Now it is
+  drawn into its own bitmap, only the rows that changed and at most
+  every 8 frames, and shown each frame as one cel.
+
+Measured in Opera by holding Right and reading the position (full speed
+is 4 px a frame; Opera paces the cel engine like the hardware, but it is
+not authoritative for timing):
+
+| Case | Before | After |
+|---|---|---|
+| Top edge, status hidden | 50% | 100% |
+| Middle, status shown | 50% | 97% |
+| Top edge, status shown | 50% | 98% |
+
+The rest is the frames where the position row is redrawn, about 18.7
+ms in Opera: one frame in 8 at most, while scrolling.
 
 ## The gate
 
@@ -75,12 +104,14 @@ set it, so the tiles' black is the original's black.
   under the function-level comparison, and replaces it.
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`6bf3e2a9009f24909912e02fa2711dbb6ef967f48e527d2f261f51b0cf64992c`.
+`fb942b9dffba22eb3d6c0e7b1673fdaa097713d0ef4449b7525e2f05c0f74d62`.
 
 ## Owner hardware checklist (FZ-1)
 
 - [ ] It boots and shows Dullsville with MATCH.
 - [ ] The D-pad scrolls smoothly to all four edges; A scrolls faster.
+- [ ] Scrolling is the same speed with the status shown or hidden, and
+      along the edges; note the "Draw ms worst" value while scrolling.
 - [ ] L and R change city, and every city shows MATCH.
 - [ ] The tiles look right on the CRT, and the status lines are fully
       visible.

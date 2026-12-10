@@ -12,9 +12,15 @@
  *
  * The status lines show the city, the scroll position, the loaded map's
  * checksum and whether it equals the reference's (expected.h, made by
- * tools/m1/expected.sh from the headless reference). With the status
- * hidden the screen is only the map, for comparison with
- * tools/m1/render.py at the same position.
+ * tools/m1/expected.sh from the headless reference), and the longest a
+ * frame's drawing took in the last second. With the status hidden the
+ * screen is only the map, for comparison with tools/m1/render.py at the
+ * same position.
+ *
+ * The status text is drawn into its own bitmap, at most every 8 frames
+ * and only when it changes, and shown on each frame as one cel. Drawing
+ * the text into the screen every frame cost enough to slow scrolling on
+ * the FZ-1 (owner, PR #13).
  *
  * The city file is read into a display buffer here, in the platform
  * layer. The core's own loader (s_fileio.c's _load_file and loadFile)
@@ -30,6 +36,7 @@
 #include "operror.h"
 #include "string.h"
 #include "stdio.h"
+#include "timerutils.h"
 
 #include "mapview.h"
 #include "expected.h"
@@ -44,8 +51,25 @@
 #define SAFE_Y 16
 #define ROW_H 10
 
+/* The status bitmap: 4 rows of 36 characters, 8 x ROW_H pixels each,
+   16-bit pixels in the bitmaps' left/right form (two rows interleaved
+   pixel by pixel), shown by a cel that reads that form (PRE1_LRFORM).
+   Pixels left at 0 are transparent, so the map shows around the rows. */
+#define ST_ROWS 4
+#define ST_W (36 * 8)                /* the cel's width */
+#define ST_BW 320                    /* the bitmap's: Portfolio allows only
+                                        some widths, and 288 isn't one */
+#define ST_H (ST_ROWS * ROW_H)       /* ROW_H even, as the form needs */
+#define ST_EVERY 8                   /* redraw at most every 8 frames */
+
 static ScreenContext sc;
 static unsigned short citybuf[CITY_BYTES / 2];
+
+static u16 *st_buf;
+static Item st_bm = -1;
+static CCB st_cel;
+static char st_text[ST_ROWS][64];    /* what the bitmap shows */
+static Item timer_io = -1;
 
 static const int checks[5][2] = {
     { MV_MIN_SX, MV_MIN_SY }, { 800, 600 }, { 333, 777 },
@@ -73,6 +97,71 @@ static void text(Item bm, int row, const char *s, Color c)
     SetBGPen(&gc, MakeRGB15(0, 0, 0));
     MoveTo(&gc, SAFE_X, SAFE_Y + row * ROW_H);
     DrawText8(&gc, bm, (const u8 *)s);
+}
+
+static unsigned long now_us(void)
+{
+    u32 s = 0, us = 0;
+
+    if (timer_io >= 0)
+        GetUSecTime(timer_io, &s, &us);
+    return (unsigned long)s * 1000000UL + (unsigned long)us;
+}
+
+static int st_init(void)
+{
+    st_buf = (u16 *)AllocMem((s32)ST_BW * ST_H * 2, MEMTYPE_VRAM | MEMTYPE_FILL);
+    if (st_buf == NULL) {
+        printf("m1: AllocMem for the status bitmap failed\n");
+        return -1;
+    }
+    st_bm = CreateBitmapVA(CBM_TAG_WIDTH, (u32)ST_BW, CBM_TAG_HEIGHT, (u32)ST_H,
+                           CBM_TAG_BUFFER, (u32)st_buf, CBM_TAG_DONE);
+    if (st_bm < 0) {
+        printf("m1: CreateBitmap failed: ");
+        PrintfSysErr(st_bm);
+        return -1;
+    }
+    memset(&st_cel, 0, sizeof st_cel);
+    st_cel.ccb_Flags = CCB_LAST | CCB_NPABS | CCB_SPABS | CCB_PPABS |
+                       CCB_LDSIZE | CCB_LDPRS | CCB_LDPPMP | CCB_CCBPRE |
+                       CCB_YOXY | CCB_ACW | CCB_ACCW | CCB_ACE | CCB_NOBLK;
+    st_cel.ccb_SourcePtr = (CelData *)st_buf;
+    st_cel.ccb_XPos = (Coord)(SAFE_X * 65536L);
+    st_cel.ccb_YPos = (Coord)(SAFE_Y * 65536L);
+    st_cel.ccb_HDX = 1 << 20;
+    st_cel.ccb_VDY = 1 << 16;
+    st_cel.ccb_PIXC = 0x1F001F00;
+    st_cel.ccb_PRE0 = PRE0_LINEAR | PRE0_BPP_16 |
+                      ((ST_H / 2 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
+    st_cel.ccb_PRE1 = PRE1_LRFORM | PRE1_TLLSB_PDC0 |
+                      ((ST_BW - PRE1_WOFFSET_PREFETCH) << PRE1_WOFFSET10_SHIFT) |
+                      ((ST_W - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
+    st_cel.ccb_Width = ST_W;
+    st_cel.ccb_Height = ST_H;
+    return 0;
+}
+
+/* Draw the rows that changed into the status bitmap: clear the row to
+   0 (transparent), then draw its text on a near-black box. ROW_H is
+   even, so a row's lines are whole line pairs of the left/right form,
+   one contiguous block of ST_BW * ROW_H pixels. While scrolling only the
+   position row changes, so only it is drawn. */
+static void st_redraw(char rows[ST_ROWS][64], const Color *colours)
+{
+    GrafCon gc;
+    int i;
+
+    for (i = 0; i < ST_ROWS; i++) {
+        if (strcmp(rows[i], st_text[i]) == 0)
+            continue;
+        memset(st_buf + (long)i * ROW_H * ST_BW, 0, (size_t)ST_BW * ROW_H * 2);
+        SetFGPen(&gc, colours[i]);
+        SetBGPen(&gc, MakeRGB15(1, 1, 1));
+        MoveTo(&gc, 0, i * ROW_H);
+        DrawText8(&gc, st_bm, (const u8 *)rows[i]);
+        strcpy(st_text[i], rows[i]);
+    }
 }
 
 static void fail(const char *what, const char *detail)
@@ -132,9 +221,11 @@ static int clamp(int v, int lo, int hi)
 int main(int argc, char **argv)
 {
     const char *what;
-    char line[64];
-    unsigned long sum;
-    int city = 0, check = 0, show = 1, cur = 0;
+    char rows[ST_ROWS][64];
+    Color colours[ST_ROWS];
+    unsigned long sum, t0, worst = 0, shown_worst = 0;
+    int city = 0, check = 0, show = 1, cur = 0, frames = 0;
+    int since = ST_EVERY;            /* frames since the status was drawn */
     u32 held = 0;
     int sx = checks[1][0], sy = checks[1][1];
     Item vbl;
@@ -156,6 +247,11 @@ int main(int argc, char **argv)
         fail("GetVBLIOReq failed", "");
     if (mv_init(&what) < 0)
         fail("Could not load", what);
+    timer_io = GetTimerIOReq();
+    if (timer_io < 0)
+        fail("GetTimerIOReq failed", "");
+    if (st_init() < 0)
+        fail("Could not make the status bitmap", "");
     sum = load_city(city);
 
     for (;;) {
@@ -164,17 +260,42 @@ int main(int argc, char **argv)
         u32 pressed;
         int step;
 
+        t0 = now_us();
         mv_draw(bm, citybuf + MAP_OFFSET, sx, sy);
         if (show) {
             int match = (sum == m1_cities[city].refsum);
+            int i, changed = 0;
 
-            sprintf(line, "%d/%d %s", city + 1, NCITIES, m1_cities[city].label);
-            text(bm, 0, line, MakeRGB15(31, 31, 0));
-            sprintf(line, "x %d y %d", sx, sy);
-            text(bm, 1, line, MakeRGB15(31, 31, 31));
-            sprintf(line, "Map %08lx %s", sum, match ? "MATCH" : "DIFFERENT");
-            text(bm, 2, line, match ? MakeRGB15(0, 31, 0) : MakeRGB15(31, 0, 0));
+            sprintf(rows[0], "%d/%d %s", city + 1, NCITIES, m1_cities[city].label);
+            colours[0] = MakeRGB15(31, 31, 0);
+            sprintf(rows[1], "x %d y %d", sx, sy);
+            colours[1] = MakeRGB15(31, 31, 31);
+            sprintf(rows[2], "Map %08lx %s", sum, match ? "MATCH" : "DIFFERENT");
+            colours[2] = match ? MakeRGB15(0, 31, 0) : MakeRGB15(31, 0, 0);
+            sprintf(rows[3], "Draw %lu.%lu ms worst", shown_worst / 1000UL,
+                    (shown_worst % 1000UL) / 100UL);
+            colours[3] = MakeRGB15(20, 20, 20);
+            for (i = 0; i < ST_ROWS; i++)
+                if (strcmp(rows[i], st_text[i]) != 0)
+                    changed = 1;
+            if (changed && since >= ST_EVERY) {
+                st_redraw(rows, colours);
+                since = 0;
+            }
+            DrawCels(bm, &st_cel);
         }
+        {
+            unsigned long t = now_us() - t0;
+
+            if (t > worst)
+                worst = t;
+        }
+        if (++frames == 60) {
+            shown_worst = worst;
+            worst = 0;
+            frames = 0;
+        }
+        since++;
         DisplayScreen(sc.sc_Screens[cur], 0);
         WaitVBL(vbl, 1);
         cur = !cur;

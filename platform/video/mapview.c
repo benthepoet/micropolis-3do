@@ -94,6 +94,19 @@ Err mv_init(const char **what)
     return 0;
 }
 
+static void mv_black(Item bitmap, int x0, int y0, int x1, int y1)
+{
+    GrafCon gc;
+    Rect rect;
+
+    rect.rect_XLeft = x0;
+    rect.rect_YTop = y0;
+    rect.rect_XRight = x1;
+    rect.rect_YBottom = y1;
+    SetFGPen(&gc, MakeRGB15(0, 0, 0));
+    FillRect(bitmap, &gc, &rect);
+}
+
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
 {
     /* sx and sy are at least -16, so these divide non-negative values. */
@@ -103,19 +116,20 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     int oy = (sy + 16) % 16;
     int r, c;
 
-    /* Past the map's edge no cel is drawn, so clear the screen first. */
-    if (sx < 0 || sy < 0 || sx > MV_WORLD_X * 16 - MV_SCREEN_W ||
-        sy > MV_WORLD_Y * 16 - MV_SCREEN_H) {
-        GrafCon gc;
-        Rect rect;
-
-        rect.rect_XLeft = 0;
-        rect.rect_YTop = 0;
-        rect.rect_XRight = MV_SCREEN_W;
-        rect.rect_YBottom = MV_SCREEN_H;
-        SetFGPen(&gc, MakeRGB15(0, 0, 0));
-        FillRect(bitmap, &gc, &rect);
-    }
+    /* Past the map's edge no cel is drawn, so clear the strip there
+       first: at most MV_MARGIN pixels on each side. Clearing the whole
+       screen every frame cost enough to slow scrolling at the edges on
+       the FZ-1 (owner, PR #13). Each strip reaches one pixel further in
+       than it needs to, whichever way FillRect counts its right and
+       bottom edges; the tiles drawn next cover that pixel. */
+    if (sx < 0)
+        mv_black(bitmap, 0, 0, -sx + 1, MV_SCREEN_H);
+    if (sy < 0)
+        mv_black(bitmap, 0, 0, MV_SCREEN_W, -sy + 1);
+    if (sx > MV_WORLD_X * 16 - MV_SCREEN_W)
+        mv_black(bitmap, MV_WORLD_X * 16 - sx - 1, 0, MV_SCREEN_W, MV_SCREEN_H);
+    if (sy > MV_WORLD_Y * 16 - MV_SCREEN_H)
+        mv_black(bitmap, 0, MV_WORLD_Y * 16 - sy - 1, MV_SCREEN_W, MV_SCREEN_H);
 
     for (r = 0; r < ROWS; r++) {
         for (c = 0; c < COLS; c++) {
