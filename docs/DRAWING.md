@@ -1,11 +1,19 @@
 # Drawing on the 3DO: frame time rules
 
 Frame time is precious. At 60 Hz NTSC a display frame is 16.7 ms, and
-the simulation needs a share of it too: M0a measured Kobe at 24 ms a
-sim frame on average on the FZ-1, so the sim already needs
-time-slicing (`docs/M0A_RESULTS.md`, task 1). Every millisecond the
-display spends is taken from the sim. These rules apply to every file
-under `platform/` that draws, from M1 on.
+the simulation needs a share of it too: on the FZ-1, Kobe's
+simulation alone takes 24.3 ms of each 25.1 ms step at Fast, on
+average, so the sim already needs time-slicing (`docs/M0A_RESULTS.md`,
+task 1). Every millisecond the display spends is taken from the sim.
+These rules apply to every file under `platform/` that draws, from M1
+on.
+
+Sections 1 to 3 and 5 record what M1 measured and how it was fixed.
+Some rules are new with this document, set at the owner's request
+("frame time is precious", 2026-12-10): every debug screen showing its
+drawing time, the 1 ms threshold in section 4, and writing down each
+part's share before M2. The 1 ms figure is a starting point, not a
+measurement; change it here when the budget work gives a better one.
 
 They come from measurements, mostly M1's (PR #13): the first FZ-1 run
 scrolled at half speed with the status lines shown and along the
@@ -76,10 +84,12 @@ missed their vertical blank.
   pays for it.
 - **What happens when a frame is missed is a design decision,** not an
   accident. Scrolling one step per drawn frame (M1) slows down when
-  frames drop; moving by the number of vertical blanks that passed
-  keeps the speed but jerks. M4 decides for the real map view, with
-  the owner. Sim frames are separate: they come from a fixed counter
-  and are never skipped or repeated because of display timing
+  frames drop, as the FZ-1 showed. The other choice is to move by the
+  number of vertical blanks that passed, which should keep the speed
+  but is expected to look less smooth when frames drop (not yet
+  tried). Proposed: decide it with the owner when the real map view is
+  built (M4 or earlier). Sim frames are separate: they come from a fixed
+  counter and are never skipped or repeated because of display timing
   (PORT_PLAN, Timing).
 
 ## 5. Check the picture as well as the time
