@@ -78,6 +78,10 @@ Adjust these paths to the actual repo, but keep the core/platform split and the 
 - Any mismatch is a stop. Use the dump tool to find the first differing value and frame, then compare against the reference source.
 - Saves must round-trip their fields losslessly. The save, load and continue scripts must match the reference running the same steps.
 
+## Drawing
+
+- Frame time is precious. Every change under `platform/` that draws follows `docs/DRAWING.md`, and its PR gives the measured cost.
+
 ## Licensing
 
 - The game ships as "Micropolis". Never use the SimCity name, logo or Maxis branding.
