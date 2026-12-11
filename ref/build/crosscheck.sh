@@ -14,6 +14,7 @@ BUILDS="gcc:-O0 gcc:-O2 clang:-O0 clang:-O2"
 for b in $BUILDS; do
   make -s -C ref/build CC="${b%%:*}" OPT="${b#*:}"
 done
+make -s -C tests/harness test
 
 CASES="s1:-s_1 s2:-s_2 s3:-s_3 s4:-s_4 s5:-s_5 s6:-s_6 s7:-s_7 s8:-s_8"
 for c in haight kobe radial linecity; do
@@ -47,4 +48,51 @@ for case in $CASES; do
   stop=$(grep -c 'stopped' "$ref" || true)
   echo "$name: $status  frames=$(grep -vc '^#' "$ref") last=[$last]$( [ "$stop" = 1 ] && echo ' (paused on UI)')"
 done
+# Test scripts (docs/SCRIPT_FORMAT.md): every tests/scripts/**/*.mps on
+# all four builds and again on gcc -O0. Result files and call logs must
+# be identical.
+dups=$(find tests/scripts -name '*.mps' -exec basename {} \; | sort | uniq -d)
+[ -z "$dups" ] || { echo "duplicate script names: $dups"; exit 1; }
+for mps in $(find tests/scripts -name '*.mps' | sort); do
+  name=x_$(basename "$mps" .mps)
+  for b in $BUILDS; do
+    tag="$(echo $b | tr -d :-)"
+    build/ref-${b%%:*}${b#*:}/refsim -H ref/micropolis-activity \
+      -T ref/patches/headless/headless.tcl -r "$mps" \
+      -c "$OUT/$name.$tag.calls" > "$OUT/$name.$tag.trace"
+  done
+  build/ref-gcc-O0/refsim -H ref/micropolis-activity \
+    -T ref/patches/headless/headless.tcl -r "$mps" > "$OUT/$name.repeat.trace"
+  ref="$OUT/$name.gccO0.trace"
+  status=ok
+  for f in "$OUT/$name".*.trace; do
+    cmp -s "$ref" "$f" || { status="DIFF $(basename $f)"; fail=1; }
+  done
+  for f in "$OUT/$name".*.calls; do
+    cmp -s "$OUT/$name.gccO0.calls" "$f" || { status="CALL LOG DIFF $(basename $f)"; fail=1; }
+  done
+  echo "$name: $status  $(grep '^E ' "$ref")"
+done
+
+# Runtime script errors stop the run with a reason on the E line.
+neg() { # name expected-reason-text events...
+  n=$1 want=$2; shift 2
+  { printf 'micropolis-script 1\nname %s\nstart generate 1\nseed 1\n' "$n"
+    printf 'frames 50\npriority 2\nspeed 3\n'
+    for o in autobudget autogoto autobulldoze disasters sound animation \
+             messages notices; do echo "option $o 1"; done
+    for e in "$@"; do echo "$e"; done; } > "$OUT/$n.mps"
+  got=$(build/ref-gcc-O0/refsim -H ref/micropolis-activity \
+    -T ref/patches/headless/headless.tcl -r "$OUT/$n.mps" | grep '^E ')
+  case "$got" in
+    *"$want"*) echo "$n: ok  $got" ;;
+    *) echo "$n: FAIL  got [$got], want [$want]"; fail=1 ;;
+  esac
+}
+neg neg-outside "outside the editor view" "@1 down 8 8"
+neg neg-pause "pause while paused" "@1 pause" "@1 pause"
+neg neg-resume "resume while running" "@1 resume"
+neg neg-later "event after a pause" "@1 pause" "@2 tax 5"
+neg neg-paused "stopped no-pending-events" "@1 pause"
+
 [ $fail = 0 ] && echo "ALL IDENTICAL" || { echo "MISMATCH"; exit 1; }

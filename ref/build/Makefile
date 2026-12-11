@@ -67,10 +67,14 @@ TCL_SRCS := regexp.c tclassem.c tclbasic.c tclckall.c tclcmdah.c tclcmdil.c \
   tclunxut.c
 
 HL_SRCS := toolkit_stubs.c tk_events.c driver.c statehash.c
+# The test-script parser, shared with the port (strict C89).
+HARNESS := $(ROOT)/tests/harness
+HN_SRCS := mps.c
 
 SIM_OBJS := $(addprefix $(OUT)/sim/,$(SIM_SRCS:.c=.o))
 TCL_OBJS := $(addprefix $(OUT)/tcl/,$(TCL_SRCS:.c=.o))
 HL_OBJS  := $(addprefix $(OUT)/hl/,$(HL_SRCS:.c=.o))
+HN_OBJS  := $(addprefix $(OUT)/hn/,$(HN_SRCS:.c=.o))
 
 SIM_INC := -I$(SIMDIR)/headers -I$(UP)/src/tcl -I$(UP)/src/tclx/src -I$(UP)/src/tk
 
@@ -82,7 +86,7 @@ WRAPS := -Wl,--wrap=gettimeofday -Wl,--wrap=RandomlySeedRand
 .PHONY: all clean
 all: $(OUT)/refsim
 
-$(OUT)/refsim: $(SIM_OBJS) $(OUT)/tcl/libtcl.o $(HL_OBJS)
+$(OUT)/refsim: $(SIM_OBJS) $(OUT)/tcl/libtcl.o $(HL_OBJS) $(HN_OBJS)
 	$(CC) -m32 -no-pie $(SANFLAGS) $(WRAPS) -o $@ $^ -lm
 
 # main() in sim.c is renamed so the headless driver owns startup.
@@ -110,10 +114,13 @@ $(OUT)/tcl/libtcl.o: $(TCL_OBJS)
 	objcopy --redefine-sym Tcl_Eval=TclRealEval $@.tmp $@
 	rm -f $@.tmp
 
-$(OUT)/hl/%.o: $(PATCHES)/%.c | $(OUT)/hl
-	$(CC) $(PINNED) $(UPDEFS) $(SIM_INC) -Wall -c $< -o $@
+$(OUT)/hl/%.o: $(PATCHES)/%.c $(PATCHES)/headless.h $(HARNESS)/mps.h | $(OUT)/hl
+	$(CC) $(PINNED) $(UPDEFS) $(SIM_INC) -I$(HARNESS) -Wall -c $< -o $@
 
-$(OUT)/sim $(OUT)/tcl $(OUT)/hl:
+$(OUT)/hn/%.o: $(HARNESS)/%.c $(HARNESS)/mps.h | $(OUT)/hn
+	$(CC) $(PINNED) -std=c89 -pedantic -Wall -Wextra -Werror -c $< -o $@
+
+$(OUT)/sim $(OUT)/tcl $(OUT)/hl $(OUT)/hn:
 	mkdir -p $@
 
 clean:

@@ -105,11 +105,23 @@ long atol(const char *s)
   return strtol(s, (char **)NULL, 10);
 }
 
+/* Only the "not a number" case. Tcl's expr tries strtod on any operand
+   that starts with a digit, '-' or '.' and isn't a whole integer
+   (tclexpr.c:209-222), such as the window path ".head0" that FollowView
+   compares. With no digits, C converts nothing: it returns 0 and sets
+   *end to s. A real floating-point number is still unsupported. */
 double strtod(const char *s, char **end)
 {
-  (void)s;
-  (void)end;
-  rt_unsupported("strtod");
+  const char *p = s;
+
+  while (*p == ' ' || (*p >= '\t' && *p <= '\r')) p++;
+  if (*p == '+' || *p == '-') p++;
+  if (*p == '.') p++;
+  if (*p >= '0' && *p <= '9') {
+    rt_unsupported("strtod");
+    return 0;
+  }
+  if (end != NULL) *end = (char *)s;
   return 0;
 }
 

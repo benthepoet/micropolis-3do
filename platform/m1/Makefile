@@ -66,7 +66,7 @@ $(OUT)/refmapsum.o: $(TOOLS)/refmapsum.c
 $(MAPSUM): $(REFSIM) $(OUT)/refmapsum.o
 	gcc -m32 -no-pie -Wl,--wrap=gettimeofday -Wl,--wrap=RandomlySeedRand \
 	  -Wl,--wrap=DoSimInit -o $@ $(REFOUT)/sim/*.o $(REFOUT)/tcl/libtcl.o \
-	  $(REFOUT)/hl/*.o $(OUT)/refmapsum.o -lm
+	  $(REFOUT)/hl/*.o $(REFOUT)/hn/*.o $(OUT)/refmapsum.o -lm
 
 $(GEN)/expected.h: $(TOOLS)/expected.sh $(MAPSUM)
 	mkdir -p $(GEN)

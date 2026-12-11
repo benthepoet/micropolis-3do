@@ -26,8 +26,9 @@ Norcroft build of the original matched the gcc reference's final state
 on the FZ-1 for Kobe (38,400 frames, 50 years) and Scenario 1 (23,034
 frames). Those runs used ISO `17f8f1b5`, built before PR #11 changed the
 patch layer, so both sides ran the pre-#11 reference. The ISO was rebuilt
-with new expected hashes after PR #11 (`68b5bfc4`) and again after PR #21
-(`3d13ba3d`), which mirrored the window setup; neither has been run on the
+with new expected hashes after PR #11 (`68b5bfc4`), after PR #21
+(`3d13ba3d`), which mirrored the window setup, and after PR #22
+(`fd33f215`), which added the script runner; none has been run on the
 FZ-1. The Norcroft build matched gcc on all 16 cross-check cases in the
 ARMulator on the PR #11 reference (before it, PR #6). On the PR #21
 reference, it matches gcc on all 8 scenarios in Opera (Tier 2's

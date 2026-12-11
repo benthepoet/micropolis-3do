@@ -11,9 +11,10 @@
 #
 # The game is driven only through its own Tcl procs, typed into its -t
 # console the way a user at a terminal would: DoLoadCity and UIStartLoad
-# (the menu's load-and-play path), then SetPriority and sim Speed (what
-# the Priority and Speed menus call). -t needs a terminal, so `script`
-# provides one.
+# (the menu's load-and-play path), then SetPriority (what the Priority
+# menu calls) and sim Speed. The pinned UI has no Speed menu, so speeds 1
+# and 2 are reachable only from this console. -t needs a terminal, so
+# `script` provides one.
 set -e
 CITY=$1
 LOG=$2

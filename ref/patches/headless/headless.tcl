@@ -32,6 +32,7 @@ set State uninitialized
 set Scenario -1
 set GameLevel 0
 set MapHistory {}
+set Pause 0
 set MapHistoryNum -1
 set OldBudget 0
 set HeadWindows {}
@@ -496,4 +497,260 @@ proc UIShowBudgetAndWait {} {
 # simulation stays paused.
 proc UILoseGame {} {
   sim Pause
+}
+
+
+# ---- Script events (docs/SCRIPT_FORMAT.md) ------------------------------
+#
+# A script event replays a UI action. The procedures below mirror the ones
+# those actions run, with the same `sim` and view commands in the same
+# order. Sounds and widget changes fall through to `unknown`. driver.c
+# runs each event at a frame boundary with Tcl_GlobalEval, which is not a
+# game Tcl_Eval, so the event itself is not in the call log; the
+# callbacks it causes are.
+
+# TclX's `min`, which upstream's extended interpreter provides.
+proc min {a b} {
+  if {$a < $b} then {return $a} else {return $b}
+}
+
+# Tk's `winfo toplevel`. Every view lives inside its head window, so its
+# toplevel is the first component of its path. Other `winfo` uses are
+# windows only.
+proc winfo {cmd args} {
+  if {"$cmd" == "toplevel"} {
+    set path [lindex $args 0]
+    return ".[lindex [split $path .] 1]"
+  }
+  return ""
+}
+
+# micropolis.tcl: EditorSetTool. ExclusivePallet only restyles the palette
+# buttons, then evals "$win.centerframe.view ToolState $state"
+# (micropolis.tcl:4579-4596). EditorPallet, the palette buttons' command,
+# plays a sound and calls this.
+proc EditorSetTool {win state} {
+  $win.centerframe.view ToolState $state
+}
+
+# micropolis.tcl: FollowView, PanView
+proc FollowView {view id} {
+  $view Follow $id
+
+  set skips 999999
+  if {[sim DoAnimation]} {
+    set head [WindowLink [winfo toplevel $view].head]
+    global EditorWindows
+    foreach win $EditorWindows {
+      if {"[WindowLink $win.head]" == "$head"} {
+        set s [[WindowLink $win.view] Skip]
+        set skips [min $skips $s]
+      }
+    }
+
+    if {$skips == 999999} {
+      set skips 0
+    }
+  }
+
+  $view Skip $skips
+  $view Update
+}
+
+proc PanView {view x y} {
+  FollowView $view ""
+  $view Pan $x $y
+}
+
+# micropolis.tcl: EditorToolDown, EditorToolDrag, EditorToolUp,
+# EditorTool, StartChalk, StopChalk. UIMakeSoundOn and UIStopSoundOn only
+# play sounds.
+proc EditorToolDown {mod w x y} {
+  global [set var $w.TrackState]
+
+  $w ToolMode 1
+
+  case [$w ToolState] in \
+    7 { # bulldozer
+      UIMakeSoundOn $w edit Rumble "-repeat 4"
+    } \
+    10 { # chalk
+      StartChalk $w
+    }
+
+  case $mod in \
+    constrain {
+      set $var [list constrain_start $x $y]
+      $w ToolConstrain $x $y
+    } \
+    default {
+      set $var none
+    }
+  EditorTool ToolDown $w $x $y
+  sim NeedRest 5
+}
+
+proc EditorToolDrag {w x y} {
+  EditorTool ToolDrag $w $x $y
+  sim NeedRest 5
+}
+
+proc EditorToolUp {w x y} {
+  global [set var $w.TrackState]
+  $w ToolMode 0
+
+  case [$w ToolState] in \
+    7 { # bulldozer
+     UIStopSoundOn $w edit 1
+    } \
+    10 { # chalk
+      StopChalk $w
+    }
+
+  EditorTool ToolUp $w $x $y
+  set $var {}
+  $w ToolConstrain -1 -1
+  sim UpdateMaps
+  sim UpdateEditors
+  sim NeedRest 5
+}
+
+proc EditorTool {action w x y} {
+  global [set var $w.TrackState]
+  set state [eval ident "\$\{$var\}"]
+  case [lindex $state 0] in \
+    constrain_start {
+      set x0 [lindex $state 1]
+      set y0 [lindex $state 2]
+      set dx [expr "$x - $x0"]
+      set dy [expr "$y - $y0"]
+      if [expr "($dx > 16) || ($dx < -16)"] then {
+        $w ToolConstrain -1 $y0
+        set $var none
+      } else {
+	if [expr "($dy > 16) || ($dy < -16)"] then {
+	  $w ToolConstrain $x0 -1
+	  set $var none
+	}
+      }
+    }
+  $w $action $x $y
+}
+
+proc StartChalk {w} {
+  sim CollapseMotion 0
+}
+
+proc StopChalk {w} {
+  sim CollapseMotion 1
+}
+
+# micropolis.tcl: ident
+proc ident {i} {
+  return "$i"
+}
+
+# micropolis.tcl: SetTaxRate (the head window's tax slider, whead.tcl:525)
+proc SetTaxRate {rate} {
+  sim TaxRate $rate
+}
+
+# micropolis.tcl: SetSpeedTime, TogglePause, MakeRunningSound.
+# UIMakeSound only plays a sound.
+proc SetSpeedTime {time} {
+  sim Speed $time
+  MakeRunningSound
+}
+
+proc TogglePause {} {
+  global State Pause
+
+  if {"$State" != "play" || [sim Speed]} {
+    sim Speed 0
+    set Pause 1
+  } else {
+    sim Speed 3
+    set Pause 0
+  }
+  MakeRunningSound
+}
+
+proc MakeRunningSound {} {
+  global State
+
+  if {"$State" == "play" && [sim Speed]} {
+    UIMakeSound edit Boing "-speed 1[sim Speed]0"
+  } else {
+    UIMakeSound edit Boing "-speed 90"
+  }
+}
+
+# micropolis.tcl: UIMakeMonster
+proc UIMakeMonster {} {
+  sim MakeMonster [sim Rand 120] [sim Rand 100]
+}
+
+# HEADLESS: the menu entries script events stand for. A Tk checkbutton or
+# radiobutton sets its -variable, then runs its -command.
+
+# Options menu (whead.tcl:220-247); Auto Goto is in the editor's options
+# menu (weditor.tcl:134-137).
+proc HeadlessOption {opt val} {
+  case $opt in \
+    autobudget {
+      global AutoBudget; set AutoBudget $val; sim AutoBudget $AutoBudget
+    } \
+    autogoto {
+      set win [WindowLink .head0.editor]
+      global AutoGoto.$win; set AutoGoto.$win $val
+      SetEditorAutoGoto $win [set AutoGoto.$win]
+    } \
+    autobulldoze {
+      global AutoBulldoze; set AutoBulldoze $val
+      sim AutoBulldoze $AutoBulldoze
+    } \
+    disasters {
+      global Disasters; set Disasters $val; sim Disasters $Disasters
+    } \
+    sound {
+      global Sound; set Sound $val; sim Sound $Sound
+    } \
+    animation {
+      global DoAnimation; set DoAnimation $val; sim DoAnimation $DoAnimation
+    } \
+    messages {
+      global DoMessages; set DoMessages $val; sim DoMessages $DoMessages
+    } \
+    notices {
+      global DoNotices; set DoNotices $val; sim DoNotices $DoNotices
+    } \
+    default {
+      error "HeadlessOption: unknown option $opt"
+    }
+}
+
+# Priority menu (whead.tcl:313-337).
+proc HeadlessPriority {n} {
+  global Priority
+  set Priority $n
+  SetPriority $n
+}
+
+# Disasters menu (whead.tcl:268-291): the "I guess so." answer to
+# UIDisaster's question runs "WithdrawAsks ; $cmd". WithdrawAsks only
+# hides windows.
+proc HeadlessDisaster {name} {
+  case $name in \
+    fire       { sim MakeFire } \
+    flood      { sim MakeFlood } \
+    meltdown   { sim MakeMeltdown } \
+    tornado    { sim MakeTornado } \
+    earthquake { sim MakeEarthquake } \
+    monster    { UIMakeMonster } \
+    default    { error "HeadlessDisaster: unknown disaster $name" }
+}
+
+# The editor view's widget path, for driver.c.
+proc HeadlessEditorView {} {
+  return [WindowLink [WindowLink .head0.editor].view]
 }

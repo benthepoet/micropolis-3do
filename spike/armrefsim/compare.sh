@@ -15,6 +15,10 @@ FRAMES=${FRAMES:-30000}
 JOBS=${JOBS:-$(nproc)}
 OUT=build/armrefsim/compare
 ALL="s1 s2 s3 s4 s5 s6 s7 s8 l_haight l_kobe l_radial l_linecity g1 g42 g1234 g99999"
+# Test scripts: x_<name> for each tests/scripts/**/<name>.mps.
+for mps in $(find tests/scripts -name '*.mps' | sort); do
+  ALL="$ALL x_$(basename "$mps" .mps)"
+done
 CASES=${CASES:-$ALL}
 
 # One case: both builds, same arguments as crosscheck.sh.
@@ -26,6 +30,10 @@ run_case() {
     g*) args="-g -S ${name#g}" ;;
   esac
   common="-H ref/micropolis-activity -T ref/patches/headless/headless.tcl -S 7 $args -f $FRAMES"
+  case "$name" in
+    x_*) mps=$(find tests/scripts -name "${name#x_}.mps" | head -1)
+         common="-H ref/micropolis-activity -T ref/patches/headless/headless.tcl -r $mps" ;;
+  esac
   # -g cases give -S twice; the later one wins, as in crosscheck.sh.
   set +e
   build/ref-gcc-O0/refsim $common -c "$OUT/$name.gcc.calls" \

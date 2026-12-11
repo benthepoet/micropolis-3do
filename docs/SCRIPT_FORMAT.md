@@ -39,13 +39,10 @@ a script that skipped them would test a game nobody played:
   earthquake's `Rand` calls and the date and message updates
   (TIMEBASE section 1). So even a pan can change the simulation.
 
-**The reference does not mirror these procedures yet.** Today
-`ref/patches/headless/headless.tcl` mirrors only the procedures that call
-back into `sim` on the supported start paths. Of the procedures this
-document names, only `SetPriority` is there. Each other event in sections
-3 and 4 needs its procedure added to `headless.tcl`, with the same `sim`
-calls in the same order. That is a reference PR, and until it lands no
-golden trace can contain those events (section 7).
+`ref/patches/headless/headless.tcl` mirrors each procedure an event
+runs, with the same `sim` and view commands in the same order (PR #22),
+and `refsim -r` runs scripts. `tests/harness/mps.c` is the parser every
+runner shares.
 
 The port's platform layer must make the same core calls, including the
 `Kick()`, for the same event. Tier 1 compares the results.
@@ -57,7 +54,9 @@ The port's platform layer must make the same core calls, including the
 - `#` starts a comment that runs to the end of the line. Blank lines are
   ignored.
 - Words are separated by one or more spaces. Numbers are decimal, with an
-  optional leading `-`.
+  optional leading `-`, at most 10 digits and at most 2147483647 (the
+  seed allows up to 4294967295). Larger values are errors, never
+  wrapped, whatever the width of the runner's `long`.
 - Names are lower case.
 - A file is a **header**, then **events**. The first event line ends the
   header.
@@ -78,17 +77,16 @@ once. Their order is free.
 | `micropolis-script 1` | Format version. Must be the first line that is not a comment. |
 | `name <name>` | Must equal the file name without `.mps`. |
 | `start scenario <1-8>` | Start the scenario, as `-s`. |
-| `start city <file>` | Load a bundled city from `cities/`, as `-l`. |
+| `start city <file>` | Load a bundled city from `cities/` under the runner's `SIMHOME`, as `-l`. A file name, not a path. |
 | `start generate <level 1-3>` | Generate a new map at that game level, as `-g -L`. |
 | `seed <n>` | Replaces the clock in `RandomlySeedRand` (`ref/patches/README.md`, "Seed seam"). 0 to 4294967295. |
 | `frames <n>` | The run ends after frame `n`, or earlier if it stops (section 6). |
 | `every <n>` | Optional, default 1. Write a trace line every `n` frames (section 5). The chained checksum covers every frame either way. |
-| `priority <0-4>` | `SetPriority`. |
-| `speed <0-3>` | `SetSpeedTime`. |
+| `priority <0-4>` | The Priority menu's entry (section 4). |
+| `speed <0-3>` | `SetSpeedTime` (section 4). |
 | `option <name> <0|1>` | One line for each of the eight options `UISetOptions` reports (`micropolis.tcl:2729`): `autobudget`, `autogoto`, `autobulldoze`, `disasters`, `sound`, `animation`, `messages`, `notices`. All eight are required. |
 
-`start` picks one of the three start paths. `refsim` already supports all
-three.
+`start` picks one of the three start paths. `refsim -r` runs all three.
 
 The header's settings are applied after startup and before frame 1, in
 this order: `priority`, `speed`, then the options in the order listed
@@ -106,12 +104,22 @@ at `@0`.
 `@<frame>` is the number of frames completed when the event runs. `@0` is
 after startup and the header settings, before frame 1. `@120` runs after
 frame 120 completes and before frame 121 starts. Frame numbers never go
-down. Events with the same frame run in file order.
+down. Events with the same frame run in file order. An event's frame must
+be less than `frames`: the run ends after frame `frames`, so an event at
+or after it would never run, and the parser rejects it.
 
 Between two frames the reference's event loop can also run other timers
 (the earthquake timer, the budget timer). Scripts never place an input
-between those. An input always lands at the frame boundary, after the
-frame's own `sim_update` and before the next frame timer fires.
+between those. An input always lands at the frame boundary: when the
+frame's timer callback returns, after the frame's own `sim_update`, and
+before any idle callback the frame queued. That is the order Tk 3.x
+handles a window event that is already waiting (window events first,
+then timers, then idle callbacks).
+
+Each event runs its UI procedure through Tcl's own `Tcl_GlobalEval`, not
+the game's logged `Tcl_Eval`, so the event itself is not in the call log.
+Every callback it causes is. `refsim -c` writes a comment line for each
+event into the call-log file, which is not hashed.
 
 ### Tools
 
@@ -159,30 +167,48 @@ and how the port queues it, is for `docs/FUNCTION_MAP.md` and
 
 | Event | UI procedure |
 | --- | --- |
-| `tax <0-20>` | `SetTaxRate` |
-| `fund road <0-100>` | `BudgetSetRoadFund` |
-| `fund fire <0-100>` | `BudgetSetFireFund` |
-| `fund police <0-100>` | `BudgetSetPoliceFund` |
-| `budget continue` | `BudgetContinue` |
-| `budget reset` | `BudgetReset` |
-| `budget cancel` | `BudgetCancel` |
+| `tax <0-20>` | `SetTaxRate`, the head window's tax slider (`whead.tcl:525`) |
+| `fund road <0-100>` | Reserved: `BudgetSetRoadFund` |
+| `fund fire <0-100>` | Reserved: `BudgetSetFireFund` |
+| `fund police <0-100>` | Reserved: `BudgetSetPoliceFund` |
+| `budget continue` | Reserved: `BudgetContinue` |
+| `budget reset` | Reserved: `BudgetReset` |
+| `budget cancel` | Reserved: `BudgetCancel` |
 
 `budget` answers the budget dialog. When and how the dialog opens and
 waits headless is the stub spec's choice (`UIShowBudgetAndWait`, and its
-budget timer `micropolis.tcl:1606-1676`, which runs on real time). Until
-`docs/STUB_SPEC.md` decides it, `budget` events are reserved and a
-script that reaches the dialog stops (section 6).
+budget timer `micropolis.tcl:1606-1676`, which runs on real time). The
+fund sliders exist only in the budget window, and each one restarts that
+timer through `ChangeBudget` (`micropolis.tcl:1568-1584`, `1825-1831`).
+Until `docs/STUB_SPEC.md` decides the budget window, `fund` and `budget`
+events are reserved: the parser rejects them, and a script that reaches
+the dialog stops (section 6).
 
 ### Settings and disasters
 
 | Event | UI procedure |
 | --- | --- |
-| `priority <0-4>` | `SetPriority` |
+| `priority <0-4>` | The Priority menu's entry (`whead.tcl:313-337`): sets `Priority`, then `SetPriority` |
 | `speed <0-3>` | `SetSpeedTime` |
 | `pause` | `TogglePause` while running at a non-zero speed: `sim Speed 0` |
 | `resume` | `TogglePause` while paused: `sim Speed 3` |
-| `option <name> <0|1>` | The option's menu command (`whead.tcl:223-247`) |
-| `disaster <name>` | The disaster menu's "I guess so" answer (`UIDisaster`, `micropolis.tcl:1230`): `fire`, `flood`, `meltdown`, `aircrash`, `tornado`, `earthquake`, `monster` |
+| `option <name> <0|1>` | The option's menu entry: sets its variable, then runs its command (`whead.tcl:220-247`). `autogoto` is the editor's Auto Goto entry, `SetEditorAutoGoto` (`weditor.tcl:134-137`) |
+| `disaster <name>` | The disaster menu's "I guess so" answer (`UIDisaster`, `micropolis.tcl:1230`): `fire`, `flood`, `meltdown`, `tornado`, `earthquake`, `monster` |
+
+No menu entry calls `SetSpeedTime`, and the pinned UI has no Speed menu:
+its menus change speed only through Priority and Pause, and Pause resumes
+at speed 3. Speeds 1 and 2 are reachable only from the game's Tcl
+console, which is how TIMEBASE's pace measurements set them
+(`spike/guipace/run.sh` types `sim Speed`). `SetSpeedTime` is the UI's
+own procedure for it, so scripts use it.
+
+An option is set even if it already has that value, so `option x 1`
+when `x` is 1 still runs the command. A checkbutton click would toggle
+it instead; the script names the value it wants.
+
+There is no `aircrash`: upstream builds with `-DNO_AIRCRASH`, so
+`sim HasAirCrash` is 0 and the menu has no entry (`whead.tcl:281-285`).
+The parser rejects it.
 
 Speed 0 and `pause` stop the frame timer (TIMEBASE section 2), so the
 frame count stops too. Events at the paused frame still run in file
@@ -221,14 +247,23 @@ E <frames run> <chain> <end reason>
 
 - Lines starting with `#` are information. A comparison ignores them
   except `script` and `checksum-format`, which must match.
-- `F` lines come every `every` frames, and after the last frame.
+- `F` lines come every `every` frames, and after the last frame. Each
+  shows the state at the end of that frame, before the events listed at
+  it, which is what the chain covers.
 - The hashes are 8 lower-case hex digits. The state hash covers what
   `tests/STATE_MANIFEST` lists, in canonical big-endian form
   (PORT_PLAN, "State checksum and call log"). The call-log hash covers
   every logged UI call since the start.
-- `chain` starts at 0 and is updated after every frame, written or not:
-  `chain = hash(chain, frame, state hash, call-log hash)`, each field as
-  32-bit big-endian. Tier 3 shows only this number.
+- Checksum format 0 is `refsim`'s provisional M0a state hash
+  (`ref/patches/headless/statehash.c`), which also folds in the call-log
+  hash. Format 1 will be the `tests/STATE_MANIFEST` hash.
+- `refsim` writes `# runner refsim` with no build id. A run stopped at
+  frame 0 writes no `F` line.
+- `chain` starts at 0 and is updated after every frame, written or not.
+  The new value is FNV-1a, 32 bits (`hl_hash_bytes`), starting from
+  2166136261, over 16 bytes: the old chain, the frame, the state hash
+  and the call-log hash, each 32-bit big-endian (`mps_chain`,
+  `tests/harness/mps.c`). Tier 3 shows only this number.
 - The end reason is `done` (reached `frames`), or `stopped <why>`
   (section 6).
 
@@ -243,10 +278,11 @@ changes (`tests/golden/CHANGELOG.md`).
 
 A run stops early, and writes `E ... stopped <why>`, when:
 
-- the simulation waits on UI that the script has no answer for (`refsim`
-  prints `# stopped: no pending events` today);
+- the simulation waits on UI that the script has no answer for, or is
+  paused with no events left: `stopped no-pending-events`;
 - an event is invalid at the point it runs (a tool outside the view, an
-  event after a pause with no `resume`);
+  event after a pause with no `resume`): `stopped script-error line N:
+  why`;
 - the 3DO build catches an assert or a crash. It also shows the script,
   frame and failing check on screen (PORT_PLAN, "Crash display").
 
@@ -255,17 +291,6 @@ stopped at the same frame for the same reason.
 
 ## 7. What is still open
 
-- **[reference PR]** Mirror in `headless.tcl` every procedure that sections
-  3 and 4 use, except `SetPriority`, which is already there:
-  - `EditorSetTool`, `EditorToolDown`, `EditorToolDrag`,
-    `EditorToolUp`, `PanView`;
-  - `SetTaxRate`, `BudgetSetRoadFund`, `BudgetSetFireFund`,
-    `BudgetSetPoliceFund`;
-  - `SetSpeedTime`, `TogglePause`;
-  - the option menu commands;
-  - the disaster commands, including `UIMakeMonster`.
-
-  Then teach `refsim` to read a script.
 - **[FUNCTION_MAP, STUB_SPEC]** The port's seam for `Kick()` and its idle
   `sim_update()`, which `pan` and every tool event need. `Kick()` queues
   at most one update (`UpdateDelayed`, `w_tk.c:680-686`). So several tool
@@ -276,6 +301,4 @@ stopped at the same frame for the same reason.
   the period after it.
 - **[STATE_MANIFEST]** The state hash. Until it lands, `refsim`'s
   provisional M0a hash is checksum format 0.
-- The hash function for `chain`. The proposal is the hash `refsim`
-  already uses for the call log (`hl_hash_bytes`), so the 3DO needs one
-  hash routine.
+- **[STUB_SPEC]** The `fund` events, with the budget window.

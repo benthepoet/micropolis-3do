@@ -91,7 +91,7 @@ never as a silent difference.
 | `rt_malloc.c` | An address-ordered free list, first fit, merging neighbours on free, 8-byte aligned. |
 | `rt_string.c` | `<string.h>` and `<ctype.h>`, plus `rindex`, `index` and `isascii`. |
 | `rt_stdio.c` | Files over semihosting (binary mode, buffered), and the printf family's integer, character, string and pointer conversions. `%e`, `%f`, `%g` and the scanf family stop the run. |
-| `rt_stdlib.c` | `strtol`, `strtoul`, `atoi` and `atol` as glibc parses them. `qsort` is a stable merge sort, as glibc 2.36's is when it has memory. `strtod`, `system` and the math functions stop the run. |
+| `rt_stdlib.c` | `strtol`, `strtoul`, `atoi` and `atol` as glibc parses them. `qsort` is a stable merge sort, as glibc 2.36's is when it has memory. `strtod` handles only text with no number, as C does: it converts nothing (Tcl's `expr` tries it on window paths such as `.head0`). A real floating-point number, `system` and the math functions stop the run. |
 | `rt_posix.c` | `open`, `read`, `close`, `lseek`, `fstat`, `stat` and `access` over semihosting, for Tcl's `source` and the startup directory checks. Processes, pipes, directories, users and shared memory stop the run. |
 
 **Console and exit status.** stderr goes to the armsd console. stdout goes

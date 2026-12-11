@@ -43,6 +43,9 @@ include $(HERE)/sources.mk
 SIM_OBJS := $(addprefix $(OUT)/sim/,$(SIM_SRCS:.c=.o))
 TCL_OBJS := $(addprefix $(OUT)/tcl/,$(TCL_SRCS:.c=.o))
 HL_OBJS  := $(addprefix $(OUT)/hl/,$(HL_SRCS:.c=.o))
+# The test-script parser (tests/harness), which driver.c uses.
+HARNESS  := $(ROOT)/tests/harness
+HN_OBJS  := $(OUT)/hn/mps.o
 RT_OBJS  := $(addprefix $(OUT)/rt/,$(RT_S:.s=.o) $(RT_C:.c=.o))
 FP_OBJS  := $(OUT)/fp/softfp.o $(OUT)/fp/norcroft_abi.o
 
@@ -59,7 +62,7 @@ all: $(OUT)/refsim.aif
 # linking, the check below confirms the pad is at ProblemVotes + 20.
 LINK_OBJS := $(RT_OBJS) \
   $(patsubst %/s_eval.o,%/s_eval.o $(OUT)/rt/bug001_pad.o,$(SIM_OBJS)) \
-  $(TCL_OBJS) $(HL_OBJS) $(FP_OBJS)
+  $(TCL_OBJS) $(HL_OBJS) $(HN_OBJS) $(FP_OBJS)
 
 # rt_arm.o comes first: it holds the ENTRY.
 $(OUT)/refsim.aif: $(LINK_OBJS)
@@ -114,8 +117,11 @@ $(OUT)/tcl/%.o: $(TCLDIR)/%.c | $(OUT)/tcl
 	armcc $(ARMCFLAGS) -DIS_LINUX -DTCL_LIBRARY=\"/nonexistent\" $(QUIET) \
 	  -I$(HERE)/posix -I$(TCLDIR) -DTcl_Eval=TclRealEval -c $< -o $@
 
-$(OUT)/hl/%.o: $(PATCHES)/%.c | $(OUT)/hl $(XINC)
-	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -c $< -o $@ 2> $@.log || { cat $@.log; exit 1; }
+$(OUT)/hl/%.o: $(PATCHES)/%.c $(PATCHES)/headless.h $(HARNESS)/mps.h | $(OUT)/hl $(XINC)
+	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -I$(HARNESS) -c $< -o $@ 2> $@.log || { cat $@.log; exit 1; }
+
+$(OUT)/hn/%.o: $(HARNESS)/%.c $(HARNESS)/mps.h | $(OUT)/hn
+	armcc $(ARMCFLAGS) -I$(HERE)/posix -c $< -o $@ 2> $@.log || { cat $@.log; exit 1; }
 
 $(OUT)/rt/%.o: $(HERE)/rt/%.c $(HERE)/rt/rt.h | $(OUT)/rt
 	armcc $(ARMCFLAGS) -I$(HERE)/posix -c $< -o $@
@@ -133,7 +139,7 @@ $(XINC):
 	mkdir -p $@
 	ln -sfn /usr/include/X11 $@/X11
 
-$(OUT)/sim $(OUT)/tcl $(OUT)/hl $(OUT)/rt $(OUT)/fp:
+$(OUT)/sim $(OUT)/tcl $(OUT)/hl $(OUT)/hn $(OUT)/rt $(OUT)/fp:
 	mkdir -p $@
 
 clean:
