@@ -23,3 +23,11 @@ A change to `container/` needs a new tag, since the goldens are built in
 the tag's image. Until then Tier 1 warns, and still checks the goldens
 with the tag built in today's image, so the container PR can pass. Its
 order: merge it, tag a `main` commit that has it, and regenerate.
+
+## 2026-12-11 ref-1
+
+- Commit: `0d9ce1debcb695a02bbe7aea8969ba4bc5ea7072`
+- Checksum format: 0
+- Scripts: 3
+- Run: https://github.com/benthepoet/micropolis-3do/actions/runs/48887348792
+- Reason: First golden traces: the three M0c smoke scripts from the reference after PR #25
