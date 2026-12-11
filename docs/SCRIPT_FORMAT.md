@@ -193,7 +193,7 @@ and lists any later event without a `resume` first is an error.
 `TogglePause` (`micropolis.tcl:4957-4968`) always resumes at speed 3. A
 script that wants another speed lists a `speed` event after `resume`.
 `TogglePause` also tests the UI's `State` variable. Its test is
-`State != play || [sim Speed]` (`micropolis.tcl:4962`), so when `State` is
+`State != play || [sim Speed]` (`micropolis.tcl:4960`), so when `State` is
 not `play` it always pauses. The headless reference has to set `State` as
 `UIPlayGame` does, so that `pause` and `resume` behave as in a game. A
 `pause` while already paused, or a `resume` while running, is a script
