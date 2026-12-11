@@ -9,15 +9,21 @@ never uploaded anywhere.
 | Job | Runs | Fails when |
 |---|---|---|
 | Tier 1 | `ref/build/crosscheck.sh` | gcc/clang at -O0/-O2, or a repeated run, give different traces |
+| Tier 1 | `tests/harness/golden.sh verify` | `tests/golden` is not exactly the results of `refsim` built from the tag in `tests/golden/REFERENCE`, for today's scripts. It warns, without failing, when today's reference gives different results |
 | 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
 | Tier 2 | `make -C tools/emu speedcheck` | the 3DO build of the reference sim, in Opera, differs from the PC reference (Scenarios 1-8) |
 | Tier 2 | `make -C platform/m1 fbcheck` | the M1 map view, in Opera, differs from `tools/m1/render.py` at any of its 5 check positions |
 
 Each check runs the same way locally, through `container/run.sh`.
 
+`.github/workflows/golden.yml` is run by hand from `main`, with a
+reference tag and a reason. It is the only writer of `tests/golden`
+(`tests/golden/CHANGELOG.md`); it pushes a `golden/<tag>` branch for a
+pull request.
+
 `iso-sha256.txt` holds the bytes of the discs tested on the FZ-1. A PR
 that changes a disc on purpose updates the file and says why.
 
 To come, as M0c and later milestones add them: the function-level
-comparison and the script suite (Tier 1), the 3DO test-mode build
+comparison and the port's script suite (Tier 1), the 3DO test-mode build
 running the scripts (Tier 2), and the strict C89 build of `core/`.

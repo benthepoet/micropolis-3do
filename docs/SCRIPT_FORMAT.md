@@ -61,7 +61,9 @@ The port's platform layer must make the same core calls, including the
 - A file is a **header**, then **events**. The first event line ends the
   header.
 - File names: `tests/scripts/<group>/<name>.mps`, with `<name>` at most
-  24 characters of `a-z`, `0-9` and `-`. The 3DO disc keeps the same
+  24 characters of `a-z`, `0-9` and `-`. Names are unique across all
+  groups, because the result file and the Tier 3 display name a script
+  only by `<name>`. The 3DO disc keeps the same
   relative paths under `scripts/`.
 
 Any line the parser does not understand is an error that stops the run.
@@ -270,6 +272,10 @@ E <frames run> <chain> <end reason>
 Two results match when every `F` line and the `E` line are equal. The
 dump tool reports the first frame that differs.
 
+Golden traces live in `tests/golden/<group>/<name>.result`. Only CI
+writes them, from a tagged reference (`tests/golden/CHANGELOG.md`), and
+Tier 1 checks on every PR that they are exactly that tag's results.
+
 `checksum-format` changes whenever the hashed state, its order or the hash
 function changes. Golden traces record it, and CI regenerates them when it
 changes (`tests/golden/CHANGELOG.md`).
@@ -302,3 +308,9 @@ stopped at the same frame for the same reason.
 - **[STATE_MANIFEST]** The state hash. Until it lands, `refsim`'s
   provisional M0a hash is checksum format 0.
 - **[STUB_SPEC]** The `fund` events, with the budget window.
+- **[STUB_SPEC]** `UIStartMicropolis` is called with the home and
+  resource directories (`refsim -H`), and the call log hashes them, so a
+  result depends on how the path is spelled. Every reference run uses
+  `-H ref/micropolis-activity` from the root of its tree (`crosscheck.sh`,
+  `tests/harness/golden.sh`). The 3DO has no such path: the stub spec
+  must say what the port logs for this call.
