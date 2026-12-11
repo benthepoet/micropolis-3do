@@ -11,6 +11,7 @@ never uploaded anywhere.
 | Tier 1 | `ref/build/crosscheck.sh` | gcc/clang at -O0/-O2, or a repeated run, give different traces |
 | 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
 | Tier 2 | `make -C tools/emu speedcheck` | the 3DO build of the reference sim, in Opera, differs from the PC reference (Scenarios 1-8) |
+| Tier 2 | `make -C platform/m1 fbcheck` | the M1 map view, in Opera, differs from `tools/m1/render.py` at any of its 5 check positions |
 
 Each check runs the same way locally, through `container/run.sh`.
 
