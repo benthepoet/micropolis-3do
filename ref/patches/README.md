@@ -44,6 +44,7 @@ reference. Tk, X11, Xpm and XShm are not linked.
 | `headless/toolkit_stubs.c` | 95 Tk/X11/Xpm/XShm functions | None. Each returns 0 and only draws or manages windows. |
 | `headless/headless.tcl` | `res/micropolis.tcl`, and the window scripts `res/weditor.tcl` and `res/wmap.tcl` | Mirrors every UI proc on the supported start paths that calls back into `sim` or a view, with the same calls in the same order. Everything else falls through to `unknown` and does nothing. |
 | `headless/statehash.c` | (new) | Provisional M0a state hash. It is replaced by `tests/STATE_MANIFEST` in M0b. |
+| `tests/harness/mps.c` (outside this directory) | (new) | None. Parses test scripts; the result file's chain and SHA-256. |
 
 ### Seed seam
 
@@ -154,6 +155,38 @@ game, window exposures also redraw views, and those redraws can animate
 tiles. That timing depends on the window system and was never
 deterministic. The stub spec has to fix it; the reference has no
 exposures.
+
+### Test scripts
+
+`refsim -r file.mps` runs a test script (`docs/SCRIPT_FORMAT.md`) and
+writes its result file to stdout. The parser, chain and SHA-256 are in
+`tests/harness/mps.c`, shared with the port's runners.
+
+- **Timing.** Header settings, then `@0` events, run after
+  `UIStartMicropolis`. Each later `@N` runs when frame N's timer callback
+  returns, before any idle callback the frame queued.
+- **How an event runs.** The driver builds the UI procedure call and runs
+  it with `Tcl_GlobalEval`, Tcl's own entry point. It isn't a game
+  `Tcl_Eval`, so it isn't logged; the callbacks it causes are.
+- **Procedures.** `headless.tcl` mirrors every procedure an event runs:
+  - `EditorSetTool`, `PanView` with `FollowView`, `EditorToolDown`,
+    `EditorToolDrag`, `EditorToolUp` with `EditorTool`, `StartChalk` and
+    `StopChalk`;
+  - `SetTaxRate`, `SetSpeedTime`, `TogglePause` with `MakeRunningSound`,
+    and `UIMakeMonster`.
+  
+  Three `Headless*` procedures stand for menu entries: a Tk checkbutton
+  or radiobutton sets its variable, then runs its command.
+- **Tcl and Tk built-ins.** `min` (TclX) and `winfo toplevel` (Tk) are
+  provided in Tcl, because upstream's procedures use them. A view's
+  toplevel is its head window.
+- **Coordinates.** World pixels become editor-view coordinates by the
+  inverse of `ViewToPixelCoords`. A point outside the view's tiles stops
+  the run instead of being clamped.
+
+`ref/build/crosscheck.sh` runs every `tests/scripts/**/*.mps` on the four
+builds and checks runtime script errors. `spike/armrefsim/compare.sh`
+runs them under Norcroft in the ARMulator.
 
 ### Not supported yet
 

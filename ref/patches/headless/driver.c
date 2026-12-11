@@ -34,6 +34,7 @@
 #include <string.h>
 #include "sim.h"
 #include "headless.h"
+#include "mps.h"
 
 extern int sim_loops;
 extern int Startup, StartupGameLevel;
@@ -306,6 +307,240 @@ static int cmd_after(ClientData cd, Tcl_Interp *interp, int argc,
   return TCL_OK;
 }
 
+/* ---- scripts (docs/SCRIPT_FORMAT.md) ---------------------------------- */
+
+static MpsScript scr;
+static long next_ev = 0;
+static unsigned long chain = 0;
+static long last_written = -1;
+static char stop_why[300];
+static char editor_view[256];
+
+static int read_file(const char *path, char **buf, long *len)
+{
+  FILE *f = fopen(path, "rb");
+  long n;
+  if (f == NULL) return -1;
+  if (fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) < 0) {
+    fclose(f);
+    return -1;
+  }
+  rewind(f);
+  *buf = (char *)malloc((size_t)n + 1);
+  if (*buf == NULL || fread(*buf, 1, (size_t)n, f) != (size_t)n) {
+    fclose(f);
+    return -1;
+  }
+  fclose(f);
+  *len = n;
+  return 0;
+}
+
+/* Runs one UI action. Tcl_GlobalEval is Tcl's own entry point, renamed to
+   TclRealEval inside Tcl, so the action itself is not a logged game
+   callback. The call-log file gets a comment line for reading, which is
+   not hashed. */
+static int run_tcl(MpsEvent *e, char *cmd)
+{
+  if (calllog_fp != NULL) {
+    fprintf(calllog_fp, "%d\t# script line %d: %s\n", sim_loops,
+            e != NULL ? e->line : 0, cmd);
+  }
+  if (Tcl_GlobalEval(tk_mainInterp, cmd) != TCL_OK) {
+    sprintf(stop_why, "script-error line %d: tcl: %.200s",
+            e != NULL ? e->line : 0, tk_mainInterp->result);
+    return -1;
+  }
+  return 0;
+}
+
+/* World pixels to the editor view's coordinates: the inverse of
+   ViewToPixelCoords (w_x.c:123-140). A point outside the tiles the view
+   shows would be clamped there, so it is a script error instead. */
+static int view_xy(MpsEvent *e, int *vx, int *vy)
+{
+  SimView *v = sim->editor;
+  long tx = e->a >> 4, ty = e->b >> 4;
+
+  if (tx < v->tile_x || tx >= v->tile_x + v->tile_width ||
+      ty < v->tile_y || ty >= v->tile_y + v->tile_height) {
+    sprintf(stop_why, "script-error line %d: %ld %ld is outside the "
+            "editor view (tiles %d-%d, %d-%d); pan first", e->line,
+            e->a, e->b, v->tile_x, v->tile_x + v->tile_width - 1,
+            v->tile_y, v->tile_y + v->tile_height - 1);
+    return -1;
+  }
+  *vx = (int)(e->a - v->pan_x + (v->w_width >> 1));
+  *vy = (int)(e->b - v->pan_y + (v->w_height >> 1));
+  return 0;
+}
+
+static int run_event(MpsEvent *e)
+{
+  char cmd[512];
+  int vx, vy;
+
+  switch (e->kind) {
+  case MPS_EV_TOOL:
+    sprintf(cmd, "EditorSetTool [WindowLink .head0.editor] %ld", e->a);
+    break;
+  case MPS_EV_PAN:
+    sprintf(cmd, "PanView %s %ld %ld", editor_view, e->a, e->b);
+    break;
+  case MPS_EV_DOWN:
+  case MPS_EV_CDOWN:
+    if (view_xy(e, &vx, &vy)) return -1;
+    sprintf(cmd, "EditorToolDown %s %s %d %d",
+            e->kind == MPS_EV_DOWN ? "none" : "constrain", editor_view,
+            vx, vy);
+    break;
+  case MPS_EV_DRAG:
+    if (view_xy(e, &vx, &vy)) return -1;
+    sprintf(cmd, "EditorToolDrag %s %d %d", editor_view, vx, vy);
+    break;
+  case MPS_EV_UP:
+    if (view_xy(e, &vx, &vy)) return -1;
+    sprintf(cmd, "EditorToolUp %s %d %d", editor_view, vx, vy);
+    break;
+  case MPS_EV_TAX:
+    sprintf(cmd, "SetTaxRate %ld", e->a);
+    break;
+  case MPS_EV_PRIORITY:
+    sprintf(cmd, "HeadlessPriority %ld", e->a);
+    break;
+  case MPS_EV_SPEED:
+    sprintf(cmd, "SetSpeedTime %ld", e->a);
+    break;
+  case MPS_EV_PAUSE:
+    if (SimSpeed == 0) {
+      sprintf(stop_why, "script-error line %d: pause while paused",
+              e->line);
+      return -1;
+    }
+    strcpy(cmd, "TogglePause");
+    break;
+  case MPS_EV_RESUME:
+    if (SimSpeed != 0) {
+      sprintf(stop_why, "script-error line %d: resume while running",
+              e->line);
+      return -1;
+    }
+    strcpy(cmd, "TogglePause");
+    break;
+  case MPS_EV_OPTION:
+    sprintf(cmd, "HeadlessOption %s %ld", mps_opt_name((int)e->a), e->b);
+    break;
+  case MPS_EV_DISASTER:
+    sprintf(cmd, "HeadlessDisaster %s", mps_disaster_name((int)e->a));
+    break;
+  default:
+    sprintf(stop_why, "script-error line %d: unknown event kind %d",
+            e->line, e->kind);
+    return -1;
+  }
+  return run_tcl(e, cmd);
+}
+
+/* Frame 0: the header's settings, in SCRIPT_FORMAT section 3's order. */
+static int run_header_settings(void)
+{
+  MpsEvent e;
+  int i;
+
+  memset(&e, 0, sizeof e);
+  e.kind = MPS_EV_PRIORITY; e.a = scr.priority;
+  if (run_event(&e)) return -1;
+  e.kind = MPS_EV_SPEED; e.a = scr.speed;
+  if (run_event(&e)) return -1;
+  for (i = 0; i < MPS_NOPTS; i++) {
+    e.kind = MPS_EV_OPTION; e.a = i; e.b = scr.opt[i];
+    if (run_event(&e)) return -1;
+  }
+  return 0;
+}
+
+/* Runs the events at this frame boundary. Returns -1 to stop. */
+static int run_events(long frame)
+{
+  while (next_ev < scr.nev && scr.ev[next_ev].frame == frame) {
+    if (run_event(&scr.ev[next_ev])) return -1;
+    next_ev++;
+  }
+  if (SimSpeed == 0 && next_ev < scr.nev) {
+    sprintf(stop_why, "script-error line %d: event after a pause with "
+            "no resume", scr.ev[next_ev].line);
+    return -1;
+  }
+  return 0;
+}
+
+static void write_frame(void)
+{
+  unsigned long state = hl_hash_state();
+  chain = mps_chain(chain, (unsigned long)sim_loops, state,
+                    hl_calllog_hash);
+  if (sim_loops % scr.every == 0 || sim_loops == scr.frames) {
+    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, (long)CityTime,
+           (long)TotalFunds, state, hl_calllog_hash);
+    last_written = sim_loops;
+  }
+}
+
+static void finish(const char *why)
+{
+  if (sim_loops > 0 && last_written != sim_loops) {
+    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, (long)CityTime,
+           (long)TotalFunds, hl_hash_state(), hl_calllog_hash);
+  }
+  printf("E %d %08lx %s\n", sim_loops, chain, why);
+}
+
+/* Reads and checks the script, and sets the start path from it. */
+static void load_script(const char *path, const char *simhome,
+                        char *sha_out)
+{
+  char *buf;
+  long len;
+  const char *base;
+  size_t blen;
+
+  if (read_file(path, &buf, &len)) {
+    perror(path);
+    exit(1);
+  }
+  mps_sha256_hex((const unsigned char *)buf, (unsigned long)len, sha_out);
+  if (mps_parse(buf, len, &scr)) {
+    fprintf(stderr, "refsim: %s: %s\n", path, scr.err);
+    exit(1);
+  }
+  free(buf);
+  base = strrchr(path, '/');
+  base = base ? base + 1 : path;
+  blen = strlen(base);
+  if (blen < 5 || strcmp(base + blen - 4, ".mps") != 0 ||
+      blen - 4 != strlen(scr.name) ||
+      strncmp(base, scr.name, blen - 4) != 0) {
+    fprintf(stderr, "refsim: %s: name %s does not match the file name\n",
+            path, scr.name);
+    exit(1);
+  }
+  seed_value = scr.seed;
+  switch (scr.start) {
+  case MPS_START_SCENARIO:
+    Startup = scr.start_n;
+    break;
+  case MPS_START_CITY:
+    Startup = -2;
+    StartupName = (char *)malloc(strlen(simhome) + strlen(scr.city) + 9);
+    sprintf(StartupName, "%s/cities/%s", simhome, scr.city);
+    break;
+  default:
+    Startup = -1;
+    StartupGameLevel = scr.start_n - 1;
+    break;
+  }
+}
+
 /* ---- main ------------------------------------------------------------- */
 
 static void usage(void)
@@ -319,14 +554,18 @@ static void usage(void)
     "  -S seed     seed replacing the clock in RandomlySeedRand\n"
     "  -f frames   number of frames to run (default 100)\n"
     "  -e every    print the hash every N frames (default 1)\n"
-    "  -c file     write the UI call log to file\n");
+    "  -c file     write the UI call log to file\n"
+    "  -r file.mps run a test script and write its result file to stdout\n"
+    "              (docs/SCRIPT_FORMAT.md); not with -s -l -g -L -S -f -e\n");
   exit(1);
 }
 
 int main(int argc, char **argv)
 {
-  char *simhome = NULL, *script = NULL;
+  char *simhome = NULL, *script = NULL, *mps = NULL;
   long frames = 100, every = 1;
+  int classic = 0;
+  char sha[65];
   int last_loops;
   int i;
   char buf[1024];
@@ -336,13 +575,14 @@ int main(int argc, char **argv)
     char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
     if (!strcmp(a, "-H") && v) { simhome = v; i++; }
     else if (!strcmp(a, "-T") && v) { script = v; i++; }
-    else if (!strcmp(a, "-s") && v) { Startup = atoi(v); i++; }
-    else if (!strcmp(a, "-l") && v) { Startup = -2; StartupName = v; i++; }
-    else if (!strcmp(a, "-g")) { Startup = -1; }
-    else if (!strcmp(a, "-L") && v) { StartupGameLevel = atoi(v) - 1; i++; }
-    else if (!strcmp(a, "-S") && v) { seed_value = strtoul(v, NULL, 0); i++; }
-    else if (!strcmp(a, "-f") && v) { frames = atol(v); i++; }
-    else if (!strcmp(a, "-e") && v) { every = atol(v); i++; }
+    else if (!strcmp(a, "-s") && v) { Startup = atoi(v); i++; classic = 1; }
+    else if (!strcmp(a, "-l") && v) { Startup = -2; StartupName = v; i++; classic = 1; }
+    else if (!strcmp(a, "-g")) { Startup = -1; classic = 1; }
+    else if (!strcmp(a, "-L") && v) { StartupGameLevel = atoi(v) - 1; i++; classic = 1; }
+    else if (!strcmp(a, "-S") && v) { seed_value = strtoul(v, NULL, 0); i++; classic = 1; }
+    else if (!strcmp(a, "-f") && v) { frames = atol(v); i++; classic = 1; }
+    else if (!strcmp(a, "-e") && v) { every = atol(v); i++; classic = 1; }
+    else if (!strcmp(a, "-r") && v) { mps = v; i++; }
     else if (!strcmp(a, "-c") && v) {
       calllog_fp = fopen(v, "w");
       if (calllog_fp == NULL) { perror(v); return 1; }
@@ -351,6 +591,10 @@ int main(int argc, char **argv)
     else usage();
   }
   if (simhome == NULL || script == NULL) usage();
+  if (mps != NULL) {
+    if (classic) usage();
+    load_script(mps, simhome, sha);
+  }
   if (Startup == 0) {
     fprintf(stderr, "refsim: choose -s, -l or -g (the splash screen is "
             "not supported headless)\n");
@@ -388,6 +632,53 @@ int main(int argc, char **argv)
   sprintf(buf, "UIStartMicropolis {%s} {%s} {%s}",
           HomeDir, ResourceDir, HostName);
   if (Eval(buf) != TCL_OK) hl_fatal("UIStartMicropolis failed");
+
+  if (mps != NULL) {
+    /* Tk_MainLoop(), with the script's events at each frame boundary:
+       after the frame's timer callback returns, before any idle callback
+       it queued. */
+    printf("# micropolis-result 1\n");
+    printf("# script %s sha256 %s\n", scr.name, sha);
+    printf("# runner refsim\n");
+    printf("# checksum-format 0\n");
+    strcpy(editor_view, "");
+    if (Tcl_GlobalEval(tk_mainInterp, "HeadlessEditorView") == TCL_OK) {
+      strncat(editor_view, tk_mainInterp->result, sizeof editor_view - 1);
+    }
+    if (editor_view[0] == '\0' || sim->editor == NULL) {
+      hl_fatal("no editor view");
+    }
+    if (run_header_settings() || run_events(0)) {
+      char why[320];
+      sprintf(why, "stopped %s", stop_why);
+      finish(why);
+    } else {
+      last_loops = sim_loops;
+      for (;;) {
+        if (sim_loops >= scr.frames) {
+          finish("done");
+          break;
+        }
+        if (!hl_do_one_event()) {
+          finish("stopped no-pending-events");
+          break;
+        }
+        if (sim_loops != last_loops) {
+          if (sim_loops != last_loops + 1) hl_fatal("frame counter skipped");
+          last_loops = sim_loops;
+          write_frame();
+          if (sim_loops < scr.frames && run_events(sim_loops)) {
+            char why[320];
+            sprintf(why, "stopped %s", stop_why);
+            finish(why);
+            break;
+          }
+        }
+      }
+    }
+    if (calllog_fp != NULL) fclose(calllog_fp);
+    return 0;
+  }
 
   /* Tk_MainLoop() */
   printf("# refsim seed=%lu startup=%d level=%d\n", seed_value, Startup,

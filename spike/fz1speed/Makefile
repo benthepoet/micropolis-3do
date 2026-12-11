@@ -59,7 +59,7 @@ SIM_OBJS := $(patsubst $(ARSOUT)/sim/sim.o,$(OUT)/sim.o, \
 SIM_OBJS := $(patsubst %/s_eval.o,%/s_eval.o $(ARSOUT)/rt/bug001_pad.o,$(SIM_OBJS))
 TCL_OBJS := $(addprefix $(ARSOUT)/tcl/,$(TCL_SRCS:.c=.o))
 HL_OBJS  := $(ARSOUT)/hl/toolkit_stubs.o $(OUT)/tk_events.o $(OUT)/driver.o \
-            $(ARSOUT)/hl/statehash.o
+            $(ARSOUT)/hl/statehash.o $(ARSOUT)/hn/mps.o
 RT_OBJS  := $(addprefix $(ARSOUT)/rt/,rt_div.o rt_ctype.o $(RT_C:.c=.o))
 FP_OBJS  := $(ARSOUT)/fp/softfp.o $(ARSOUT)/fp/norcroft_abi.o
 OBJS     := $(OUT)/st3do.o $(RT_OBJS) $(SIM_OBJS) $(TCL_OBJS) $(HL_OBJS) $(FP_OBJS)
@@ -86,8 +86,8 @@ $(OUT)/sim.o: $(SIMDIR)/sim.c | $(OUT)
 $(OUT)/tk_events.o: $(PATCHES)/tk_events.c | $(OUT)
 	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -DTclRealEval=st_TclRealEval -c $< -o $@
 
-$(OUT)/driver.o: $(PATCHES)/driver.c | $(OUT)
-	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -Dmain=hl_main -c $< -o $@
+$(OUT)/driver.o: $(PATCHES)/driver.c $(ROOT)/tests/harness/mps.h | $(OUT)
+	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -I$(ROOT)/tests/harness -Dmain=hl_main -c $< -o $@
 
 $(OUT)/st3do.o: $(HERE)/st3do.c $(OUT)/expected.h $(ARS)/rt/rt.h $(HERE)/Makefile | $(OUT)
 	armcc $(ARMCFLAGS) -I$(DK)/include/3do -I$(OUT) -DST_STACKSIZE=$(STACKSIZE) -c $< -o $@
