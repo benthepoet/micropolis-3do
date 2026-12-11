@@ -154,6 +154,14 @@ static SimView *new_fake_view(char *title, int class, int w, int h)
   view->tkwin = (Tk_Window)new_fake_tkwin();
   view->x = fake_display();
   view->x->references++;
+  /* A view's window shares its display's TkDisplay, as FindXDisplay
+     takes it from the window (w_x.c:300). ChalkStart reads its
+     lastEventTime (w_tool.c:1324-1325); it stays 0, and with
+     MOTIONBUFFER undefined the times it stores are never read. Only
+     views get it: MainWindow must not create the display at startup,
+     because the display list decides when the timer rests
+     (fake_display). */
+  ((TkWindow *)view->tkwin)->dispPtr = view->x->tkDisplay;
 
   /* The geometry InitNewView ends with (w_x.c:608-612):
        if (w == EDITOR_W) w = 256; if (h == EDITOR_H) h = 256;
@@ -313,6 +321,11 @@ static MpsScript scr;
 static long next_ev = 0;
 static unsigned long chain = 0;
 static long last_written = -1;
+/* The values the chain took for the last frame, for finish(): a stop's
+   final F line shows what the chain covered, not the state after that
+   frame's events. */
+static long last_city_time, last_funds;
+static unsigned long last_state, last_calls;
 static char stop_why[300];
 static char editor_view[256];
 
@@ -320,6 +333,7 @@ static int read_file(const char *path, char **buf, long *len)
 {
   FILE *f = fopen(path, "rb");
   long n;
+  *buf = NULL;
   if (f == NULL) return -1;
   if (fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) < 0) {
     fclose(f);
@@ -327,7 +341,13 @@ static int read_file(const char *path, char **buf, long *len)
   }
   rewind(f);
   *buf = (char *)malloc((size_t)n + 1);
-  if (*buf == NULL || fread(*buf, 1, (size_t)n, f) != (size_t)n) {
+  if (*buf == NULL) {
+    fclose(f);
+    return -1;
+  }
+  if (fread(*buf, 1, (size_t)n, f) != (size_t)n) {
+    free(*buf);
+    *buf = NULL;
     fclose(f);
     return -1;
   }
@@ -476,12 +496,15 @@ static int run_events(long frame)
 
 static void write_frame(void)
 {
-  unsigned long state = hl_hash_state();
-  chain = mps_chain(chain, (unsigned long)sim_loops, state,
-                    hl_calllog_hash);
+  last_city_time = (long)CityTime;
+  last_funds = (long)TotalFunds;
+  last_state = hl_hash_state();
+  last_calls = hl_calllog_hash;
+  chain = mps_chain(chain, (unsigned long)sim_loops, last_state,
+                    last_calls);
   if (sim_loops % scr.every == 0 || sim_loops == scr.frames) {
-    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, (long)CityTime,
-           (long)TotalFunds, state, hl_calllog_hash);
+    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, last_city_time,
+           last_funds, last_state, last_calls);
     last_written = sim_loops;
   }
 }
@@ -489,8 +512,8 @@ static void write_frame(void)
 static void finish(const char *why)
 {
   if (sim_loops > 0 && last_written != sim_loops) {
-    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, (long)CityTime,
-           (long)TotalFunds, hl_hash_state(), hl_calllog_hash);
+    printf("F %d %ld %ld %08lx %08lx\n", sim_loops, last_city_time,
+           last_funds, last_state, last_calls);
   }
   printf("E %d %08lx %s\n", sim_loops, chain, why);
 }

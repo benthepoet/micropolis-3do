@@ -36,12 +36,18 @@ option notices 1
 @40 tool dozer
 @41 down 408 408
 @41 up 408 408
+@45 tool chalk          # StartChalk/StopChalk: sim CollapseMotion
+@45 down 400 400
+@46 drag 440 424
+@46 up 440 424
 @50 tax 9
 @60 option animation 0
 @61 option animation 1
 @70 priority 3
 @80 pause
 @80 resume
+@85 speed 0            # speed 0 stops the timer, like pause
+@85 resume
 @90 speed 1
 @100 disaster monster
 @400 disaster earthquake

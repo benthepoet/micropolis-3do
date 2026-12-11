@@ -71,6 +71,11 @@ int main(void)
     mps_free(&s);
   }
   good("header only", HDR, 0);
+  good("frames 2^31-1", "micropolis-script 1\nname t\nstart generate 1\n"
+       "seed 1\nframes 2147483647\npriority 2\nspeed 3\n"
+       "option autobudget 1\noption autogoto 0\noption autobulldoze 1\n"
+       "option disasters 0\noption sound 0\noption animation 1\n"
+       "option messages 1\noption notices 1\n", 0);
   good("max seed", "micropolis-script 1\nname t\nstart city kobe.cty\n"
        "seed 4294967295\nframes 1\npriority 0\nspeed 0\n"
        "option autobudget 0\noption autogoto 0\noption autobulldoze 0\n"
@@ -104,6 +109,11 @@ int main(void)
   bad("scenario 9", "micropolis-script 1\nstart scenario 9\n", "out of range");
   bad("seed too big", "micropolis-script 1\nseed 4294967296\n", "seed out of range");
   bad("frames 0", "micropolis-script 1\nframes 0\n", "out of range");
+  bad("frames 2^31", "micropolis-script 1\nframes 2147483648\n", "out of range");
+  bad("frames 2^32+1", "micropolis-script 1\nframes 4294967297\n", "out of range");
+  bad("frames 9999999999", "micropolis-script 1\nframes 9999999999\n", "out of range");
+  bad("tax 2^32+3", HDR "@1 tax 4294967299\n", "out of range");
+  bad("frame 2^32", HDR "@4294967296 tax 1\n", "out of range");
   bad("unknown header", "micropolis-script 1\nfoo 1\n", "unknown header");
   bad("frames go down", HDR "@5 tax 1\n@4 tax 2\n", "must not go down");
   bad("at last frame", HDR "@100 tax 1\n", "never runs");

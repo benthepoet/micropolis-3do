@@ -225,15 +225,19 @@ static int get_num(Parser *ps, const char *w, long lo, long hi, long *out)
 
   if (*p == '-') { neg = 1; p++; }
   for (; *p; p++) {
+    unsigned long d;
     if (*p < '0' || *p > '9' || ++digits > 10) {
       set_err(ps, "not a number", w);
       return -1;
     }
-    v = v * 10UL + (unsigned long)(*p - '0');
-    if (v > 2147483647UL) {
+    /* Test before multiplying: unsigned long may be 32 bits (the 3DO,
+       gcc -m32), and v * 10 would wrap first. */
+    d = (unsigned long)(*p - '0');
+    if (v > (2147483647UL - d) / 10UL) {
       set_err(ps, "number out of range", w);
       return -1;
     }
+    v = v * 10UL + d;
   }
   if (digits == 0) {
     set_err(ps, "not a number", w);

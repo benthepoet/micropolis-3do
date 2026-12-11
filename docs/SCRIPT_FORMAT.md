@@ -54,7 +54,9 @@ The port's platform layer must make the same core calls, including the
 - `#` starts a comment that runs to the end of the line. Blank lines are
   ignored.
 - Words are separated by one or more spaces. Numbers are decimal, with an
-  optional leading `-`.
+  optional leading `-`, at most 10 digits and at most 2147483647 (the
+  seed allows up to 4294967295). Larger values are errors, never
+  wrapped, whatever the width of the runner's `long`.
 - Names are lower case.
 - A file is a **header**, then **events**. The first event line ends the
   header.
@@ -102,7 +104,9 @@ at `@0`.
 `@<frame>` is the number of frames completed when the event runs. `@0` is
 after startup and the header settings, before frame 1. `@120` runs after
 frame 120 completes and before frame 121 starts. Frame numbers never go
-down. Events with the same frame run in file order.
+down. Events with the same frame run in file order. An event's frame must
+be less than `frames`: the run ends after frame `frames`, so an event at
+or after it would never run, and the parser rejects it.
 
 Between two frames the reference's event loop can also run other timers
 (the earthquake timer, the budget timer). Scripts never place an input
@@ -243,7 +247,9 @@ E <frames run> <chain> <end reason>
 
 - Lines starting with `#` are information. A comparison ignores them
   except `script` and `checksum-format`, which must match.
-- `F` lines come every `every` frames, and after the last frame.
+- `F` lines come every `every` frames, and after the last frame. Each
+  shows the state at the end of that frame, before the events listed at
+  it, which is what the chain covers.
 - The hashes are 8 lower-case hex digits. The state hash covers what
   `tests/STATE_MANIFEST` lists, in canonical big-endian form
   (PORT_PLAN, "State checksum and call log"). The call-log hash covers
