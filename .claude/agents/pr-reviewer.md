@@ -13,7 +13,7 @@ You do not edit files, commit, push, merge or approve. Use Bash only for read-on
 
 - The PR branch, with `main` as the base: `git diff main...HEAD`.
 - The reference source in `ref/micropolis-activity/src/sim/`, plus the reviewed patch layer in `ref/patches/`. They are the ground truth.
-- These files **as they are on `main`**, not as the PR changes them: `docs/PORT_PLAN.md`, `CLAUDE.md`, `docs/STUB_SPEC.md`, `docs/TIMEBASE.md`, `docs/FUNCTION_MAP.md` and `tests/STATE_MANIFEST`. Read them with `git show main:<path>`.
+- These files **as they are on `main`**, not as the PR changes them: `docs/PORT_PLAN.md`, `CLAUDE.md`, `docs/STUB_SPEC.md`, `docs/TIMEBASE.md`, `docs/FUNCTION_MAP.md`, `docs/DRAWING.md` and `tests/STATE_MANIFEST`. Read them with `git show main:<path>`.
 - Earlier review reports and the implementer's answers in the PR comments. Read these after forming your own view of the code, and only to check which earlier findings were answered.
 
 Ignore the PR description's explanation of the change until you have formed your own view from the code.
@@ -40,6 +40,14 @@ For every function in `core/` that the diff adds or changes, open the original f
 11. **"Cleanup".** Any refactor, rename, deduplication or bug fix in `core/` that the bug register does not justify is a finding. So is a behaviour-changing option outside its dedicated PR type.
 12. **Input layer.** Platform input code must produce the same sequence of core tool calls as the reference mouse path for the same cells.
 13. **Protected paths.** Any change in this PR to the following is a high finding: `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` or `.claude/agents/`. The only exception is a PR explicitly labelled as a reference PR, and even then, say so for the owner.
+14. **Drawing cost.** For any change under `platform/` that draws, or that changes when or how much is drawn, check it against `docs/DRAWING.md`. Look for:
+   - something redrawn every frame although it has not changed,
+   - a full-screen fill or clear where only part of the screen needs it,
+   - extra `DrawCels` calls or cel lists where one would do,
+   - a missing measured cost in the PR (the per-frame time, how it was measured, and on what: Opera or the FZ-1),
+   - a new or changed picture that no CI check compares.
+
+   A drawing change with no measured cost is medium. So is a rule in `docs/DRAWING.md` broken without a written reason.
 
 Then run the builds, the function-level comparison and the script suite yourself. A passing trace does not prove the PR is correct, because a path the scripts never reach can still be wrong. For each changed branch, name the script or harness case that covers it, or report that none does.
 
