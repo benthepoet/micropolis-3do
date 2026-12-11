@@ -74,3 +74,20 @@ rather than at the CI job's 60-minute limit; speedcheck gives each run
 20 minutes (`WALL=1200`, about 10 times the longest run on a CI
 runner). A check with a reference
 run at a different seed fails, with the first differing lines shown.
+
+## Tier 2 check: the test-mode disc
+
+`container/run.sh make -C tools/emu scriptcheck` builds the test-mode
+disc (`platform/testmode`) and runs `scriptcheck.py`:
+
+- "Run all" in Opera. Each script's result file, cut from the debug
+  output, must be byte-identical to the PC reference's for the same
+  arguments, and the launcher must report MATCH.
+- The crash display's two tests: a runner killed by an undefined
+  instruction, and a failed check, each at frame 40. The launcher must
+  report CRASH and FAILED with that frame.
+
+It takes about 3 minutes. A sim frame takes about 36 video frames,
+because the runner hashes the whole state after every frame for the
+chain, and on the ARM60 one hash takes 531 ms
+(`platform/testmode/README.md`).
