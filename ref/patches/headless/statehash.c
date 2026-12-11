@@ -12,8 +12,13 @@
  * Every value is fed to the hash in canonical big-endian form at its
  * declared width (short = 2 bytes, QUAD/int = 4, float = its IEEE bits),
  * never as raw memory. The hash is 32-bit FNV-1a.
+ *
+ * hl_dump_state walks the same list and also writes each value as a
+ * "name value" line (tests/harness/README.md, "Dump tool"), so a dump
+ * holds exactly what the hash covers, in the same order.
  */
 
+#include <stdio.h>
 #include <string.h>
 #include "sim.h"
 #include "headless.h"
@@ -46,11 +51,39 @@ unsigned long hl_hash_bytes(unsigned long h, const unsigned char *p,
 
 static unsigned long H;
 
+/* Dump state: the file, and the name and indices of the value being
+   hashed. ni < 0 means no index; nj < 0 means one index. */
+static FILE *dump_fp = NULL;
+static const char *nm = "";
+static const char *npre = "";
+static long ni = -1, nj = -1;
+
+static void name(const char *n, long i, long j)
+{
+  nm = n; ni = i; nj = j;
+}
+
+/* Names cost nothing unless a dump is being written: the hash runs
+   every frame, and under the ARMulator a call per value doubles it. */
+#define NM(n, i, j) (dump_fp != NULL ? name(n, i, j) : (void)0)
+
+/* Writes one value: signed, at the width it was hashed with. */
+static void dump(long v)
+{
+  const char *n = nm;
+  if (!strncmp(n, "sp->", 4)) n += 4;
+  fprintf(dump_fp, "%s%s", npre, n);
+  if (ni >= 0) fprintf(dump_fp, "[%ld]", ni);
+  if (nj >= 0) fprintf(dump_fp, "[%ld]", nj);
+  fprintf(dump_fp, " %ld\n", v);
+}
+
 static void h8(unsigned int v)
 {
   unsigned char b[1];
   b[0] = (unsigned char)(v & 0xff);
   H = hl_hash_bytes(H, b, 1);
+  if (dump_fp != NULL) dump((long)b[0]);
 }
 
 static void h16(int v)
@@ -59,6 +92,7 @@ static void h16(int v)
   b[0] = (unsigned char)((v >> 8) & 0xff);
   b[1] = (unsigned char)(v & 0xff);
   H = hl_hash_bytes(H, b, 2);
+  if (dump_fp != NULL) dump((long)(short)((b[0] << 8) | b[1]));
 }
 
 static void h32(unsigned long v)
@@ -69,6 +103,10 @@ static void h32(unsigned long v)
   b[2] = (unsigned char)((v >> 8) & 0xff);
   b[3] = (unsigned char)(v & 0xff);
   H = hl_hash_bytes(H, b, 4);
+  if (dump_fp != NULL) {
+    v &= 0xffffffffUL;
+    dump(v >= 0x80000000UL ? -(long)(0xffffffffUL - v) - 1 : (long)v);
+  }
 }
 
 static void hfloat(float f)
@@ -78,22 +116,32 @@ static void hfloat(float f)
   h32(u);
 }
 
-static void hbytemap(Byte **m, int w, int h)
+static void hbytemap(const char *n, Byte **m, int w, int h)
 {
   int x, y;
   for (x = 0; x < w; x++)
-    for (y = 0; y < h; y++)
+    for (y = 0; y < h; y++) {
+      NM(n, x, y);
       h8(m[x][y]);
+    }
 }
 
-static void hshorts(short *p, int n)
+/* n shorts; a 2-D array [n / cols][cols] when cols > 0. */
+static void hshorts(const char *n, short *p, int cnt, int cols)
 {
   int i;
-  for (i = 0; i < n; i++) h16(p[i]);
+  for (i = 0; i < cnt; i++) {
+    if (cols > 0) NM(n, i / cols, i % cols);
+    else NM(n, i, -1);
+    h16(p[i]);
+  }
 }
 
-#define S(v) h16(v)
-#define L(v) h32((unsigned long)(v))
+#define S(v) (NM(#v, -1, -1), h16(v))
+#define L(v) (NM(#v, -1, -1), h32((unsigned long)(v)))
+#define HB(m, w, h) hbytemap(#m, m, w, h)
+#define HS(p, cnt) hshorts(#p, p, cnt, 0)
+#define HS2(a) hshorts(#a, &a[0][0], SmX * SmY, SmY)
 
 unsigned long hl_hash_state(void)
 {
@@ -109,33 +157,33 @@ unsigned long hl_hash_state(void)
   /* Main map and overlays. */
   for (x = 0; x < WORLD_X; x++)
     for (y = 0; y < WORLD_Y; y++)
-      S(Map[x][y]);
-  hbytemap(PopDensity, HWLDX, HWLDY);
-  hbytemap(TrfDensity, HWLDX, HWLDY);
-  hbytemap(PollutionMem, HWLDX, HWLDY);
-  hbytemap(LandValueMem, HWLDX, HWLDY);
-  hbytemap(CrimeMem, HWLDX, HWLDY);
-  hbytemap(tem, HWLDX, HWLDY);
-  hbytemap(tem2, HWLDX, HWLDY);
-  hbytemap(TerrainMem, QWX, QWY);
-  hbytemap(Qtem, QWX, QWY);
-  hshorts(&RateOGMem[0][0], SmX * SmY);
-  hshorts(&FireStMap[0][0], SmX * SmY);
-  hshorts(&PoliceMap[0][0], SmX * SmY);
-  hshorts(&PoliceMapEffect[0][0], SmX * SmY);
-  hshorts(&ComRate[0][0], SmX * SmY);
-  hshorts(&FireRate[0][0], SmX * SmY);
-  hshorts(&STem[0][0], SmX * SmY);
-  hshorts(PowerMap, POWERMAPLEN / 2);
+      NM("Map", x, y), h16(Map[x][y]);
+  HB(PopDensity, HWLDX, HWLDY);
+  HB(TrfDensity, HWLDX, HWLDY);
+  HB(PollutionMem, HWLDX, HWLDY);
+  HB(LandValueMem, HWLDX, HWLDY);
+  HB(CrimeMem, HWLDX, HWLDY);
+  HB(tem, HWLDX, HWLDY);
+  HB(tem2, HWLDX, HWLDY);
+  HB(TerrainMem, QWX, QWY);
+  HB(Qtem, QWX, QWY);
+  HS2(RateOGMem);
+  HS2(FireStMap);
+  HS2(PoliceMap);
+  HS2(PoliceMapEffect);
+  HS2(ComRate);
+  HS2(FireRate);
+  HS2(STem);
+  HS(PowerMap, POWERMAPLEN / 2);
 
   /* Histories. */
-  hshorts(ResHis, HISTLEN / 2);
-  hshorts(ComHis, HISTLEN / 2);
-  hshorts(IndHis, HISTLEN / 2);
-  hshorts(MoneyHis, HISTLEN / 2);
-  hshorts(PollutionHis, HISTLEN / 2);
-  hshorts(CrimeHis, HISTLEN / 2);
-  hshorts(MiscHis, MISCHISTLEN / 2);
+  HS(ResHis, HISTLEN / 2);
+  HS(ComHis, HISTLEN / 2);
+  HS(IndHis, HISTLEN / 2);
+  HS(MoneyHis, HISTLEN / 2);
+  HS(PollutionHis, HISTLEN / 2);
+  HS(CrimeHis, HISTLEN / 2);
+  HS(MiscHis, MISCHISTLEN / 2);
 
   /* Census, zones and averages. */
   S(SMapX); S(SMapY); S(CChr); S(CChr9);
@@ -158,7 +206,9 @@ unsigned long hl_hash_state(void)
   L(RoadSpend); L(PoliceSpend); L(FireSpend);
   L(roadMaxValue); L(policeMaxValue); L(fireMaxValue);
   S(RoadEffect); S(PoliceEffect); S(FireEffect);
-  hfloat(roadPercent); hfloat(policePercent); hfloat(firePercent);
+  NM("roadPercent", -1, -1); hfloat(roadPercent);
+  NM("policePercent", -1, -1); hfloat(policePercent);
+  NM("firePercent", -1, -1); hfloat(firePercent);
 
   /* Demand. */
   S(RValve); S(CValve); S(IValve); S(ResCap); S(ComCap); S(IndCap);
@@ -166,10 +216,10 @@ unsigned long hl_hash_state(void)
   /* Evaluation. */
   S(CityScore); S(deltaCityScore); S(ScoreType); S(ScoreWait);
   S(CityClass); S(CityYes); S(CityNo);
-  hshorts(ProblemTable, PROBNUM);
-  hshorts(ProblemVotes, PROBNUM);
-  hshorts(ProblemOrder, 4);
-  hshorts(ProblemTaken, PROBNUM);         /* read by BUG-001 */
+  HS(ProblemTable, PROBNUM);
+  HS(ProblemVotes, PROBNUM);
+  HS(ProblemOrder, 4);
+  HS(ProblemTaken, PROBNUM);         /* read by BUG-001 */
   S(EvalValid); S(AverageCityScore); L(LastCityPop);
 
   /* Settings and game state. */
@@ -192,19 +242,25 @@ unsigned long hl_hash_state(void)
   S(CrimeMaxX); S(CrimeMaxY); S(CCx); S(CCy); S(Zsource);
   L(PowerStackNum); L(absDist); L(DonDither);
   for (x = 0; x < PWRSTKSIZE; x++) {
+    NM("PowerStackX", x, -1);
     h8((unsigned char)PowerStackX[x]);  /* plain char: hash the byte */
+    NM("PowerStackY", x, -1);
     h8((unsigned char)PowerStackY[x]);
   }
   S(PosStackN);
-  hshorts(SMapXStack, MAXDIS_ + 1);
-  hshorts(SMapYStack, MAXDIS_ + 1);
+  HS(SMapXStack, MAXDIS_ + 1);
+  HS(SMapYStack, MAXDIS_ + 1);
 
   /* Sprites. */
   /* sim.h also declares PdestX/Y, CdestX/Y, CopFltCnt, GodCnt, GdestX/Y,
      GorgX/Y, GodControl, CopControl and SpriteX/YOffset, but nothing in
      the pinned source defines them (Mac leftovers), so they are not state. */
   S(Cycle);
+  x = 0;
   for (sp = sim->sprite; sp != NULL; sp = sp->next) {
+    static char pre[24];
+    sprintf(pre, "sprite[%d].", x++);
+    npre = pre;
     L(sp->type); L(sp->frame); L(sp->x); L(sp->y);
     L(sp->width); L(sp->height); L(sp->x_offset); L(sp->y_offset);
     L(sp->x_hot); L(sp->y_hot); L(sp->orig_x); L(sp->orig_y);
@@ -212,19 +268,31 @@ unsigned long hl_hash_state(void)
     L(sp->dir); L(sp->new_dir); L(sp->step); L(sp->flag);
     L(sp->control); L(sp->turn); L(sp->accel); L(sp->speed);
   }
+  npre = "";
 
   /* Tile animation and display-coupled state the simulation reads. */
-  h8(tileSynch); L(TilesAnimated); S(flagBlink);
+  NM("tileSynch", -1, -1); h8(tileSynch); L(TilesAnimated); S(flagBlink);
   L(sim_delay); L(sim_skips); L(sim_skip); L(sim_paused);
   L(sim_paused_speed); L(heat_steps); L(heat_flow); L(heat_rule);
   L(NeedRest); L(PendingTool); L(PendingX); L(PendingY);
   L(TreeLevel); L(LakeLevel); L(CurveLevel); L(CreateIsland);
   S(NewMap); S(NewGraph); S(ValveFlag); S(MustUpdateFunds);
   S(MustUpdateOptions); S(CensusChanged); S(EvalChanged);
-  hshorts(NewMapFlags, NMAPS);
+  HS(NewMapFlags, NMAPS);
 
   /* UI call log so far. */
   L(hl_calllog_hash);
 
   return H;
+}
+
+/* The state hash, also writing every value it covers to fp. */
+unsigned long hl_dump_state(FILE *fp)
+{
+  unsigned long h;
+  dump_fp = fp;
+  h = hl_hash_state();
+  dump_fp = NULL;
+  fprintf(fp, "# hash %08lx\n", h);
+  return h;
 }

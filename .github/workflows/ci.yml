@@ -58,6 +58,8 @@ jobs:
         run: container/run.sh ref/build/crosscheck.sh
       - name: Golden traces are exactly their reference tag's results
         run: sh tests/harness/golden.sh verify
+      - name: Dump tool finds a planted difference
+        run: sh tests/harness/plant.sh
 
   isos:
     name: 3DO builds

@@ -9,6 +9,7 @@ never uploaded anywhere.
 | Job | Runs | Fails when |
 |---|---|---|
 | Tier 1 | `ref/build/crosscheck.sh` | gcc/clang at -O0/-O2, or a repeated run, give different traces |
+| Tier 1 | `tests/harness/plant.sh` | the dump tool, run on the reference against a build with one planted change, does not report that change's first frame and values |
 | Tier 1 | `tests/harness/golden.sh verify` | `tests/golden` is not exactly the results of `refsim` built from the tag in `tests/golden/REFERENCE`, for today's scripts. It warns, without failing, when today's reference gives different results |
 | 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
 | Tier 2 | `make -C tools/emu speedcheck` | the 3DO build of the reference sim, in Opera, differs from the PC reference (Scenarios 1-8) |
