@@ -141,7 +141,7 @@ to 256x256 pixels (`ref/patches/README.md`, "Display views"), so it shows
 16x16 tiles. A script therefore pans the view before it works outside the
 visible area, as a player would scroll:
 
-- `pan` runs `PanView` (`micropolis.tcl:4190-4193`), which the UI uses
+- `pan` runs `PanView` (`micropolis.tcl:4191-4194`), which the UI uses
   to centre a view: `FollowView` with no sprite, then the editor's `Pan`
   command (`DoPanTo`, `w_editor.c:195-209`).
 - A `down`, `cdown`, `drag` or `up` outside the current view is a script
@@ -179,8 +179,8 @@ script that reaches the dialog stops (section 6).
 | --- | --- |
 | `priority <0-4>` | `SetPriority` |
 | `speed <0-3>` | `SetSpeedTime` |
-| `pause` | `TogglePause` when running: `sim Speed 0` |
-| `resume` | `TogglePause` when paused: `sim Speed 3` |
+| `pause` | `TogglePause` while running at a non-zero speed: `sim Speed 0` |
+| `resume` | `TogglePause` while paused: `sim Speed 3` |
 | `option <name> <0|1>` | The option's menu command (`whead.tcl:223-247`) |
 | `disaster <name>` | The disaster menu's "I guess so" answer (`UIDisaster`, `micropolis.tcl:1230`): `fire`, `flood`, `meltdown`, `aircrash`, `tornado`, `earthquake`, `monster` |
 
@@ -192,8 +192,13 @@ and lists any later event without a `resume` first is an error.
 `resume` does not restore the speed in force before `pause`:
 `TogglePause` (`micropolis.tcl:4957-4968`) always resumes at speed 3. A
 script that wants another speed lists a `speed` event after `resume`.
-`TogglePause` also tests the UI's `State` variable, which must be `play`.
-The headless reference has to set it as `UIPlayGame` does.
+`TogglePause` also tests the UI's `State` variable. Its test is
+`State != play || [sim Speed]` (`micropolis.tcl:4962`), so when `State` is
+not `play` it always pauses. The headless reference has to set `State` as
+`UIPlayGame` does, so that `pause` and `resume` behave as in a game. A
+`pause` while already paused, or a `resume` while running, is a script
+error. `TogglePause` ends with `MakeRunningSound`, which only plays a
+sound. The mirror keeps the call, as it keeps every UI call.
 
 ### Saves
 
@@ -262,7 +267,10 @@ stopped at the same frame for the same reason.
 
   Then teach `refsim` to read a script.
 - **[FUNCTION_MAP, STUB_SPEC]** The port's seam for `Kick()` and its idle
-  `sim_update()`, which `pan` and every tool event need.
+  `sim_update()`, which `pan` and every tool event need. `Kick()` queues
+  at most one update (`UpdateDelayed`, `w_tk.c:680-686`). So several tool
+  or pan events at one frame boundary make a single `sim_update()`, and
+  the port must do the same.
 
 - **[STUB_SPEC]** The budget dialog's answers, the end of a scenario, and
   the period after it.
