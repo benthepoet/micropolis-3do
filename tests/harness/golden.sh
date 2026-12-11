@@ -1,0 +1,150 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Golden traces (docs/PORT_PLAN.md, "Governance of protected paths"):
+# the result file of every tests/scripts/**/*.mps, made by refsim built
+# from a tagged reference commit. Runs on the host; builds and runs go
+# through container/run.sh.
+#
+#   sh tests/harness/golden.sh verify
+#       Tier 1, every PR. Rebuilds refsim from the tag tests/golden/
+#       REFERENCE names and checks that tests/golden holds exactly its
+#       results for today's scripts. Warns (does not fail) when today's
+#       reference gives different results: the goldens need a new tag.
+#
+#   sh tests/harness/golden.sh generate <tag> <reason>
+#       CI only (.github/workflows/golden.yml). Writes tests/golden from
+#       the tag and adds a tests/golden/CHANGELOG.md entry.
+#
+# Only gcc -O0 makes goldens. crosscheck.sh shows the other builds agree.
+set -e
+cd "$(dirname "$0")/../.."
+G=tests/golden
+W=build/golden
+
+say() { echo "golden: $*"; }
+die() { echo "golden: $*" >&2; exit 1; }
+warn() {
+  if [ "$GITHUB_ACTIONS" = true ]; then echo "::warning::golden: $*"; fi
+  echo "golden: WARNING: $*"
+}
+
+scripts() { find tests/scripts -name '*.mps' | LC_ALL=C sort; }
+
+check_names() {
+  dups=$(scripts | sed 's#.*/##' | LC_ALL=C sort | uniq -d)
+  [ -z "$dups" ] || die "duplicate script names: $dups"
+}
+
+# Extract the tag's tree, check that it was built in today's image, and
+# build its refsim at gcc -O0.
+build_tag() {
+  tag=$1
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
+    die "no tag $tag (CI checks out with tags: fetch-depth 0)"
+  git diff --quiet "$tag" HEAD -- container ||
+    die "container/ changed since $tag: the goldens need a new tag"
+  rm -rf "$W/src"
+  mkdir -p "$W/src"
+  git archive "$tag" | tar -x -C "$W/src"
+  container/run.sh make -s -C "$W/src/ref/build" CC=gcc OPT=-O0 >/dev/null
+}
+
+# run <refsim tree root> <out dir>: one result file per script, in
+# out/<group>/<name>.result, from that tree's refsim, upstream copy and
+# headless.tcl. refsim runs from the tree's root with -H spelled
+# ref/micropolis-activity, as crosscheck.sh runs it: UIStartMicropolis
+# is called with that path, and the call log hashes it.
+run() {
+  t=$1 out=$2
+  rm -rf "$out"
+  for mps in $(scripts); do
+    rel=${mps#tests/scripts/}
+    mkdir -p "$out/$(dirname "$rel")"
+    container/run.sh sh -c 'cd "$1" && build/ref-gcc-O0/refsim \
+      -H ref/micropolis-activity -T ref/patches/headless/headless.tcl \
+      -r "/work/$2"' run "$t" "$mps" > "$out/${rel%.mps}.result"
+  done
+}
+
+field() { sed -n "s/^$1 //p" "$G/REFERENCE"; }
+
+case "$1" in
+verify)
+  check_names
+  if [ ! -f "$G/REFERENCE" ]; then
+    n=$(find "$G" -name '*.result' 2>/dev/null | wc -l)
+    [ "$n" = 0 ] || die "$n result files but no $G/REFERENCE"
+    say "no golden traces yet"
+    exit 0
+  fi
+  tag=$(field tag)
+  [ "$(git rev-parse "$tag^{commit}")" = "$(field commit)" ] ||
+    die "tag $tag no longer points at $(field commit)"
+  build_tag "$tag"
+  run "$W/src" "$W/tag"
+  # Exactly the same files, with the same bytes.
+  (cd "$G" && find . -name '*.result' | LC_ALL=C sort) > "$W/have"
+  (cd "$W/tag" && find . -name '*.result' | LC_ALL=C sort) > "$W/want"
+  cmp -s "$W/have" "$W/want" ||
+    { diff "$W/have" "$W/want" | sed 's/^</  extra golden:/;s/^>/  missing golden:/' | grep golden;
+      die "tests/golden and tests/scripts do not match: regenerate"; }
+  fail=0
+  for f in $(cat "$W/want"); do
+    if ! cmp -s "$G/$f" "$W/tag/$f"; then
+      echo "  ${f#./}: differs from $tag's result"; fail=1
+    fi
+  done
+  [ $fail = 0 ] || die "golden traces are not $tag's results"
+  fmt=$(sed -n 's/^# checksum-format //p' $(find "$W/tag" -name '*.result' | head -1))
+  [ -z "$fmt" ] || [ "$fmt" = "$(field checksum-format)" ] ||
+    die "REFERENCE says checksum-format $(field checksum-format), results say $fmt"
+  say "$(wc -l < "$W/want") golden traces are exactly $tag's results"
+  # Today's reference: a difference is expected after a reference PR that
+  # changes behaviour, until the goldens are regenerated from a new tag.
+  container/run.sh make -s -C ref/build CC=gcc OPT=-O0 >/dev/null
+  run . "$W/head"
+  for f in $(cat "$W/want"); do
+    cmp -s "$W/tag/$f" "$W/head/$f" ||
+      warn "${f#./}: today's reference differs from $tag; regenerate from a new tag after merge"
+  done
+  ;;
+generate)
+  [ "$GITHUB_ACTIONS" = true ] ||
+    die "goldens are generated only in CI (.github/workflows/golden.yml)"
+  tag=$2 reason=$3
+  echo "$tag" | LC_ALL=C grep -Eq '^ref-[0-9]+$' || die "tag must be ref-<n>, got '$tag'"
+  [ "$(printf '%s' "$reason" | wc -l)" = 0 ] &&
+    printf '%s\n' "$reason" | LC_ALL=C grep -Eqx '^[ -~]{10,200}$' ||
+    die "reason must be one line of 10-200 printable characters"
+  git merge-base --is-ancestor "$tag" HEAD || die "$tag is not on this branch"
+  check_names
+  build_tag "$tag"
+  run "$W/src" "$W/tag"
+  find "$G" -name '*.result' -delete 2>/dev/null || true
+  (cd "$W/tag" && find . -name '*.result') | while read -r f; do
+    mkdir -p "$G/$(dirname "$f")"
+    cp "$W/tag/$f" "$G/$f"
+  done
+  find "$G" -type d -empty -delete
+  fmt=$(sed -n 's/^# checksum-format //p' $(find "$G" -name '*.result' | head -1))
+  commit=$(git rev-parse "$tag^{commit}")
+  url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+  { echo "tag $tag"
+    echo "commit $commit"
+    echo "checksum-format $fmt"; } > "$G/REFERENCE"
+  n=$(find "$G" -name '*.result' | wc -l)
+  { echo
+    echo "## $(date -u +%Y-%m-%d) $tag"
+    echo
+    echo "- Commit: \`$commit\`"
+    echo "- Checksum format: $fmt"
+    echo "- Scripts: $n"
+    echo "- Run: $url"
+    echo "- Reason: $reason"; } >> "$G/CHANGELOG.md"
+  say "wrote $n golden traces from $tag"
+  ;;
+*)
+  die "usage: golden.sh verify | generate <tag> <reason>"
+  ;;
+esac
