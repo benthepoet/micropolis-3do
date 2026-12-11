@@ -31,19 +31,26 @@ warn() {
 
 scripts() { find tests/scripts -name '*.mps' | LC_ALL=C sort; }
 
+# Script names are unique across groups: a result file names its script
+# only by name (docs/SCRIPT_FORMAT.md, section 2).
 check_names() {
   dups=$(scripts | sed 's#.*/##' | LC_ALL=C sort | uniq -d)
   [ -z "$dups" ] || die "duplicate script names: $dups"
 }
 
-# Extract the tag's tree, check that it was built in today's image, and
-# build its refsim at gcc -O0.
+# Extract the tag's tree and build its refsim at gcc -O0, in today's
+# image. generate needs the tag's own image; verify only warns, so that
+# the PR changing container/ can pass. Its order: merge it, then tag
+# and regenerate (tests/golden/CHANGELOG.md).
 build_tag() {
-  tag=$1
+  tag=$1 mode=$2
   git rev-parse -q --verify "refs/tags/$tag" >/dev/null ||
     die "no tag $tag (CI checks out with tags: fetch-depth 0)"
-  git diff --quiet "$tag" HEAD -- container ||
-    die "container/ changed since $tag: the goldens need a new tag"
+  if ! git diff --quiet "$tag" HEAD -- container; then
+    [ "$mode" = verify ] ||
+      die "container/ changed since $tag: tag a commit with today's image"
+    warn "container/ changed since $tag: checked in today's image; tag and regenerate after merge"
+  fi
   rm -rf "$W/src"
   mkdir -p "$W/src"
   git archive "$tag" | tar -x -C "$W/src"
@@ -69,6 +76,12 @@ run() {
 
 field() { sed -n "s/^$1 //p" "$G/REFERENCE"; }
 
+# The checksum format a result directory's files declare (empty if none).
+format_of() {
+  f=$(find "$1" -name '*.result' | LC_ALL=C sort | head -1)
+  [ -z "$f" ] || sed -n 's/^# checksum-format //p' "$f"
+}
+
 case "$1" in
 verify)
   check_names
@@ -79,9 +92,11 @@ verify)
     exit 0
   fi
   tag=$(field tag)
+  echo "$tag" | LC_ALL=C grep -Eq '^ref-[0-9]+$' ||
+    die "REFERENCE names tag '$tag', not ref-<n>"
   [ "$(git rev-parse "$tag^{commit}")" = "$(field commit)" ] ||
     die "tag $tag no longer points at $(field commit)"
-  build_tag "$tag"
+  build_tag "$tag" verify
   run "$W/src" "$W/tag"
   # Exactly the same files, with the same bytes.
   (cd "$G" && find . -name '*.result' | LC_ALL=C sort) > "$W/have"
@@ -96,7 +111,7 @@ verify)
     fi
   done
   [ $fail = 0 ] || die "golden traces are not $tag's results"
-  fmt=$(sed -n 's/^# checksum-format //p' $(find "$W/tag" -name '*.result' | head -1))
+  fmt=$(format_of "$W/tag")
   [ -z "$fmt" ] || [ "$fmt" = "$(field checksum-format)" ] ||
     die "REFERENCE says checksum-format $(field checksum-format), results say $fmt"
   say "$(wc -l < "$W/want") golden traces are exactly $tag's results"
@@ -119,7 +134,7 @@ generate)
     die "reason must be one line of 10-200 printable characters"
   git merge-base --is-ancestor "$tag" HEAD || die "$tag is not on this branch"
   check_names
-  build_tag "$tag"
+  build_tag "$tag" generate
   run "$W/src" "$W/tag"
   find "$G" -name '*.result' -delete 2>/dev/null || true
   (cd "$W/tag" && find . -name '*.result') | while read -r f; do
@@ -127,7 +142,8 @@ generate)
     cp "$W/tag/$f" "$G/$f"
   done
   find "$G" -type d -empty -delete
-  fmt=$(sed -n 's/^# checksum-format //p' $(find "$G" -name '*.result' | head -1))
+  fmt=$(format_of "$G")
+  [ -n "$fmt" ] || die "no scripts, so no goldens to write"
   commit=$(git rev-parse "$tag^{commit}")
   url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
   { echo "tag $tag"

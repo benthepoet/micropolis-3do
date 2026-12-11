@@ -61,7 +61,9 @@ The port's platform layer must make the same core calls, including the
 - A file is a **header**, then **events**. The first event line ends the
   header.
 - File names: `tests/scripts/<group>/<name>.mps`, with `<name>` at most
-  24 characters of `a-z`, `0-9` and `-`. The 3DO disc keeps the same
+  24 characters of `a-z`, `0-9` and `-`. Names are unique across all
+  groups, because the result file and the Tier 3 display name a script
+  only by `<name>`. The 3DO disc keeps the same
   relative paths under `scripts/`.
 
 Any line the parser does not understand is an error that stops the run.

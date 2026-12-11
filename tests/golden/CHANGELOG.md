@@ -20,4 +20,6 @@ To regenerate:
 3. Open the pull request from the `golden/<tag>` branch it pushes.
 
 A change to `container/` needs a new tag, since the goldens are built in
-the tag's image.
+the tag's image. Until then Tier 1 warns, and still checks the goldens
+with the tag built in today's image, so the container PR can pass. Its
+order: merge it, tag a `main` commit that has it, and regenerate.
