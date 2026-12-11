@@ -42,7 +42,7 @@ reference. Tk, X11, Xpm and XShm are not linked.
 | `headless/driver.c` | `main()`, `tk_main()`, `Tk_MainLoop()` | Startup in upstream's order. One editor view and one map view (see "Display views"). The seed seam. Frame loop and trace output. |
 | `headless/tk_events.c` | Tk event loop, timers, idle callbacks, `Tk_GetUid`; `Tcl_Eval` | Virtual clock. Timers fire in deadline order, and idle callbacks run as in Tk 3.x. Every game `Tcl_Eval` is logged and hashed. |
 | `headless/toolkit_stubs.c` | 95 Tk/X11/Xpm/XShm functions | None. Each returns 0 and only draws or manages windows. |
-| `headless/headless.tcl` | `res/micropolis.tcl` | Mirrors every UI proc on the supported start paths that calls back into `sim`, with the same calls in the same order. Everything else falls through to `unknown` and does nothing. |
+| `headless/headless.tcl` | `res/micropolis.tcl`, and the window scripts `res/weditor.tcl` and `res/wmap.tcl` | Mirrors every UI proc on the supported start paths that calls back into `sim` or a view, with the same calls in the same order. Everything else falls through to `unknown` and does nothing. |
 | `headless/statehash.c` | (new) | Provisional M0a state hash. It is replaced by `tests/STATE_MANIFEST` in M0b. |
 
 ### Seed seam
@@ -99,11 +99,61 @@ view and one map view, both visible, never skipping. That's the default
 single-player layout. The views carry `InitNewView`'s defaults (AutoGoto 0,
 as `weditor.tcl:521` sets) and its initial geometry: the editor is
 clamped to 256x256 and the pan is centred. `DoResizeView`'s size fields
-are set as it sets them, because it needs X pixmaps, and `DoAdjustPan`
-runs as written. The view type is `-1`, so no pixels are drawn and
-every other line of `DoUpdateEditor` and `DoUpdateMap` runs as written.
-The fake display is on `XDisplays`, as upstream's displays are (see
-"Virtual clock").
+are set as it sets them, because it needs X pixmaps, and its last editor
+steps, `AllocTiles` and `DoAdjustPan`, run as written. The view type is
+`-1`, so no pixels are drawn and every other line of `DoUpdateEditor` and
+`DoUpdateMap` runs as written. The fake display is on `XDisplays`, as
+upstream's displays are (see "Virtual clock").
+
+#### Window setup
+
+Upstream creates each view with the `editorview` or `mapview` widget
+command (`TileViewCmd`, `w_tk.c:127-220`), inside the window scripts
+`res/weditor.tcl` and `res/wmap.tcl`. The headless stand-ins
+`headless_new_editor path` and `headless_new_map path` (`driver.c`) take
+the same steps in the same order. They register `path` as the view's
+widget command (`DoEditorCmd`, `DoMapCmd`), give the fake window that path
+name, call `DoNewEditor` or `DoNewMap` and `EventuallyRedrawView`, and,
+for the map, run `DoUpdateMap` once. The view is still invisible then, as
+`InitNewView` leaves it (`w_x.c:530`), so that `DoUpdateMap` only counts
+the update and returns. Upstream makes a view visible when Tk maps its
+window (the `<Map>` binding, `weditor.tcl:89`, `wmap.tcl:81`). The
+reference has no window system, so each stand-in makes its view visible
+as its last step. That is earlier than upstream, where the window is
+mapped in the script's `update idletasks`, after `InitEditor` and
+`InitMap`. Today nothing between the two reads `visible`: only
+`DoUpdateEditor` and `DoUpdateMap` test it, and nothing calls them there.
+A later mirror that does must move this step. The widget options the scripts pass (`-font`) are not
+taken: they only set the window's font and size request.
+
+`headless.tcl` mirrors the rest of both window scripts as
+`MakeWindow.editor` and `MakeWindow.map`, keeping every line that reaches
+`sim` or a view, in order. Window paths are built as upstream builds them
+(`Unique`, `LinkWindow`), so the head is `.head0`, the editor view is
+`.head0.col2.editor1.centerframe.view` and the map view is
+`.head0.col1.w2.map2.centerframe.view`. The lines that matter to the
+simulation:
+
+- `InitEditor` (`micropolis.tcl:2452-2461`): `$e ToolState 7` runs
+  `setWandState`, which calls `DoUpdateHeads()` and the `UISetToolState`
+  callback. `$e Pan 960 800` centres the editor on the map and calls
+  `Kick()`.
+- `InitMap`: `$m MapState 0` calls the `UISetMapState` callback and
+  `Kick()`.
+
+`Kick()` queues one idle `sim_update()` (`w_tk.c:671-686`). It runs in the
+window scripts' `update idletasks`, before frame 1, and animates the tiles
+once, as upstream does on every start. Before this was mirrored (until PR
+#21), the reference skipped that update: every trace started one
+animation step behind upstream, and the call log lacked the two
+callbacks.
+
+The fake windows are never mapped, so the `DisplayTileView` that
+`EventuallyRedrawView` queues does nothing (`w_tk.c:309`). In the X11
+game, window exposures also redraw views, and those redraws can animate
+tiles. That timing depends on the window system and was never
+deterministic. The stub spec has to fix it; the reference has no
+exposures.
 
 ### Not supported yet
 
