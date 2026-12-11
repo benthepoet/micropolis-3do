@@ -208,7 +208,8 @@ proc MakeWindow.editor {head} {
   LinkWindow $win.head $head
   LinkWindow $win.parent $parent
   LinkWindow $win.top $win
-  # weditor.tcl:178-181. HEADLESS: one fake visible SimView (driver.c).
+  # weditor.tcl:178-181. HEADLESS: one fake SimView (driver.c), made
+  # visible at once; its -font option only sets the window's font.
   headless_new_editor $win.centerframe.view
   LinkWindow $win.view $win.centerframe.view
   LinkWindow $win.centerframe.view.top $win
@@ -236,7 +237,8 @@ proc MakeWindow.map {head} {
   LinkWindow $win.head $head
   LinkWindow $win.parent $parent
   LinkWindow $win.top $win
-  # wmap.tcl:90-96. HEADLESS: one fake visible SimView (driver.c).
+  # wmap.tcl:90-96. HEADLESS: one fake SimView (driver.c), made
+  # visible at once; its -font option only sets the window's font.
   headless_new_map $win.centerframe.view
   $win.centerframe.view size [expr "[sim WorldX] * 3"] [expr "[sim WorldY] * 3"]
   LinkWindow $win.view $win.centerframe.view

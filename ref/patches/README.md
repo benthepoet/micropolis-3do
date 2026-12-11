@@ -114,7 +114,13 @@ command (`TileViewCmd`, `w_tk.c:127-220`), inside the window scripts
 the same steps in the same order. They register `path` as the view's
 widget command (`DoEditorCmd`, `DoMapCmd`), give the fake window that path
 name, call `DoNewEditor` or `DoNewMap` and `EventuallyRedrawView`, and,
-for the map, run `DoUpdateMap` once.
+for the map, run `DoUpdateMap` once. The view is still invisible then, as
+`InitNewView` leaves it (`w_x.c:530`), so that `DoUpdateMap` only counts
+the update and returns. Upstream makes a view visible when Tk maps its
+window (the `<Map>` binding, `weditor.tcl:89`, `wmap.tcl:81`). The
+reference has no window system, so each stand-in makes its view visible
+as its last step. The widget options the scripts pass (`-font`) are not
+taken: they only set the window's font and size request.
 
 `headless.tcl` mirrors the rest of both window scripts as
 `MakeWindow.editor` and `MakeWindow.map`, keeping every line that reaches

@@ -128,7 +128,8 @@ static XDisplay *fake_display(void)
 }
 
 /* w_x.c InitNewView's field defaults and initial geometry, plus
-   visible = 1 and type = -1. */
+   type = -1. The view starts invisible, as InitNewView leaves it
+   (w_x.c:530); the creation commands below make it visible. */
 static SimView *new_fake_view(char *title, int class, int w, int h)
 {
   SimView *view = (SimView *)calloc(1, sizeof(SimView));
@@ -136,7 +137,7 @@ static SimView *new_fake_view(char *title, int class, int w, int h)
   view->title = title;
   view->type = -1;               /* draw nothing */
   view->class = class;
-  view->visible = 1;
+  view->visible = 0;
   view->map_state = ALMAP;
   view->show_editors = 1;
   view->tool_x_const = view->tool_y_const = -1;
@@ -180,6 +181,17 @@ static SimView *new_fake_view(char *title, int class, int w, int h)
   return view;
 }
 
+/* Tk_PathName(view->tkwin), which UI callbacks such as UISetToolState
+   and UISetMapState pass to Tcl. Not strdup, which is not C89: the speed
+   disc builds this file with Norcroft. The copy lives as long as the
+   view, which is never destroyed. */
+static void set_path_name(SimView *view, char *path)
+{
+  char *p = (char *)malloc(strlen(path) + 1);
+  strcpy(p, path);
+  ((TkWindow *)view->tkwin)->pathName = p;
+}
+
 /*
  * Tcl: headless_new_editor path, headless_new_map path. They stand in for
  * upstream's `editorview path` and `mapview path` widget commands
@@ -190,20 +202,21 @@ static SimView *new_fake_view(char *title, int class, int w, int h)
  *   - InitNewView (new_fake_view above), then DoNewEditor or DoNewMap;
  *   - ConfigureTileView's EventuallyRedrawView. The fake window is never
  *     mapped, so the queued DisplayTileView does nothing (w_tk.c:309);
- *   - for a map, `invalid = update = 1; DoUpdateMap(view)`.
+ *   - for a map, `invalid = update = 1; DoUpdateMap(view)`. The view is
+ *     still invisible, as upstream's is, so DoUpdateMap only counts the
+ *     update and returns (w_map.c:347-353).
+ * Then the view is made visible. Upstream does that when Tk maps the
+ * window: the window scripts bind <Map> to `$view Visible 1`
+ * (weditor.tcl:89, wmap.tcl:81). The headless reference has no window
+ * system, so it maps each window as soon as it is created.
+ *
+ * The widget options the window scripts pass (`-font`) are not taken.
+ * ConfigureTileView applies them to the font and to a geometry request,
+ * both of which only draw or lay out the window.
+ *
  * The rest of each window script (weditor.tcl, wmap.tcl) is mirrored in
  * headless.tcl as MakeWindow.editor and MakeWindow.map.
  */
-/* Tk_PathName(view->tkwin), which UI callbacks such as UISetToolState
-   and UISetMapState pass to Tcl. Not strdup, which is not C89: the speed
-   disc builds this file with Norcroft. */
-static void set_path_name(SimView *view, char *path)
-{
-  char *p = (char *)malloc(strlen(path) + 1);
-  strcpy(p, path);
-  ((TkWindow *)view->tkwin)->pathName = p;
-}
-
 static int cmd_new_editor(ClientData cd, Tcl_Interp *interp, int argc,
                           char **argv)
 {
@@ -219,6 +232,7 @@ static int cmd_new_editor(ClientData cd, Tcl_Interp *interp, int argc,
                     (void (*)())NULL);
   DoNewEditor(view);
   EventuallyRedrawView(view);
+  view->visible = 1;             /* <Map>: see above */
   interp->result = "";
   return TCL_OK;
 }
@@ -241,6 +255,7 @@ static int cmd_new_map(ClientData cd, Tcl_Interp *interp, int argc,
   view->invalid = 1;
   view->update = 1;
   DoUpdateMap(view);
+  view->visible = 1;             /* <Map>: see above */
   interp->result = "";
   return TCL_OK;
 }
