@@ -119,7 +119,11 @@ for the map, run `DoUpdateMap` once. The view is still invisible then, as
 the update and returns. Upstream makes a view visible when Tk maps its
 window (the `<Map>` binding, `weditor.tcl:89`, `wmap.tcl:81`). The
 reference has no window system, so each stand-in makes its view visible
-as its last step. The widget options the scripts pass (`-font`) are not
+as its last step. That is earlier than upstream, where the window is
+mapped in the script's `update idletasks`, after `InitEditor` and
+`InitMap`. Today nothing between the two reads `visible`: only
+`DoUpdateEditor` and `DoUpdateMap` test it, and nothing calls them there.
+A later mirror that does must move this step. The widget options the scripts pass (`-font`) are not
 taken: they only set the window's font and size request.
 
 `headless.tcl` mirrors the rest of both window scripts as
