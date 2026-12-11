@@ -12,7 +12,8 @@
  * Usage:
  *   oprun --core CORE.so --system DIR --iso IMAGE --frames N
  *         [--opt KEY=VALUE]... [--press FRAME:LEN:BUTTONS]...
- *         [--shot FRAME:PATH]... [--log PATH [--until TEXT]]
+ *         [--shot FRAME:PATH]... [--last-shot PATH]
+ *         [--log PATH [--until TEXT]]
  *         [--wall-timeout SECONDS]
  *
  *   --system DIR   libretro system directory (where a BIOS file would be)
@@ -31,6 +32,9 @@
  *                  channel. A frame the core reports as a duplicate saves
  *                  the last picture drawn, which is what the screen shows.
  *                  stdout gets a line for each shot with its size.
+ *   --last-shot    when the run ends, however it ends, write the last
+ *                  picture to PATH, in --shot's format. For runs that
+ *                  end on --until, whose last frame isn't known ahead.
  *   --until        stop once TEXT has appeared in the --log file, which
  *                  is checked every 60 frames; --frames is then the most
  *                  that may run, and the run fails (exit 3) if TEXT has
@@ -69,6 +73,7 @@ static Press presses[MAX_ITEMS];
 static Shot shots[MAX_ITEMS];
 static Opt opts[MAX_ITEMS];
 static int npresses, nshots, nopts;
+static const char *last_shot = NULL;
 
 static const char *system_dir = ".";
 static FILE *logf;
@@ -448,6 +453,8 @@ int main(int argc, char **argv)
                  &presses[npresses].len, list) != 3)
         die("bad --press %s", v);
       presses[npresses++].mask = parse_buttons(list);
+    } else if (strcmp(a, "--last-shot") == 0) {
+      last_shot = v;
     } else if (strcmp(a, "--shot") == 0) {
       const char *colon = strchr(v, ':');
 
@@ -467,7 +474,7 @@ int main(int argc, char **argv)
   }
   if (core == NULL || iso == NULL || frames < 1)
     die("usage: oprun --core CORE.so --system DIR --iso IMAGE --frames N "
-        "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] "
+        "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] [--last-shot PATH] "
         "[--log PATH [--until TEXT]] [--wall-timeout SECONDS]");
   if (until != NULL && log == NULL)
     die("--until needs --log");
@@ -537,6 +544,14 @@ int main(int argc, char **argv)
       printf("until %ld\n", frame <= frames ? frame : frames);
   }
 
+  if (last_shot != NULL) {
+    if (last == NULL) {
+      fprintf(stderr, "oprun: no picture for --last-shot %s\n", last_shot);
+      if (!failed)
+        failed = 1;
+    } else
+      write_shot(last_shot, last, last_w, last_h, last_pitch);
+  }
   for (i = 0; i < nshots; i++)
     if (!shots[i].done) {
       fprintf(stderr, "oprun: no picture at frame %ld for %s\n",

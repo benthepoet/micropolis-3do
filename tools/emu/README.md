@@ -15,7 +15,8 @@ container/run.sh build/emu/oprun --core /opt/opera/opera_libretro.so \
   --press 620:3:c --shot 660:build/emu/screen.rgb555 --log build/emu/log.txt
 ```
 
-Options are listed at the top of `oprun.c`. Frames are video frames at
+Options are listed at the top of `oprun.c`. `--last-shot PATH` saves
+the picture when the run ends, for runs that end on `--until`. Frames are video frames at
 60 Hz, counted from 1. Button names are the 3DO's: `up down left right a
 b c p x l r`. A screen is saved as 320 x 240 big-endian `0RRRRRGGGGGBBBBB`
 values, the 3DO frame buffer's format, which `tools/m1/render.py` also
@@ -74,3 +75,23 @@ rather than at the CI job's 60-minute limit; speedcheck gives each run
 20 minutes (`WALL=1200`, about 10 times the longest run on a CI
 runner). A check with a reference
 run at a different seed fails, with the first differing lines shown.
+
+## Tier 2 check: the test-mode disc
+
+`container/run.sh make -C tools/emu scriptcheck` builds the test-mode
+disc (`platform/testmode`) and runs `scriptcheck.py`:
+
+- "Run all" in Opera. Each script's result file, cut from the debug
+  output, must be byte-identical to the PC reference's for the same
+  arguments, and the launcher must report MATCH.
+- The launcher's own tests: a runner killed by an undefined
+  instruction, and a failed check, each at frame 40, must give CRASH and
+  FAILED with that frame. A wrong `F 50` result line must give
+  DIFFERENT from frame 50.
+- Each run's last screen is saved as a PNG (`oprun --last-shot`), and
+  CI keeps them.
+
+It takes about 3 minutes. A sim frame takes about 36 video frames,
+because the runner hashes the whole state after every frame for the
+chain, and on the ARM60 one hash takes 531 ms
+(`platform/testmode/README.md`).

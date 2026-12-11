@@ -36,4 +36,16 @@ speedcheck: $(OUT)/oprun
 clean:
 	rm -f $(OUT)/oprun
 
-.PHONY: all clean speedcheck
+# Tier 2 on the 3DO test-mode disc (scriptcheck.py): every script in
+# Opera gives the PC reference's result file, and the crash display
+# reports its two planted failures.
+#   container/run.sh make -C tools/emu scriptcheck
+TM := $(UP)/build/testmode
+scriptcheck: $(OUT)/oprun
+	$(MAKE) -C $(UP)/platform/testmode
+	mkdir -p $(OUT)/sys
+	rm -rf $(OUT)/scriptcheck
+	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(TM) \
+	  $(OUT)/scriptcheck
+
+.PHONY: all clean speedcheck scriptcheck

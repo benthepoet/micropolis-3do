@@ -96,6 +96,8 @@ jobs:
         run: container/run.sh make -s -C tools/emu speedcheck
       - name: M1 map view, 5 screens equal to the PC render
         run: container/run.sh make -s -C platform/m1 fbcheck
+      - name: Test-mode disc, every script equal to the PC reference, crash display
+        run: container/run.sh make -s -C tools/emu scriptcheck
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -103,5 +105,6 @@ jobs:
           name: tier2-logs
           path: |
             build/emu/speedcheck/
+            build/emu/scriptcheck/
             build/m1/fbcheck/
           if-no-files-found: ignore

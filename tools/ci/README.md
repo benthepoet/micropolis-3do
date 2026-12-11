@@ -13,6 +13,7 @@ never uploaded anywhere.
 | Tier 1 | `tests/harness/golden.sh verify` | `tests/golden` is not exactly the results of `refsim` built from the tag in `tests/golden/REFERENCE`, for today's scripts. It warns, without failing, when today's reference gives different results |
 | 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
 | Tier 2 | `make -C tools/emu speedcheck` | the 3DO build of the reference sim, in Opera, differs from the PC reference (Scenarios 1-8) |
+| Tier 2 | `make -C tools/emu scriptcheck` | a test script run on the 3DO test-mode disc in Opera gives a result file different from the PC reference's, or the crash display misreports its two planted failures |
 | Tier 2 | `make -C platform/m1 fbcheck` | the M1 map view, in Opera, differs from `tools/m1/render.py` at any of its 5 check positions |
 
 Each check runs the same way locally, through `container/run.sh`.
@@ -26,5 +27,5 @@ pull request.
 that changes a disc on purpose updates the file and says why.
 
 To come, as M0c and later milestones add them: the function-level
-comparison and the port's script suite (Tier 1), the 3DO test-mode build
-running the scripts (Tier 2), and the strict C89 build of `core/`.
+comparison and the port's script suite (Tier 1), and the strict C89
+build of `core/`.
