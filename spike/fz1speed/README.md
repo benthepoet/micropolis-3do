@@ -14,7 +14,7 @@ container/run.sh make -C spike/fz1speed       # build/fz1speed/micropolis-speedt
 ```
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`fd33f215ff3702e4c7aba3c59eaebb13d9d931f8aa1c226d8820b2d18afef773`.
+`08487010c50fbbe7498f5328c75ec5a468a493300c6eac678f2b34bb6113e92d`.
 
 ## What it does
 

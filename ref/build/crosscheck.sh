@@ -95,4 +95,21 @@ neg neg-resume "resume while running" "@1 resume"
 neg neg-later "event after a pause" "@1 pause" "@2 tax 5"
 neg neg-paused "stopped no-pending-events" "@1 pause"
 
+# State dumps (tests/harness/README.md, "Dump tool") are the same on all
+# four builds, and their hash line equals the F line's state hash.
+for b in $BUILDS; do
+  tag="$(echo $b | tr -d :-)"
+  build/ref-${b%%:*}${b#*:}/refsim -H ref/micropolis-activity \
+    -T ref/patches/headless/headless.tcl -r tests/scripts/m0c/smoke-tools.mps \
+    -a -D 150 -O "$OUT/dump.$tag" > "$OUT/dump.$tag.trace"
+done
+status=ok
+for b in $BUILDS; do
+  tag="$(echo $b | tr -d :-)"
+  cmp -s "$OUT/dump.gccO0" "$OUT/dump.$tag" || { status="DIFF $tag"; fail=1; }
+done
+want=$(sed -n 's/^F 150 [^ ]* [^ ]* \([^ ]*\) .*/\1/p' "$OUT/dump.gccO0.trace")
+[ "$(tail -1 "$OUT/dump.gccO0")" = "# hash $want" ] || { status="hash line not $want"; fail=1; }
+echo "dump smoke-tools@150: $status  $(grep -vc '^#' "$OUT/dump.gccO0") values"
+
 [ $fail = 0 ] && echo "ALL IDENTICAL" || { echo "MISMATCH"; exit 1; }

@@ -325,6 +325,11 @@ static long last_written = -1;
    final F line shows what the chain covered, not the state after that
    frame's events. */
 static long last_city_time, last_funds;
+/* -a: an F line every frame. -D N -O file: dump the state at the end of
+   frame N, before its events (tests/harness/README.md, "Dump tool"). */
+static int all_frames = 0;
+static long dump_frame = -1;
+static char *dump_path = NULL;
 static unsigned long last_state, last_calls;
 static char stop_why[300];
 static char editor_view[256];
@@ -498,11 +503,20 @@ static void write_frame(void)
 {
   last_city_time = (long)CityTime;
   last_funds = (long)TotalFunds;
-  last_state = hl_hash_state();
+  if (sim_loops == dump_frame) {
+    FILE *fp = fopen(dump_path, "w");
+    if (fp == NULL) { perror(dump_path); exit(1); }
+    fprintf(fp, "# micropolis-dump 1\n# frame %d\n", sim_loops);
+    last_state = hl_dump_state(fp);
+    fclose(fp);
+  } else {
+    last_state = hl_hash_state();
+  }
   last_calls = hl_calllog_hash;
   chain = mps_chain(chain, (unsigned long)sim_loops, last_state,
                     last_calls);
-  if (sim_loops % scr.every == 0 || sim_loops == scr.frames) {
+  if (all_frames || sim_loops % scr.every == 0 ||
+      sim_loops == scr.frames) {
     printf("F %d %ld %ld %08lx %08lx\n", sim_loops, last_city_time,
            last_funds, last_state, last_calls);
     last_written = sim_loops;
@@ -579,7 +593,10 @@ static void usage(void)
     "  -e every    print the hash every N frames (default 1)\n"
     "  -c file     write the UI call log to file\n"
     "  -r file.mps run a test script and write its result file to stdout\n"
-    "              (docs/SCRIPT_FORMAT.md); not with -s -l -g -L -S -f -e\n");
+    "              (docs/SCRIPT_FORMAT.md); not with -s -l -g -L -S -f -e\n"
+    "  -a          with -r: write an F line every frame\n"
+    "  -D N        with -r and -O: dump the state at the end of frame N\n"
+    "  -O file     the dump file for -D\n");
   exit(1);
 }
 
@@ -606,6 +623,9 @@ int main(int argc, char **argv)
     else if (!strcmp(a, "-f") && v) { frames = atol(v); i++; classic = 1; }
     else if (!strcmp(a, "-e") && v) { every = atol(v); i++; classic = 1; }
     else if (!strcmp(a, "-r") && v) { mps = v; i++; }
+    else if (!strcmp(a, "-a")) all_frames = 1;
+    else if (!strcmp(a, "-D") && v) { dump_frame = atol(v); i++; }
+    else if (!strcmp(a, "-O") && v) { dump_path = v; i++; }
     else if (!strcmp(a, "-c") && v) {
       calllog_fp = fopen(v, "w");
       if (calllog_fp == NULL) { perror(v); return 1; }
@@ -614,6 +634,9 @@ int main(int argc, char **argv)
     else usage();
   }
   if (simhome == NULL || script == NULL) usage();
+  if ((all_frames || dump_frame >= 0 || dump_path != NULL) &&
+      (mps == NULL || (dump_frame >= 0) != (dump_path != NULL) ||
+       dump_frame == 0)) usage();
   if (mps != NULL) {
     if (classic) usage();
     load_script(mps, simhome, sha);

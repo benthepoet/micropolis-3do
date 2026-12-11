@@ -1,3 +1,3 @@
 13c4f5e13acc52f068ada3ebd1ccc2b1c30a9cb4e8f0ef4e44aaac7abc6306e1  build/fz1boot/micropolis-boottest.iso
-fd33f215ff3702e4c7aba3c59eaebb13d9d931f8aa1c226d8820b2d18afef773  build/fz1speed/micropolis-speedtest.iso
+08487010c50fbbe7498f5328c75ec5a468a493300c6eac678f2b34bb6113e92d  build/fz1speed/micropolis-speedtest.iso
 fb942b9dffba22eb3d6c0e7b1673fdaa097713d0ef4449b7525e2f05c0f74d62  build/m1/micropolis-m1.iso

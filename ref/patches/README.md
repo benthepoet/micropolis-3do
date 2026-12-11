@@ -184,6 +184,12 @@ writes its result file to stdout. The parser, chain and SHA-256 are in
   inverse of `ViewToPixelCoords`. A point outside the view's tiles stops
   the run instead of being clamped.
 
+- **Dumps.** `-a` writes an `F` line every frame, and `-D N -O file`
+  writes the state at the end of frame N. `statehash.c`'s `hl_dump_state`
+  walks the same list as the hash and also writes each value by name, so
+  a dump holds exactly what the hash covers (`tests/harness/README.md`).
+  Naming each value doesn't change the hash.
+
 `ref/build/crosscheck.sh` runs every `tests/scripts/**/*.mps` on the four
 builds and checks runtime script errors. `spike/armrefsim/compare.sh`
 runs them under Norcroft in the ARMulator.
