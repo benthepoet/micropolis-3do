@@ -49,7 +49,14 @@ container/run.sh make -C tools/emu scriptcheck    # Tier 2
   hashes the `-H` path (`docs/SCRIPT_FORMAT.md`, section 7).
   `expected/` is made by the gcc -O0 reference from the disc directory,
   with the same arguments.
-- **No writes.** Test mode never writes: no NVRAM, no files.
+- **No writes.** Test mode never writes: no NVRAM, no files. A write is
+  refused, and the runner says so once on the console ("tmrun: file
+  write refused"), so the launcher shows it.
+- **Limits fail loudly.** A `scripts/LIST` of more than 32 scripts is
+  reported on the menu and as a `tm:` line. An expected file of more
+  than 1,200 lines fails that script ("expected file over 1200 lines").
+  A results table too long for the screen ends with "... N more: see
+  the tm: lines".
 
 In M0c the runner is the reference itself, `refsim` built by Norcroft as
 `spike/fz1speed` builds it, with `SimFrame` renamed so that `tm_child.c`
@@ -64,6 +71,7 @@ the launcher stays.
 | One script | That script, then its result. |
 | Crash test: bad instruction | The first script, with an undefined instruction run as frame 40 starts. The expected report is CRASH at frame 40. |
 | Crash test: failed check | The first script, with `hl_fatal` (the reference's assert) called at frame 40. The expected report is FAILED at frame 40 with the check's message. |
+| Test: wrong result line | The first script, with the last digit of its `F 50` line changed as it is printed. The expected report is DIFFERENT from frame 50. The chain is unaffected, because only the printed line changes. |
 
 ## Measured
 
@@ -81,6 +89,16 @@ The hash is the cost. The chain covers every frame
 of state after each one. On the FZ-1 that makes a 1,200-frame script
 take about 11 minutes. The real state checksum (`tests/STATE_MANIFEST`,
 M0b) should be designed with this in mind.
+
+## Known limits
+
+- **Colour.** The text is all white. `DrawText8` draws in white whatever
+  the pen colour, at least in Opera, so the colours `tm_launch.c` asks
+  for (green MATCH, red failures) don't show. The words carry the
+  result.
+- **Screens aren't compared pixel by pixel.** CI keeps each run's last
+  screen (`tools/emu/scriptcheck.py`, `--last-shot`) for review, and
+  checks the results through the `tm:` lines.
 
 ## On the FZ-1
 

@@ -7,9 +7,12 @@ scripts, run headless in Opera, give the PC reference's result files.
    must be byte-identical to expected/<name>.res on the disc (the gcc -O0
    reference's, made with the same arguments), and the launcher must
    report MATCH for it.
-2. The crash display's two tests: a runner killed by an undefined
-   instruction, and a failed check, each at frame 40 of the first
-   script. The launcher must report CRASH and FAILED with that frame.
+2. The launcher's own tests, on the first script: a runner killed by
+   an undefined instruction and a failed check at frame 40 must give
+   CRASH and FAILED at frame 40, and a wrong "F 50" result line must
+   give DIFFERENT from frame 50.
+3. The last screen of each run is kept in OUTDIR for review (all.png,
+   undef.png, check.png, diff.png); CI keeps them as artifacts.
 
 Usage: scriptcheck.py OPRUN CORE SYSTEMDIR TESTDIR OUTDIR [WALL]
   TESTDIR  build/testmode: the ISO and disc/ from its make
@@ -27,7 +30,8 @@ VIDEO_PER_FRAME = 45   # 36 measured: one state hash is 531 ms on the ARM60
 def oprun(oprun_bin, core, sysdir, iso, frames, downs, log, wall):
     args = [oprun_bin, "--core", core, "--system", sysdir, "--iso", iso,
             "--frames", str(frames), "--wall-timeout", str(wall),
-            "--log", log, "--until", "tm: done"]
+            "--log", log, "--until", "tm: done",
+            "--last-shot", log[:-4] + ".rgb555"]
     f = MENU_AT
     for _ in range(downs):
         args += ["--press", "%d:2:down" % f]
@@ -66,6 +70,32 @@ def tm_lines(log):
 def main():
     if len(sys.argv) < 6:
         sys.exit(__doc__)
+    import struct
+    import zlib
+
+    def png(src):
+        """The --last-shot picture as a PNG beside it, for review."""
+        if not os.path.exists(src):
+            return
+        d = open(src, "rb").read()
+        w, h = 320, 240
+        rows = []
+        for y in range(h):
+            r = bytearray(b"\x00")
+            for x in range(w):
+                v = (d[2 * (y * w + x)] << 8) | d[2 * (y * w + x) + 1]
+                r += bytes((((v >> 10) & 31) * 8, ((v >> 5) & 31) * 8,
+                            (v & 31) * 8))
+            rows.append(bytes(r))
+
+        def chunk(t, b):
+            return (struct.pack(">I", len(b)) + t + b +
+                    struct.pack(">I", zlib.crc32(t + b) & 0xffffffff))
+        with open(src[:-7] + ".png", "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" +
+                    chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+                    chunk(b"IDAT", zlib.compress(b"".join(rows))) +
+                    chunk(b"IEND", b""))
     oprun_bin, core, sysdir, tdir, out = sys.argv[1:6]
     wall = int(sys.argv[6]) if len(sys.argv) > 6 else 1500
     iso = os.path.join(tdir, "micropolis-test.iso")
@@ -89,6 +119,7 @@ def main():
     if rc != 0:
         print("run all: emulator run failed (%d): %s" % (rc, msg.strip()))
         return 1
+    png(log[:-4] + ".rgb555")
     got = results_in(log)
     tm = tm_lines(log)
     for n in names:
@@ -114,24 +145,30 @@ def main():
                           % (i + 1, x, y))
                     break
 
-    # 2. The crash display. Entries after the scripts: bad instruction,
-    #    then failed check, each on the first script at frame 40.
+    # 2. The launcher's own tests, entries after the scripts: bad
+    #    instruction and failed check at frame 40, and a wrong "F 50"
+    #    result line, each on the first script (smoke-city, every 50).
     first = names[0]
     for downs, tag, want in (
             (len(names) + 1, "undef",
              "tm: result %s CRASH frame 40: " % first),
             (len(names) + 2, "check",
              "tm: result %s FAILED frame 40: refsim: fatal: planted check failed"
-             % first)):
+             % first),
+            (len(names) + 3, "diff",
+             "tm: result %s DIFFERENT first frame 50 " % first)):
         log = os.path.join(out, tag + ".log")
         rc, msg = oprun(oprun_bin, core, sysdir, iso,
-                        MENU_AT + 400 + VIDEO_PER_FRAME * 40, downs, log, wall)
+                        MENU_AT + 400 + VIDEO_PER_FRAME * (40 if tag != "diff"
+                                                           else 900),
+                        downs, log, wall)
+        png(log[:-4] + ".rgb555")
         verdict = [l for l in tm_lines(log) if l.startswith("tm: result ")]
         if rc == 0 and verdict and verdict[0].startswith(want):
-            print("crash display (%s): %s" % (tag, verdict[0][4:]))
+            print("launcher test (%s): %s" % (tag, verdict[0][4:]))
         else:
             fail = 1
-            print("crash display (%s): WRONG: rc %d, %s" %
+            print("launcher test (%s): WRONG: rc %d, %s" %
                   (tag, rc, verdict[0] if verdict else "no verdict"))
     return fail
 

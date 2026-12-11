@@ -11,9 +11,10 @@
  *   tmrun PORT PLANT refsim-arguments...
  *
  * PORT is the launcher's message port. PLANT is "none", or a planted
- * failure for the crash display's own test: "undef:N" runs an undefined
+ * failure for the launcher's own tests: "undef:N" runs an undefined
  * instruction as frame N starts, "check:N" fails a check (hl_fatal, the
- * reference's assert) there.
+ * reference's assert) there, and "diff:N" changes the last digit of the
+ * result file's "F N" line, as a wrong state would.
  *
  * It provides the runtime's I/O primitives (spike/armrefsim/rt/rt.h) on
  * Portfolio: files are read whole from the disc, nothing is written, and
@@ -67,7 +68,7 @@ static void send(long kind, long frame, const char *text)
 
 /* ---- planted failures ------------------------------------------------- */
 
-static int plant_kind = 0;               /* 0 none, 1 undef, 2 check */
+static int plant_kind = 0;               /* 0 none, 1 undef, 2 check, 3 diff */
 static long plant_frame = 0;
 
 /* An ARM instruction that is undefined on every ARM: 0xE7F000F0. */
@@ -77,7 +78,7 @@ int tm_SimFrame(void)
 {
   long frame = (long)sim_loops + 1;
   send(TM_FRAME, frame, "");
-  if (plant_kind != 0 && frame == plant_frame) {
+  if ((plant_kind == 1 || plant_kind == 2) && frame == plant_frame) {
     if (plant_kind == 1) ((void (*)(void))undef_code)();
     else hl_fatal("planted check failed");
   }
@@ -86,22 +87,37 @@ int tm_SimFrame(void)
 
 /* ---- console ---------------------------------------------------------- */
 
-static char line[TM_TEXT + 1];
+#define LINE_MAX 1024
+static char line[LINE_MAX];
 static int line_len = 0;
 
+/* Each line goes to kprintf whole and to the launcher cut to TM_TEXT.
+   A line longer than LINE_MAX goes to kprintf in pieces. */
 static void line_end(void)
 {
   line[line_len] = '\0';
+  if (plant_kind == 3 && line[0] == 'F' && line[1] == ' ' &&
+      strtol(line + 2, NULL, 10) == plant_frame && line_len > 0) {
+    char *c = &line[line_len - 1];
+    *c = (char)(*c == '0' ? '1' : '0');
+  }
+  kprintf("%s\n", line);
   send(TM_LINE, (long)sim_loops, line);
   line_len = 0;
 }
 
 void rt_swi_write0(const char *s)
 {
-  kprintf("%s", s);
   for (; *s; s++) {
     if (*s == '\n') line_end();
-    else if (line_len < TM_TEXT) line[line_len++] = *s;
+    else {
+      if (line_len == LINE_MAX - 1) {
+        line[line_len] = '\0';
+        kprintf("%s", line);
+        line_len = 0;
+      }
+      line[line_len++] = *s;
+    }
   }
 }
 
@@ -225,10 +241,14 @@ int rt_swi_read(int h, void *buf, unsigned int len)
   return (int)(len - (unsigned int)n);
 }
 
-/* Nothing is opened for writing: test mode never writes (no NVRAM). */
+/* Nothing is opened for writing: test mode never writes (no NVRAM). A
+   write is refused, which the runtime reports as an error, and said on
+   the console once so that the launcher shows it. */
 int rt_swi_write(int h, const void *buf, unsigned int len)
 {
+  static int said = 0;
   (void)h; (void)buf;
+  if (!said) { said = 1; rt_swi_write0("tmrun: file write refused (test mode never writes)\n"); }
   return (int)len;
 }
 
@@ -261,6 +281,8 @@ int main(int argc, char **argv)
     plant_kind = 1; plant_frame = strtol(argv[2] + 6, NULL, 10);
   } else if (!strncmp(argv[2], "check:", 6)) {
     plant_kind = 2; plant_frame = strtol(argv[2] + 6, NULL, 10);
+  } else if (!strncmp(argv[2], "diff:", 5)) {
+    plant_kind = 3; plant_frame = strtol(argv[2] + 5, NULL, 10);
   }
 
   /* Heap for the runtime's malloc: the largest DRAM block, less a

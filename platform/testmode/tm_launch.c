@@ -210,8 +210,9 @@ static char *read_file(const char *path, long *len)
   return data;
 }
 
-/* Splits text into lines in place. Returns the count. */
-static int split_lines(char *text, char **lines, int most)
+/* Splits text into lines in place. Returns the count, and sets *more
+   when text is left after `most` lines. */
+static int split_lines(char *text, char **lines, int most, int *more)
 {
   int n = 0;
   char *p = text;
@@ -220,6 +221,7 @@ static int split_lines(char *text, char **lines, int most)
     while (*p != '\0' && *p != '\n') p++;
     if (*p == '\n') *p++ = '\0';
   }
+  *more = *p != '\0';
   return n;
 }
 
@@ -243,6 +245,7 @@ typedef struct {
 
 static Script scripts[MAX_SCRIPTS];
 static int nscripts = 0;
+static int list_too_long = 0;            /* scripts/LIST has more */
 
 static int load_list(void)
 {
@@ -251,7 +254,10 @@ static int load_list(void)
   char *lines[MAX_SCRIPTS];
   int i, n;
   if (text == NULL) return 0;
-  n = split_lines(text, lines, MAX_SCRIPTS);
+  n = split_lines(text, lines, MAX_SCRIPTS, &list_too_long);
+  if (list_too_long)
+    kprintf("tm: scripts/LIST has more than %d scripts; the rest are left out\n",
+            MAX_SCRIPTS);
   for (i = 0; i < n; i++) {
     Script *s = &scripts[nscripts];
     const char *b;
@@ -299,7 +305,7 @@ static void run_script(Script *s, const char *plant)
 {
   char cmd[200], exp_path[80];
   char *exp_text, *exp_lines[MAX_EXPECT];
-  int nexp = 0, got = 0, exited = 0, status = -1, seen_e = 0;
+  int nexp = 0, got = 0, exited = 0, status = -1, seen_e = 0, more = 0;
   long len;
   Item child;
 
@@ -311,7 +317,20 @@ static void run_script(Script *s, const char *plant)
 
   sprintf(exp_path, "expected/%s.res", s->name);
   exp_text = read_file(exp_path, &len);
-  if (exp_text != NULL) nexp = split_lines(exp_text, exp_lines, MAX_EXPECT);
+  if (exp_text == NULL) {
+    s->status = ST_FAIL;
+    sprintf(s->why, "no %s", exp_path);
+    kprintf("tm: result %s FAILED frame 0: %s\n", s->name, s->why);
+    return;
+  }
+  nexp = split_lines(exp_text, exp_lines, MAX_EXPECT, &more);
+  if (more) {
+    s->status = ST_FAIL;
+    sprintf(s->why, "expected file over %d lines", MAX_EXPECT);
+    kprintf("tm: result %s FAILED frame 0: %s\n", s->name, s->why);
+    free(exp_text);
+    return;
+  }
 
   sprintf(cmd, "tmrun %ld %s -H ref/micropolis-activity "
           "-T ref/patches/headless/headless.tcl -r %s",
@@ -402,14 +421,34 @@ static void run_script(Script *s, const char *plant)
 
 /* ---- results ---------------------------------------------------------- */
 
+/* Rows a script's result takes on the results screen. */
+static int result_rows(const Script *s)
+{
+  if (s->status == ST_PASS) return 1;
+  if (s->status == ST_DIFF) return 2;
+  if (s->status == ST_FAIL || s->status == ST_CRASH)
+    return strlen(s->why) > SAFE_COLS ? 4 : 3;
+  return 0;
+}
+
 static void show_results(int first, int count)
 {
   char buf[64];
-  int i, row = 2;
+  int i, row = 2, bad = 0;
   scr_begin();
   scr_text(0, "Micropolis test mode: results", YELLOW);
-  for (i = first; i < first + count && row < ROWS - 2; i++) {
+  for (i = first; i < first + count; i++)
+    if (scripts[i].status != ST_PASS) bad++;
+  sprintf(buf, "%d of %d match", count - bad, count);
+  scr_text(1, buf, bad ? RED : GREEN);
+  for (i = first; i < first + count; i++) {
     Script *s = &scripts[i];
+    /* Keep the last two rows: "more" and the drawing time. */
+    if (row + result_rows(s) > ROWS - 2) {
+      sprintf(buf, "... %d more: see the tm: lines", first + count - i);
+      scr_text(ROWS - 2, buf, YELLOW);
+      break;
+    }
     switch (s->status) {
     case ST_PASS:
       sprintf(buf, "%-16.16s %-8s MATCH", s->name, s->chain);
@@ -440,14 +479,17 @@ static void show_results(int first, int count)
 
 /* ---- menu ------------------------------------------------------------- */
 
-/* Entries: run all, each script, then the crash display's own tests. */
+/* Entries: run all, each script, then the launcher's own tests. The
+   wrong-result plant changes smoke-city's "F 50" line: its every is 50. */
 #define PLANT_UNDEF "undef:40"
 #define PLANT_CHECK "check:40"
+#define PLANT_DIFF  "diff:50"
+#define NTESTS 3
 
 static int menu(void)
 {
   Item vbl = GetVBLIOReq();
-  int sel = 0, n = nscripts + 3, redraw = 1;
+  int sel = 0, n = nscripts + 1 + NTESTS, redraw = 1;
   u32 prev = 0;
   for (;;) {
     u32 b = 0, press;
@@ -459,11 +501,16 @@ static int menu(void)
       scr_begin();
       scr_text(0, "Micropolis test mode", YELLOW);
       scr_text(1, "Up/Down: choose  A/B/C: run", GREY);
+      if (list_too_long) {
+        sprintf(buf, "LIST over %d scripts: rest left out", MAX_SCRIPTS);
+        scr_text(20, buf, RED);
+      }
       for (i = first; i < n && row < 20; i++, row++) {
         if (i == 0) sprintf(buf, "Run all %d scripts", nscripts);
         else if (i <= nscripts) sprintf(buf, "%s", scripts[i - 1].path + 8);
         else if (i == nscripts + 1) sprintf(buf, "Crash test: bad instruction");
-        else sprintf(buf, "Crash test: failed check");
+        else if (i == nscripts + 2) sprintf(buf, "Crash test: failed check");
+        else sprintf(buf, "Test: wrong result line");
         {
           char line[64];
           sprintf(line, "%c %s", i == sel ? '>' : ' ', buf);
@@ -506,10 +553,11 @@ int main(int argc, char **argv)
     run_script(&scripts[sel - 1], "none");
     show_results(sel - 1, 1);
   } else {
-    /* The crash display's tests run the first script with a planted
-       failure at frame 40. */
+    /* The launcher's own tests run the first script with a planted
+       failure. */
     Script *s = &scripts[0];
-    run_script(s, sel == nscripts + 1 ? PLANT_UNDEF : PLANT_CHECK);
+    run_script(s, sel == nscripts + 1 ? PLANT_UNDEF :
+               sel == nscripts + 2 ? PLANT_CHECK : PLANT_DIFF);
     show_results(0, 1);
   }
   kprintf("tm: done\n");
