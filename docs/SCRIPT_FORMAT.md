@@ -32,11 +32,23 @@ a script that skipped them would test a game nobody played:
   random-number generator in Tcl.
 - `SetPriority` (`micropolis.tcl:2677-2700`) sets `sim Delay` and
   `sim Skips` together.
+- Every editor command (`Pan`, `ToolDown`, `ToolDrag`, `ToolUp`,
+  `w_editor.c:195-344`) ends with `Kick()` (`w_tk.c:680-686`). That queues
+  an idle `DelayedUpdate`, which sets `sim_skip = 0` and runs
+  `sim_update()` (`w_tk.c:671-677`): editor updates, tile animation, the
+  earthquake's `Rand` calls and the date and message updates
+  (TIMEBASE section 1). So even a pan can change the simulation.
 
-The headless reference mirrors each of these procedures in
-`ref/patches/headless/headless.tcl`, with the same `sim` calls in the same
-order, and the call log records every one. The port's platform layer must
-make the same core calls for the same event. That is what Tier 1 compares.
+**The reference does not mirror these procedures yet.** Today
+`ref/patches/headless/headless.tcl` mirrors only the procedures that call
+back into `sim` on the supported start paths. Of the procedures this
+document names, only `SetPriority` is there. Each other event in sections
+3 and 4 needs its procedure added to `headless.tcl`, with the same `sim`
+calls in the same order. That is a reference PR, and until it lands no
+golden trace can contain those events (section 7).
+
+The port's platform layer must make the same core calls, including the
+`Kick()`, for the same event. Tier 1 compares the results.
 
 ## 2. File layout
 
@@ -137,8 +149,11 @@ visible area, as a player would scroll:
   accident.
 
 The 3DO view is a different size, and its input layer turns these world
-coordinates into the same core calls. `pan` is ignored on the 3DO, except
-for its call-log entry, which must match.
+coordinates into the same core calls. On the 3DO, `pan` does not move
+the 3DO's own view, but it must still make the `Kick()` that the
+reference's `Pan` command makes. Which core or platform-API call that is,
+and how the port queues it, is for `docs/FUNCTION_MAP.md` and
+`docs/STUB_SPEC.md` to define (section 7).
 
 ### Budget and taxes
 
@@ -164,8 +179,8 @@ script that reaches the dialog stops (section 6).
 | --- | --- |
 | `priority <0-4>` | `SetPriority` |
 | `speed <0-3>` | `SetSpeedTime` |
-| `pause` | `TogglePause` when running |
-| `resume` | `TogglePause` when paused |
+| `pause` | `TogglePause` when running: `sim Speed 0` |
+| `resume` | `TogglePause` when paused: `sim Speed 3` |
 | `option <name> <0|1>` | The option's menu command (`whead.tcl:223-247`) |
 | `disaster <name>` | The disaster menu's "I guess so" answer (`UIDisaster`, `micropolis.tcl:1230`): `fire`, `flood`, `meltdown`, `aircrash`, `tornado`, `earthquake`, `monster` |
 
@@ -173,6 +188,12 @@ Speed 0 and `pause` stop the frame timer (TIMEBASE section 2), so the
 frame count stops too. Events at the paused frame still run in file
 order, so a `resume` at the same frame restarts it. A script that pauses
 and lists any later event without a `resume` first is an error.
+
+`resume` does not restore the speed in force before `pause`:
+`TogglePause` (`micropolis.tcl:4957-4968`) always resumes at speed 3. A
+script that wants another speed lists a `speed` event after `resume`.
+`TogglePause` also tests the UI's `State` variable, which must be `play`.
+The headless reference has to set it as `UIPlayGame` does.
 
 ### Saves
 
@@ -228,6 +249,20 @@ A stop is a result like any other: it matches only if the reference
 stopped at the same frame for the same reason.
 
 ## 7. What is still open
+
+- **[reference PR]** Mirror in `headless.tcl` every procedure that sections
+  3 and 4 use, except `SetPriority`, which is already there:
+  - `EditorSetTool`, `EditorToolDown`, `EditorToolDrag`,
+    `EditorToolUp`, `PanView`;
+  - `SetTaxRate`, `BudgetSetRoadFund`, `BudgetSetFireFund`,
+    `BudgetSetPoliceFund`;
+  - `SetSpeedTime`, `TogglePause`;
+  - the option menu commands;
+  - the disaster commands, including `UIMakeMonster`.
+
+  Then teach `refsim` to read a script.
+- **[FUNCTION_MAP, STUB_SPEC]** The port's seam for `Kick()` and its idle
+  `sim_update()`, which `pan` and every tool event need.
 
 - **[STUB_SPEC]** The budget dialog's answers, the end of a scenario, and
   the period after it.
