@@ -37,6 +37,27 @@ set OldBudget 0
 set HeadWindows {}
 set EditorWindows {}
 set MapWindows {}
+set UniqueID 0
+
+# micropolis.tcl: Unique, LinkWindow, WindowLink
+proc Unique {} {
+  global UniqueID
+  set id $UniqueID
+  incr UniqueID
+  return $id
+}
+
+proc LinkWindow {fromname to} {
+  global WindowLinks
+  set WindowLinks($fromname) $to
+}
+
+proc WindowLink {fromname} {
+  global WindowLinks
+  set to ""
+  catch {set to $WindowLinks($fromname)}
+  return $to
+}
 
 
 # micropolis.tcl: UIStartMicropolis
@@ -56,8 +77,12 @@ proc UIStartMicropolis {homedir resourcedir hostname} {
 # micropolis.tcl: AddPlayer
 proc AddPlayer {display} {
   global HeadWindows
-  # HEADLESS: MakeWindow.head creates no window; the head is a name.
-  set head .head0
+  # HEADLESS: MakeWindow.head creates no window. whead.tcl takes the
+  # head's number from Unique (whead.tcl:62-63) and links the frames the
+  # editor and map scripts look up.
+  set head .head[Unique]
+  LinkWindow $head.col2 $head.col2
+  LinkWindow $head.w2 $head.col1.w2
   lappend HeadWindows $head
   PrepHead $head
   UpdatePlayers
@@ -126,7 +151,7 @@ proc ShowEditorOf {head} {
   global EditorWindows
   set found 0
   foreach win $EditorWindows {
-    if {"$win" == "$head.editor"} {
+    if {[WindowLink $win.head] == $head} {
       set found 1
     }
   }
@@ -141,11 +166,7 @@ proc ShowEditorOf {head} {
 
 # micropolis.tcl: NewEditorOf
 proc NewEditorOf {head} {
-  global EditorWindows
-  # HEADLESS: MakeWindow.editor -> one fake visible SimView (driver.c).
-  # weditor.tcl:521 creates editors with AutoGoto 0, as InitNewView does.
-  headless_new_editor
-  lappend EditorWindows $head.editor
+  set win [MakeWindow.editor $head]
   update idletasks
   sim UpdateEditors
   sim UpdateMaps
@@ -156,7 +177,7 @@ proc ShowMapOf {head} {
   global MapWindows
   set found 0
   foreach win $MapWindows {
-    if {"$win" == "$head.map"} {
+    if {"[WindowLink $win.head]" == "$head"} {
       set found 1
     }
   }
@@ -170,11 +191,115 @@ proc ShowMapOf {head} {
 
 # micropolis.tcl: NewMapOf
 proc NewMapOf {head} {
-  global MapWindows
-  # HEADLESS: MakeWindow.map -> one fake visible SimView (driver.c).
-  headless_new_map
-  lappend MapWindows $head.map
+  set win [MakeWindow.map $head]
   sim UpdateMaps
+}
+
+# weditor.tcl, sourced by micropolis.tcl: MakeWindow.editor. Only the
+# lines that reach `sim` or the view are kept, in order. Frames, menus,
+# bindings and packing are windows only.
+proc MakeWindow.editor {head} {
+  global EditorWindows
+  set n [Unique]
+  set parent [WindowLink $head.col2]
+  set win $parent.editor$n
+  set EditorWindows [linsert $EditorWindows 0 $win]
+  LinkWindow $head.editor $win
+  LinkWindow $win.head $head
+  LinkWindow $win.parent $parent
+  LinkWindow $win.top $win
+  # weditor.tcl:178-181. HEADLESS: one fake visible SimView (driver.c).
+  headless_new_editor $win.centerframe.view
+  LinkWindow $win.view $win.centerframe.view
+  LinkWindow $win.centerframe.view.top $win
+  # weditor.tcl:187
+  sim MultiPlayerMode
+  # weditor.tcl:521-526
+  SetEditorAutoGoto $win 0
+  SetEditorControls $win 1
+  SetEditorOverlay $win 1
+  SetEditorDynamicFilter $win 0
+  InitEditor $win
+  # weditor.tcl:528-531 (UISetCityName only sets window titles)
+  update idletasks
+  return $win
+}
+
+# wmap.tcl, sourced by micropolis.tcl: MakeWindow.map. As above.
+proc MakeWindow.map {head} {
+  global MapWindows
+  set n [Unique]
+  set parent [WindowLink $head.w2]
+  set win $parent.map$n
+  set MapWindows [linsert $MapWindows 0 $win]
+  LinkWindow $head.map $win
+  LinkWindow $win.head $head
+  LinkWindow $win.parent $parent
+  LinkWindow $win.top $win
+  # wmap.tcl:90-96. HEADLESS: one fake visible SimView (driver.c).
+  headless_new_map $win.centerframe.view
+  $win.centerframe.view size [expr "[sim WorldX] * 3"] [expr "[sim WorldY] * 3"]
+  LinkWindow $win.view $win.centerframe.view
+  LinkWindow $win.centerframe.view.pallet $win.topframe
+  LinkWindow $win.centerframe.view.win $win
+  # wmap.tcl: end
+  InitMap $win
+  update idletasks
+  return $win
+}
+
+# micropolis.tcl: SetEditorAutoGoto
+proc SetEditorAutoGoto {win val} {
+  global AutoGoto.$win
+  set AutoGoto.$win $val
+  set e [WindowLink $win.view]
+  $e AutoGoto $val
+}
+
+# micropolis.tcl: SetEditorControls (packs a frame only)
+proc SetEditorControls {win val} {
+  global Controls.$win
+  set Controls.$win $val
+}
+
+# micropolis.tcl: SetEditorOverlay
+proc SetEditorOverlay {win val} {
+  global Overlay.$win
+  set Overlay.$win $val
+  set e [WindowLink $win.view]
+  $e ShowOverlay $val
+}
+
+# micropolis.tcl: SetEditorDynamicFilter. $val is 0 here, so
+# ShowFrobOf is never reached.
+proc SetEditorDynamicFilter {win val} {
+  global DynamicFilter.$win
+  set DynamicFilter.$win $val
+  set e [WindowLink $win.view]
+  $e DynamicFilter $val
+}
+
+# micropolis.tcl: InitEditor. UISetToolState only sets palette buttons.
+proc InitEditor {win} {
+  set e [WindowLink $win.view]
+  UISetToolState $win 7
+  $e ToolState 7
+  set size [$e size]
+  $e Pan 960 800
+  $e AutoGoing 0
+  global $e.TrackState
+  set $e.TrackState {}
+}
+
+# micropolis.tcl: InitMap, SetMapState. $state is 0 here, so ShowFrobOf
+# is never reached.
+proc InitMap {win} {
+  SetMapState $win 0
+}
+
+proc SetMapState {win state} {
+  set m [WindowLink $win.view]
+  $m MapState $state
 }
 
 # micropolis.tcl: ShowEditors, ShowMaps, ShowInitial
