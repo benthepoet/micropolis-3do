@@ -13,6 +13,7 @@
  *   oprun --core CORE.so --system DIR --iso IMAGE --frames N
  *         [--opt KEY=VALUE]... [--press FRAME:LEN:BUTTONS]...
  *         [--shot FRAME:PATH]... [--log PATH [--until TEXT]]
+ *         [--wall-timeout SECONDS]
  *
  *   --system DIR   libretro system directory (where a BIOS file would be)
  *   --opt          a core option, e.g. --opt opera_bios=panafz1.bin.
@@ -35,11 +36,17 @@
  *                  that may run, and the run fails (exit 3) if TEXT has
  *                  not appeared by then. Shots after the stop are not
  *                  taken, and fail the run.
+ *   --wall-timeout stop with exit 4 once the run has taken SECONDS of
+ *                  real time (to within a second: time() counts whole
+ *                  seconds), checked every 60 frames, so a hung 3DO
+ *                  program fails fast instead of running to the end of
+ *                  --frames. Real time only ever ends a run; it never
+ *                  changes what the emulator does.
  *
  * Frames count from 1: frame 1 is the first retro_run. Exit status is 0
  * when every frame ran (or --until's text appeared) and every shot was
  * written; 1 when a shot is missing, 2 for a usage or start-up error,
- * 3 when --until's text never appeared.
+ * 3 when --until's text never appeared, 4 when --wall-timeout ran out.
  *
  * C89, POSIX dlopen. Built in the pinned image (tools/emu/Makefile).
  */
@@ -48,6 +55,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "libretro.h"
 
@@ -359,6 +367,9 @@ int main(int argc, char **argv)
 {
   const char *core = NULL, *iso = NULL, *log = NULL;
   long frames = -1;
+  long wall = 0;                 /* --wall-timeout seconds; 0 for none */
+  time_t start = 0;
+  int timed_out = 0;
   void *lib;
   struct retro_game_info game;
   int i;
@@ -404,6 +415,13 @@ int main(int argc, char **argv)
     }
     else if (strcmp(a, "--log") == 0)
       log = v;
+    else if (strcmp(a, "--wall-timeout") == 0) {
+      char *end;
+
+      wall = strtol(v, &end, 10);
+      if (*end != '\0' || wall < 1)
+        die("bad --wall-timeout %s", v);
+    }
     else if (strcmp(a, "--until") == 0) {
       until = v;
       if (strlen(until) == 0 || strlen(until) >= sizeof seen / 2)
@@ -450,7 +468,7 @@ int main(int argc, char **argv)
   if (core == NULL || iso == NULL || frames < 1)
     die("usage: oprun --core CORE.so --system DIR --iso IMAGE --frames N "
         "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] "
-        "[--log PATH [--until TEXT]]");
+        "[--log PATH [--until TEXT]] [--wall-timeout SECONDS]");
   if (until != NULL && log == NULL)
     die("--until needs --log");
   for (i = 0; i < nshots; i++)
@@ -494,12 +512,23 @@ int main(int argc, char **argv)
     die("the core could not load %s", iso);
   r_set_port(0, RETRO_DEVICE_JOYPAD);
 
+  start = time(NULL);
   for (frame = 1; frame <= frames; frame++) {
     r_run();
-    if (until != NULL && frame % 60 == 0 && until_seen())
+    if (frame % 60 != 0)
+      continue;
+    if (until != NULL && until_seen())
       break;
+    if (wall > 0 && difftime(time(NULL), start) >= (double)wall) {
+      timed_out = 1;
+      break;
+    }
   }
-  if (until != NULL) {
+  if (timed_out) {
+    printf("oprun: wall timeout: %ld s ran out at frame %ld of %ld\n",
+           wall, frame, frames);
+    failed = 4;
+  } else if (until != NULL) {
     if (frame > frames && !until_seen()) {
       printf("oprun: \"%s\" not seen in %ld frames\n", until,
               frames);

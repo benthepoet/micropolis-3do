@@ -24,12 +24,13 @@ ST := $(UP)/build/fz1speed
 # labels, comma-separated, given on make's command line (an exported
 # variable doesn't reach the container), e.g.
 #   container/run.sh make -C tools/emu speedcheck ENTRIES="Scenario 1,City kobe.cty"
-# Default Scenarios 1-8.
+# Default Scenarios 1-8. WALL is the real-time limit for each run, in
+# seconds (default 1200).
 speedcheck: $(OUT)/oprun
 	$(MAKE) -C $(UP)/spike/fz1speed
 	mkdir -p $(OUT)/sys
 	rm -rf $(OUT)/speedcheck
-	ENTRIES="$(ENTRIES)" sh $(HERE)/speedcheck.sh $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(ST) \
+	ENTRIES="$(ENTRIES)" WALL="$(WALL)" sh $(HERE)/speedcheck.sh $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(ST) \
 	  $(UP)/build/ref-gcc-O0/refsim $(OUT)/speedcheck
 
 clean:
