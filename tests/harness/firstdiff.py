@@ -128,6 +128,10 @@ def main():
         for tag, cmd, cwd in runners:
             d = os.path.join(tmp, tag + ".dump")
             run(cmd, cwd, ["-r", script, "-D", str(first), "-O", d])
+            if not os.path.exists(d):
+                sys.stderr.write("firstdiff: runner %s wrote no dump for "
+                                 "frame %d\n" % (tag, first))
+                return 2
             dumps[tag] = read_dump(d)
         (na, va), (nb, vb) = dumps["a"], dumps["b"]
         diff = [n for n in na if n in vb and va[n] != vb[n]]
