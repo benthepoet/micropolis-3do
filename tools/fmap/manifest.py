@@ -3,13 +3,15 @@
 """Checks tests/STATE_MANIFEST against the pinned source: every global, and
 every field of SimSprite and SimView, is on exactly one line; what is hashed
 is core state (docs/FUNCTION_MAP.md) and has the size its line gives; tables
-are never written; everything left out has a reason.
+are never written; everything left out has a reason; and the worked examples
+of the hash are right.
 
 Run in the container, after `make -C ref/build`:
   python3 tools/fmap/manifest.py [manifest]"""
 import collections
 import os
 import re
+import struct
 import sys
 
 import fmap
@@ -24,7 +26,7 @@ def parse(path):
     """{"hash": [(type, name, dims)], "sprite"/"view": [(type, field)],
     "leave": {name: reason}, "table"/"platform": [(file, name)]}"""
     m = {"hash": [], "sprite": [], "view": [], "leave": {}, "table": [],
-         "platform": [], "errors": []}
+         "platform": [], "vector": [], "errors": []}
     for i, line in enumerate(open(path), 1):
         line = line.split("#")[0].strip()
         if not line:
@@ -36,6 +38,9 @@ def parse(path):
             dims = [int(d) for d in re.findall(r"\d+", a.group(3))]
             m[word].append((a.group(1), a.group(2)) +
                            ((dims,) if word == "hash" else ()))
+        elif word == "vector" and "=" in rest:
+            v, h = rest.split("=")
+            m["vector"].append((v.split()[0], v.split()[1:], h.strip()))
         elif word == "leave" and ":" in rest:
             names, why = rest.split(":", 1)
             if not why.strip():
@@ -52,10 +57,30 @@ def parse(path):
     return m
 
 
-def fields(struct):
+def words(ty, values):
+    """The values of one array as 32-bit words, in canonical form."""
+    if ty == "f32":
+        b = b"".join(struct.pack(">f", float(v)) for v in values)
+    else:
+        n = SIZE[ty]
+        b = b"".join((int(v) % (1 << 8 * n)).to_bytes(n, "big")
+                     for v in values)
+    b += b"\0" * (-len(b) % 4)
+    return [int.from_bytes(b[i:i + 4], "big") for i in range(0, len(b), 4)]
+
+
+def checksum(ws):
+    h = 2166136261
+    for w in ws:
+        h = ((h << 5 | h >> 27) & 0xffffffff) ^ w
+        h = h * 9225 & 0xffffffff
+    return h
+
+
+def fields(name):
     """{field: C type, or "*" for a pointer or an X11 or Tk type}"""
     src = open(HEADER, encoding="latin-1").read()
-    body = re.search(r"typedef struct %s \{(.*?)\n\}" % struct, src,
+    body = re.search(r"typedef struct %s \{(.*?)\n\}" % name, src,
                      re.S).group(1)
     body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
     out = {}
@@ -106,8 +131,8 @@ def main():
     for n in m["leave"]:
         if "." not in n:
             one(n)
-    for kind, struct in (("sprite", "SimSprite"), ("view", "SimView")):
-        src = fields(struct)
+    for kind, name in (("sprite", "SimSprite"), ("view", "SimView")):
+        src = fields(name)
         seen = collections.Counter(f for ty, f in m[kind])
         seen.update(n.split(".")[1] for n in m["leave"]
                     if n.startswith(kind + "."))
@@ -120,6 +145,12 @@ def main():
                 bad.append("%s.%s: no such field" % (kind, f))
             elif seen[f] != 1:
                 bad.append("%s.%s is on %d lines" % (kind, f, seen[f]))
+    for ty, v, h in m["vector"]:
+        got = "%08x" % checksum(words(ty, v))
+        if got != h:
+            bad.append("vector %s %s hashes to %s" % (ty, " ".join(v), got))
+    if not m["vector"]:
+        bad.append("no vector lines")
     table, platform = set(m["table"]), set(m["platform"])
     for g in sorted(data):
         k = (g[0], strip(g[1]))

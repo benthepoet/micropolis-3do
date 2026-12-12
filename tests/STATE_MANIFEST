@@ -11,6 +11,7 @@
 #   view <type> <field>        covered for the editor view, then the map view
 #   leave <name>...: <reason>  core state that is not covered, and why.
 #                              sprite.<field> and view.<field> name fields
+#   vector <type> <value>... = <hash>   a worked example of the hash
 #   table <file>: <name>...    constant tables: nothing writes them
 #   platform <file>: <name>... globals only unported functions touch
 #                              (FUNCTION_MAP.md, "Globals"): not core state
@@ -25,16 +26,31 @@
 #     counted from 1, or 0 for none;
 #   - before the sprites comes their number, one word. Then each sprite's
 #     fields, in list order.
-# On the big-endian ARM60 a packed array's words are its memory, so the 3DO
-# reads them straight. Nothing else may hash raw memory.
+# The words are defined by the values, never by how memory holds them. The
+# 3DO is big-endian, so there a packed array's whole words are equal to its
+# memory. Its hash may load them from memory, but only from an array that is
+# word-aligned, which the port must ensure and assert for static arrays such
+# as PowerStackX. It must build a part-filled last word from the values.
+# The PC, and every single value on both, always builds words from values.
+#
+# u8 is the unsigned byte, also for arrays the source declares as plain char
+# (PowerStackX, PowerStackY and LastMessage), so char's sign doesn't matter.
 #
 # The hash. h starts at 2166136261. For each word w, modulo 2^32:
 #   h = ((h << 5) | (h >> 27)) ^ w;  h = h * 9225
 # 9225 is 9 * 1025, so the multiply is two shifted adds. Every step can be
 # undone, so two states that differ in one word never hash the same.
+# The vector lines below are worked examples: the hash of one array alone.
+# manifest.py checks them, and each implementation must reproduce them.
 #
 # The call log has its own column in the result file and its own place in
 # the chain (docs/SCRIPT_FORMAT.md, section 5), so it is not state here.
+
+# --- worked examples
+vector s32 1 -1 = 5650dbd7
+vector s16 -2 5 7 = 1e06dccd
+vector u8 1 2 3 254 255 = 5e398e86
+vector f32 0.5 4.0 = ebe156d8
 
 # --- time and the random number generator
 hash s32 sim_loops

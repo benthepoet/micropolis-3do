@@ -46,4 +46,6 @@ plant "a sprite field on no line" '/^sprite s32 sound_count$/d' \
   "sprite.sound_count is on 0 lines"
 plant "a view field of the wrong type" 's/^view s32 skip$/view s16 skip/' \
   "view.skip: the manifest says s16, the source int"
+plant "a wrong worked example" 's/^vector s16 -2 5 7/vector s16 -2 7 5/' \
+  "vector s16 -2 7 5 hashes to"
 exit $bad
