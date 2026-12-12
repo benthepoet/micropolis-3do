@@ -182,8 +182,8 @@ waits headless is the stub spec's choice (`UIShowBudgetAndWait`, and its
 budget timer `micropolis.tcl:1606-1676`, which runs on real time). The
 fund sliders exist only in the budget window, and each one restarts that
 timer through `ChangeBudget` (`micropolis.tcl:1568-1584`, `1825-1831`).
-Until `docs/STUB_SPEC.md` decides the budget window, `fund` and `budget`
-events are reserved: the parser rejects them, and a script that reaches
+`docs/STUB_SPEC.md` (section 12) defines them. Until the reference PR that
+adds them, `fund` and `budget` events are reserved: the parser rejects them, and a script that reaches
 the dialog stops (section 6).
 
 ### Settings and disasters
@@ -295,20 +295,18 @@ A run stops early, and writes `E ... stopped <why>`, when:
 A stop is a result like any other: it matches only if the reference
 stopped at the same frame for the same reason.
 
-## 7. What is still open
+## 7. Settled by the stub spec, not yet built
 
-- **[FUNCTION_MAP, STUB_SPEC]** The port's seam for `Kick()` and its idle
-  `sim_update()`, which `pan` and every tool event need. `Kick()` queues
-  at most one update (`UpdateDelayed`, `w_tk.c:680-686`). So several tool
-  or pan events at one frame boundary make a single `sim_update()`, and
-  the port must do the same.
+`docs/STUB_SPEC.md` settles what this section used to list:
 
-- **[STUB_SPEC]** The budget dialog's answers, the end of a scenario, and
-  the period after it.
-- **[STUB_SPEC]** The `fund` events, with the budget window.
-- **[STUB_SPEC]** `UIStartMicropolis` is called with the home and
-  resource directories (`refsim -H`), and the call log hashes them, so a
-  result depends on how the path is spelled. Every reference run uses
-  `-H ref/micropolis-activity` from the root of its tree (`crosscheck.sh`,
-  `tests/harness/golden.sh`). The 3DO has no such path: the stub spec
-  must say what the port logs for this call.
+- `Kick()` and its single queued `sim_update()`: section 2.
+- The `fund` and `budget` events, with a new `budget open` and a header
+  line `answer budget`: section 12. The parser still rejects them until
+  the reference PR that adds them.
+- The end of a scenario and the period after it: section 4.
+- What the port logs for `UIStartMicropolis`: section 10. Every reference
+  run uses `-H ref/micropolis-activity` from the root of its tree
+  (`crosscheck.sh`, `tests/harness/golden.sh`).
+
+Still open: an event that starts a second game (before M6), and `save` and
+`load` (M8).

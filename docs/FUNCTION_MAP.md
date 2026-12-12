@@ -107,8 +107,8 @@ the places they are called from.
    allocated; the reference does neither.
 6. **A failed load clears the map.** `UIDidntLoadCity`
    (`micropolis.tcl:5192`) runs `sim Fill 0` and `sim UpdateMaps`. The
-   core keeps this as `FillMap`. STUB_SPEC, still to be written, has to
-   say when the port calls it.
+   core keeps this as `FillMap`. The port checks a file before loading
+   it, so play never gets there (STUB_SPEC, section 5).
 7. **Setting commands run extra updates.** `Kick` queues `DelayedUpdate`,
    which runs a whole `sim_update` outside a frame: messages, the date
    and tile animation. Most `sim` commands call it.

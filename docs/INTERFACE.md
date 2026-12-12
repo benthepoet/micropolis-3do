@@ -86,8 +86,8 @@ Agreed by the owner on 2026-12-12.
 | X | Hides or shows the HUD |
 | P | Opens the menu |
 
-Whether the simulation keeps running under the menu and the other
-screens is a question for `docs/STUB_SPEC.md`, not for this design.
+The simulation holds while the menu or any other screen covers the map
+(owner, 2026-12-12; `docs/STUB_SPEC.md`, section 2).
 
 ## Cost of the see-through HUD
 
