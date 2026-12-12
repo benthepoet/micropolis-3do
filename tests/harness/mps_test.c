@@ -64,13 +64,40 @@ int main(void)
         s.opt[MPS_OPT_AUTOBUDGET] != 1 || s.opt[MPS_OPT_AUTOGOTO] != 0 ||
         s.ev[0].kind != MPS_EV_TOOL || s.ev[0].a != 9 ||
         s.ev[2].kind != MPS_EV_DOWN || s.ev[2].a != 1919 ||
-        s.ev[2].b != 1599 || s.ev[2].line != 21) {
+        s.ev[2].b != 1599 || s.ev[2].line != 21 ||
+        s.answer != MPS_BUD_NONE) {
       printf("FAIL all events: fields\n");
       failures++;
     }
     mps_free(&s);
   }
+  {
+    const char *t = HDR "@9 budget open\n@9 fund road 0\n"
+      "@9 fund fire 29\n@9 fund police 100\n@9 budget reset\n"
+      "@9 budget cancel\n@10 budget continue\n";
+    if (mps_parse(t, (long)strlen(t), &s) != 0 || s.nev != 7 ||
+        s.ev[0].kind != MPS_EV_BUDGET || s.ev[0].a != MPS_BUD_OPEN ||
+        s.ev[1].kind != MPS_EV_FUND || s.ev[1].a != MPS_FUND_ROAD ||
+        s.ev[1].b != 0 || s.ev[2].a != MPS_FUND_FIRE ||
+        s.ev[2].b != 29 || s.ev[3].a != MPS_FUND_POLICE ||
+        s.ev[3].b != 100 || s.ev[4].a != MPS_BUD_RESET ||
+        s.ev[5].a != MPS_BUD_CANCEL || s.ev[6].a != MPS_BUD_CONTINUE) {
+      printf("FAIL budget events: %s\n", s.err);
+      failures++;
+    }
+    mps_free(&s);
+  }
   good("header only", HDR, 0);
+  good("answer cancel", HDR "answer budget cancel\n", 0);
+  {
+    const char *t = HDR "answer budget continue\n";
+    if (mps_parse(t, (long)strlen(t), &s) != 0 ||
+        s.answer != MPS_BUD_CONTINUE || s.answer_line != 16) {
+      printf("FAIL answer: fields\n");
+      failures++;
+    }
+    mps_free(&s);
+  }
   good("frames 2^31-1", "micropolis-script 1\nname t\nstart generate 1\n"
        "seed 1\nframes 2147483647\npriority 2\nspeed 3\n"
        "option autobudget 1\noption autogoto 0\noption autobulldoze 1\n"
@@ -125,8 +152,19 @@ int main(void)
   bad("not a number", HDR "@1 tax 1x\n", "not a number");
   bad("extra word", HDR "@1 pause now\n", "wrong number of words");
   bad("aircrash", HDR "@1 disaster aircrash\n", "NO_AIRCRASH");
-  bad("budget", HDR "@1 budget continue\n", "reserved");
-  bad("fund", HDR "@1 fund road 50\n", "reserved");
+  bad("budget word", HDR "@1 budget maybe\n", "budget must be");
+  bad("budget ?", HDR "@1 budget ?\n", "budget must be");
+  bad("budget alone", HDR "@1 budget\n", "wrong number of words");
+  bad("fund name", HDR "@1 fund parks 50\n", "unknown fund");
+  bad("fund 101", HDR "@1 fund road 101\n", "out of range");
+  bad("fund -1", HDR "@1 fund road -1\n", "out of range");
+  bad("fund alone", HDR "@1 fund road\n", "wrong number of words");
+  bad("answer reset", HDR "answer budget reset\n", "standing answer");
+  bad("answer open", HDR "answer budget open\n", "standing answer");
+  bad("answer what", HDR "answer lose ok\n", "must be for budget");
+  bad("answer twice", HDR "answer budget cancel\nanswer budget cancel\n",
+      "repeated header line");
+  bad("load", HDR "@1 load 1\n", "reserved");
   bad("save", HDR "@1 save 1\n", "reserved");
   bad("unknown event", HDR "@1 jump\n", "unknown event");
 

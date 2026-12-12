@@ -28,6 +28,15 @@ static const char *dis_names[] = {
 };
 #define NDIS 7
 
+static const char *fund_names[] = { "road", "fire", "police" };
+#define NFUND 3
+
+/* MPS_BUD_*; 0 is no name a script can write. */
+static const char *bud_names[] = {
+  "?", "open", "continue", "reset", "cancel"
+};
+#define NBUD 5
+
 const char *mps_tool_name(int state)
 {
   return (state >= 0 && state < NTOOLS) ? tool_names[state] : "?";
@@ -41,6 +50,16 @@ const char *mps_opt_name(int opt)
 const char *mps_disaster_name(int d)
 {
   return (d >= 0 && d < NDIS) ? dis_names[d] : "?";
+}
+
+const char *mps_fund_name(int f)
+{
+  return (f >= 0 && f < NFUND) ? fund_names[f] : "?";
+}
+
+const char *mps_budget_name(int b)
+{
+  return (b > 0 && b < NBUD) ? bud_names[b] : "?";
 }
 
 static int lookup(const char *w, const char **names, int n)
@@ -186,7 +205,7 @@ typedef struct Parser {
   int line;
   long cap;
   int seen_version, seen_name, seen_start, seen_seed, seen_frames;
-  int seen_every, seen_priority, seen_speed;
+  int seen_every, seen_priority, seen_speed, seen_answer;
   int seen_opt[MPS_NOPTS];
   int in_events;
 } Parser;
@@ -406,6 +425,22 @@ static int header_line(Parser *ps, char **w, int nw)
     s->opt[i] = (int)v;
     return 0;
   }
+  if (strcmp(w[0], "answer") == 0) {
+    if (nargs(ps, nw, 3, "answer") ||
+        once(ps, &ps->seen_answer, "answer")) return -1;
+    if (strcmp(w[1], "budget") != 0) {
+      set_err(ps, "answer must be for budget", w[1]);
+      return -1;
+    }
+    i = lookup(w[2], bud_names, NBUD);
+    if (i != MPS_BUD_CONTINUE && i != MPS_BUD_CANCEL) {
+      set_err(ps, "standing answer must be continue or cancel", w[2]);
+      return -1;
+    }
+    s->answer = i;
+    s->answer_line = ps->line;
+    return 0;
+  }
   set_err(ps, "unknown header line", w[0]);
   return -1;
 }
@@ -553,12 +588,29 @@ static int event_line(Parser *ps, char **w, int nw)
     }
     return add_event(ps, frame, MPS_EV_DISASTER, i, 0);
   }
-  /* The fund sliders live in the budget window, whose answers and
-     real-time timer wait for docs/STUB_SPEC.md (micropolis.tcl:1568-1676).
-     Saves come in M8. */
-  if (strcmp(ev, "budget") == 0 || strcmp(ev, "fund") == 0 ||
-      strcmp(ev, "save") == 0 ||
-      strcmp(ev, "load") == 0) {
+  /* Whether the budget is open is the runner's to check (STUB_SPEC,
+     section 12). */
+  if (strcmp(ev, "fund") == 0) {
+    if (nargs(ps, nw, 2, ev)) return -1;
+    i = lookup(w[0], fund_names, NFUND);
+    if (i < 0) {
+      set_err(ps, "unknown fund", w[0]);
+      return -1;
+    }
+    if (get_num(ps, w[1], 0, 100, &b)) return -1;
+    return add_event(ps, frame, MPS_EV_FUND, i, b);
+  }
+  if (strcmp(ev, "budget") == 0) {
+    if (nargs(ps, nw, 1, ev)) return -1;
+    i = lookup(w[0], bud_names, NBUD);
+    if (i <= MPS_BUD_NONE) {
+      set_err(ps, "budget must be open, continue, reset or cancel", w[0]);
+      return -1;
+    }
+    return add_event(ps, frame, MPS_EV_BUDGET, i, 0);
+  }
+  /* Saves come in M8. */
+  if (strcmp(ev, "save") == 0 || strcmp(ev, "load") == 0) {
     set_err(ps, "reserved event, not supported yet", ev);
     return -1;
   }

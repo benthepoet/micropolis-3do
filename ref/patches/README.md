@@ -214,12 +214,18 @@ writes its result file to stdout. The parser, chain and SHA-256 are in
 builds and checks runtime script errors. `spike/armrefsim/compare.sh`
 runs them under Norcroft in the ARMulator.
 
-### Not supported yet
+### Waiting on the UI
 
-The driver stops with `# stopped: no pending events` when the simulation
-pauses for the UI:
-- the budget dialog when funds are short (`UIShowBudgetAndWait`),
-- the end of a scenario (`UILoseGame`), and
-- the splash screen (start without `-s`, `-l` or `-g`).
+The simulation pauses for the UI in two places. `docs/STUB_SPEC.md` says
+what happens in each:
+- **The budget dialog** (`UIShowBudgetAndWait`). A script answers it with
+  `budget` events or the header's `answer budget` line. Runs without a
+  script (`-s`, `-l`, `-g`) have no answer.
+- **Losing a scenario** (`UILoseGame`). There is no answer, and any later
+  event is a script error.
 
-The scripted answers for these come with `docs/STUB_SPEC.md` (M0b).
+With no answer the driver stops: `stopped no-pending-events` in a result
+file, `# stopped: no pending events` without a script.
+
+The splash screen (a start without `-s`, `-l` or `-g`) is not supported.
+The port replaces it.

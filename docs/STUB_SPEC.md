@@ -9,8 +9,9 @@ this file, and the owner signs it off.
 file says what each one does. Line numbers are in `ref/micropolis-activity/`,
 and Tcl is `res/micropolis.tcl` unless another file is named.
 
-**Status: proposed.** Section 13 lists what the headless reference doesn't
-do yet. Those changes come in their own reference PR after sign-off.
+**Status: signed off by the owner** (PR #35, 2026-12-12). The reference
+follows it (section 13). Sections 7 and 13 were corrected after sign-off,
+in the reference PR.
 
 ## 1. The owner's choices
 
@@ -243,11 +244,16 @@ a release also set `NeedRest 5`, and a release ends with `UpdateMaps` and
 the same calls for a button press, a step while held, and a release. Every
 editor command ends with `Kick()`.
 
-**The core keeps two views of its own**: one editor, 256x256 pixels, and
-one map. They are always visible, and they are simulation state. They are
-not what the 3DO shows. When a tool is used outside the core's editor
-view, the port first makes the `Pan` call that centres the view on that
-tile, as scripts do.
+**The core always has two views**: one editor and one map, always visible.
+How many there are, and whether each updates in a frame, is simulation
+state, because updating a view animates tiles and draws random numbers
+while the screen shakes. Where they look is not: the camera belongs to the
+platform (FUNCTION_MAP, `HandleAutoGoto`; `tests/STATE_MANIFEST`).
+
+The reference's editor is 256x256 pixels, so a script pans before it uses a
+tool outside that area. The port has no such limit and makes no extra call.
+The result is the same, because the tool queues a screen update of its own
+and a batch has only one (section 2).
 
 **Nothing redraws through the core.** The platform draws from the core's
 arrays and never calls `DoUpdateEditor` or `DoUpdateMap` to refresh the
@@ -258,10 +264,14 @@ message goes looking for its place. The editor's own switch decides
 whether that editor moves, and it starts **off** (`weditor.tcl:521`). The
 menu's Auto-Goto entry sets the editor's. So `UIAutoGoto x y` does this:
 
-- If the core's editor view has auto-goto on: `AutoGoal` at the centre of
-  tile x, y, then `UpdateMaps`. The core's view then glides there
-  (`HandleAutoGoto`), and the 3DO moves its own view to the same tile.
+- If the editor's switch is on: `UpdateMaps`, which queues a screen update
+  and so can change the city. The 3DO moves its own view to tile x, y in
+  whatever way suits it.
 - If it is off: nothing.
+
+The original's camera glides there and calls `UIDidStopPan` when it stops,
+which plays a skid sound. That call comes from the camera, not the core.
+The reference's camera doesn't glide, so the call is never in the log.
 
 **Multiplayer, voting, chalk sharing, `DoPendTool`** and the overlay for
 pending tools are left out. The game has one player, and `sim Players` is
@@ -357,20 +367,20 @@ original's help pages.
   frame. Long runs need it: a city that runs short of money turns
   auto-budget off by itself.
 
-## 13. What the reference must change
+## 13. What the reference changed for this
 
-In a reference PR of its own, then a new tag and new golden traces:
+Done in the reference PR that followed this spec. `tests/harness/dialogs.py`
+checks it in CI.
 
-1. `UIAutoGoto` (`headless.tcl`) does nothing today, on the grounds that
+1. `UIAutoGoto` (`headless.tcl`) used to do nothing, on the grounds that
    editors start with auto-goto off. But the `option autogoto 1` event
-   turns it on. With it on, the original moves the view and updates the
-   maps. In a trial with Tokyo and three disasters, adding this changed
-   the state from frame 47 and the city itself later on. `smoke-city` has
-   the option on until frame 600 and meets `UIAutoGoto` four times by
-   then, so its golden trace is expected to change.
-2. The `fund` and `budget` events and the `answer budget` header line, in
-   `mps.c`, `driver.c` and `headless.tcl`.
-3. `ref/patches/README.md`, "Not supported yet".
+   turns it on, and then the original updates the maps. `smoke-city` has
+   the option on until frame 600, so its golden trace changes. The other
+   two scripts' traces don't.
+2. The camera's glide, and so `UIDidStopPan`, is left out (section 7).
+3. The `fund` and `budget` events and the `answer budget` header line work,
+   in `mps.c`, `driver.c` and `headless.tcl`. After `UILoseGame`, any event
+   is a script error.
 
 ## 14. Checked against the original GUI game
 

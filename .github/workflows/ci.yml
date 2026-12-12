@@ -56,6 +56,8 @@ jobs:
           cache-from: type=gha,scope=image
       - name: gcc and clang, -O0 and -O2, identical traces
         run: container/run.sh ref/build/crosscheck.sh
+      - name: Budget, scenario end and auto-goto follow the stub spec
+        run: container/run.sh python3 tests/harness/dialogs.py
       - name: Function map matches the source and its own rules
         run: container/run.sh python3 tools/fmap/fmap.py check
       - name: Function map check fails on planted mistakes
