@@ -72,28 +72,20 @@ the places they are called from.
 
 ## Findings
 
-1. **The headless reference misses a random-number call.** A monster
-   appearing, and its later roars, run
-   `MakeSound("city", "Monster -speed [MonsterSpeed]")` (`s_msg.c:343`,
-   `w_sprite.c:1005`). Tcl evaluates the brackets, and `MonsterSpeed`
-   (`res/micropolis.tcl:1027`) calls `sim Rand 40`. So with sound on,
-   each roar steps the simulation's generator. `headless.tcl` has no
-   `MonsterSpeed`, so its `unknown` handler returns nothing and the
-   generator is not stepped. Tested by adding the proc to a copy of
-   `headless.tcl` and running the `smoke-tools` script with sound on:
-   the traces part at frame 101, the frame after the monster is made,
-   and `ref_rand_next` still differs at the end. The three committed
-   scripts give the same traces either way.
-2. **The headless reference doesn't mirror `UINewGame`.** Every load,
-   scenario and new city runs it (`InitWillStuff`, `DoNewGame`), and it
-   calls `sim InitGame`, `update` and `sim UpdateMaps`
-   (`res/micropolis.tcl:5201`). Tested the same way on the three
-   committed scripts: the only value that differs at frame 1 and at the
-   last frame is the call log's hash, because more calls are made.
-   Since the hash covers the log, adding it changes every golden trace.
-3. Both need a reference PR, which needs the owner's approval. The port
-   must follow the original, so M2 should not start on messages,
-   sprites or file loading until they are settled.
+1. **A monster's roar steps the generator.** A monster appearing, and
+   its later roars, run `MakeSound("city", "Monster -speed
+   [MonsterSpeed]")` (`s_msg.c:343`, `w_sprite.c:1005`). Tcl evaluates
+   the brackets, and `MonsterSpeed` (`res/micropolis.tcl:1027`) calls
+   `sim Rand 40`. So with sound on, each roar is a generator call, which
+   the port must make at the same point.
+2. **Every load, scenario and new city runs `UINewGame`**
+   (`InitWillStuff`, `DoNewGame`). It calls `sim InitGame`, resets the
+   editor and map views, then runs `update` and `sim UpdateMaps`
+   (`res/micropolis.tcl:5201`). The port must make the same calls.
+3. Writing this map showed that the headless reference skipped both. It
+   mirrors them now (`ref/patches/README.md`, "New game and the
+   monster's roar"). Golden traces made from the `ref-1` tag predate
+   that and need regenerating from a new tag.
 4. **Tcl steps the simulation's generator in three places.** The port's
    interface must make the same calls in the same order:
 
@@ -101,7 +93,7 @@ the places they are called from.
    | --- | --- | --- | --- |
    | `UIMakeMonster` (`micropolis.tcl:4933`) | Monster chosen from the disaster menu | `Rand 120`, then `Rand 100`; the results are not used | Mirrored |
    | `UIGenerateNewCity` (`micropolis.tcl:4835`) | New city | `Rand16()` once, for the city's seed | Mirrored |
-   | `MonsterSpeed` (`micropolis.tcl:1027`) | A monster's roar, with sound on | `Rand 40` | **Missing** (finding 1) |
+   | `MonsterSpeed` (`micropolis.tcl:1027`) | A monster's roar, with sound on | `Rand 40` | Mirrored |
 
    `ExplosionPitch` and `HonkPitch` would too, but nothing calls them.
 5. **The number of views is a simulation input.** During an earthquake
