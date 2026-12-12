@@ -51,8 +51,8 @@ shakes, the random-number stream: every visible editor *and* map
 view that updates makes `2 x ShakeNow` `Rand(16)` calls
 (`w_editor.c:906-909`, outside its `view->invalid` test;
 `w_map.c:397-400`, inside a test that `ShakeNow` makes true). See
-`M0A_REFERENCE.md`, "Findings for M0b". The port runs all of step 4's state effects every frame, in this
-order, whether or not anything is drawn.
+`M0A_REFERENCE.md`, "Findings for M0b". The port runs all of step 4's state
+effects every frame, in this order, whether or not anything is drawn.
 
 `heat_steps` (`sim.c:565-576`) replaces steps 1 and 2 with the
 cellular-automaton toy behind `sim HeatSteps`. No menu reaches it. The

@@ -100,7 +100,7 @@ needs two players.
 | --- | --- |
 | Road, fire or police funding, 0 to 100 | `SetRoadFund(n)`, `SetFireFund(n)` or `SetPoliceFund(n)`, once for each value the slider reaches |
 | Tax rate, 0 to 20 | `SetTaxRate(n)` |
-| Auto-budget on or off | `SetAutoBudget(n)` |
+| Auto-budget on or off | `SetAutoBudget(n)`, which also calls `UpdateBudget()` and so logs a `UIUpdateBudget` at once |
 | Continue | `OldBudget` to 0, then `Resume()` |
 | Reset | `SetRoadFund`, `SetFireFund`, `SetPoliceFund`, `SetTaxRate` with the remembered values, then `OldBudget` to 0. The screen stays open. |
 | Cancel | Reset, then `Resume()` |
@@ -149,7 +149,9 @@ years for Dullsville, 10 for Bern, Detroit and Rio, 5 for the rest.
   port shows one screen for both.
 
 **For tests:** after winning, a scenario script runs 10 more game years
-(7,680 frames). That covers the city living on with `ScoreType` at 0.
+(7,680 frames). That covers the city living on after the
+score. `ScoreType` keeps the scenario's number; what prevents a second
+score is `ScoreWait` staying at 0 (`s_msg.c:81-85`).
 After losing, the script ends: `UILoseGame` has no scripted answer, so the
 result is `stopped no-pending-events`, and it must stop at the same frame
 as the reference.
@@ -165,7 +167,7 @@ or `-l`, which is also how every script starts:
 
 | Choice | Command | Core calls, in order |
 | --- | --- | --- |
-| Scenario n | `UIStartScenario n` | `LoadScenario(n)`, then `UIPlayGame` |
+| Scenario n | `UIStartScenario n` | `LoadScenario(n)`, then `UIPlayGame`. Then the Tcl shows the scenario's briefing, which calls nothing in the core. |
 | New city | `UIPlayNewCity` | `sim Rand` for the map's seed, then `sim TreeLevel`, `LakeLevel`, `CurveLevel`, `CreateIsland` (all -1), `GenerateSomeCity(seed)`, `CityName`, `GameLevel`, then `UIPlayGame` |
 | Load a city | `LoadCity`, then `UIStartLoad` | `LoadCity(file)`, then `UIPlayGame` |
 
@@ -217,6 +219,11 @@ The menu sets the original's Priority, as `SetPriority` does
 | Pause | | | Stopped |
 
 - `TogglePause` always resumes at speed 3, as in the original.
+- **A frame is never less than 50,000 us after the last while `NeedRest`
+  or `ShakeNow` is set** (`w_tk.c:605-618`; TIMEBASE, section 2). That
+  halves Normal's rate for 10 frames after play starts, for 5 after each
+  tool input, and during an earthquake. The reference does this, and the
+  port must too, because the spacing is state.
 - Speeds 1 and 2 are not offered. The original has no menu for them.
 - **Real time decides when a frame runs, never its virtual time**
   (`docs/TIMEBASE.md`, section 5). Frames are due on the virtual clock and
@@ -265,7 +272,8 @@ always 1.
 The menu's "I guess so" runs the disaster's command once, between frames.
 The monster picks its place with `Rand(120)`, then `Rand(100)`, from the
 simulation's generator, before `MakeMonster`. An earthquake shakes for
-3,000 ms of virtual time, about 60 frames.
+3,000 ms of virtual time. Frames are at least 50 ms apart while it does
+(section 6), so that is about 60 frames at Normal, not 120.
 
 ## 9. Messages, notices and sound
 
@@ -398,7 +406,8 @@ reference makes the same choices.
    missing.
 4. Several inputs between two frames share one screen update. The original
    could fit one in after each.
-5. Frames are exactly `delay` apart. The original added its own run time.
+5. Frames are exactly `delay` apart, or 50 ms where section 6 says so. The
+   original added its own run time.
 6. A damaged save leaves the current city alone.
 7. The losing city can't be looked at after the losing screen, and the
    picker's background city isn't generated.
