@@ -1,0 +1,391 @@
+# tests/STATE_MANIFEST: the state the checksum covers (docs/PORT_PLAN.md,
+# "State checksum and call log"). This file defines checksum format 1.
+# A protected path: it changes only through a reference PR.
+#
+# Every global the pinned source defines is on exactly one line, and so is
+# every field of SimSprite and SimView. tools/fmap/manifest.py checks that
+# in Tier 1, against the reference's object files and docs/FUNCTION_MAP.md.
+#
+#   hash <type> <name>[dims]   covered, in the order of this file
+#   sprite <type> <field>      covered for every sprite in sim->sprite's list
+#   view <type> <field>        covered for the editor view, then the map view
+#   leave <name>...: <reason>  core state that is not covered, and why.
+#                              sprite.<field> and view.<field> name fields
+#   table <file>: <name>...    constant tables: nothing writes them
+#   platform <file>: <name>... globals only unported functions touch
+#                              (FUNCTION_MAP.md, "Globals"): not core state
+#
+# Canonical form. The state is a sequence of unsigned 32-bit words:
+#   - a value on its own is one word: s16 and s32 sign-extended, f32 its
+#     IEEE bits;
+#   - an array is packed in index order, last index fastest, the first
+#     value in the highest bits: two s16 or four u8 a word. The last word
+#     is filled with zero bits;
+#   - place is a pointer to a sprite: its position in sim->sprite's list
+#     counted from 1, or 0 for none;
+#   - before the sprites comes their number, one word. Then each sprite's
+#     fields, in list order.
+# On the big-endian ARM60 a packed array's words are its memory, so the 3DO
+# reads them straight. Nothing else may hash raw memory.
+#
+# The hash. h starts at 2166136261. For each word w, modulo 2^32:
+#   h = ((h << 5) | (h >> 27)) ^ w;  h = h * 9225
+# 9225 is 9 * 1025, so the multiply is two shifted adds. Every step can be
+# undone, so two states that differ in one word never hash the same.
+#
+# The call log has its own column in the result file and its own place in
+# the chain (docs/SCRIPT_FORMAT.md, section 5), so it is not state here.
+
+# --- time and the random number generator
+hash s32 sim_loops
+hash s16 Spdcycle
+hash s16 Fcycle
+hash s16 Scycle
+hash s32 ref_rand_next
+hash s32 CityTime
+hash s16 StartingYear
+
+# --- map and overlays
+hash s16 Map[120][100]
+hash u8 PopDensity[60][50]
+hash u8 TrfDensity[60][50]
+hash u8 PollutionMem[60][50]
+hash u8 LandValueMem[60][50]
+hash u8 CrimeMem[60][50]
+hash u8 tem[60][50]
+hash u8 tem2[60][50]
+hash u8 TerrainMem[30][25]
+hash u8 Qtem[30][25]
+hash s16 RateOGMem[15][13]
+hash s16 FireStMap[15][13]
+hash s16 PoliceMap[15][13]
+hash s16 PoliceMapEffect[15][13]
+hash s16 ComRate[15][13]
+hash s16 FireRate[15][13]
+hash s16 STem[15][13]
+hash s16 PowerMap[850]
+
+# --- histories
+hash s16 ResHis[240]
+hash s16 ComHis[240]
+hash s16 IndHis[240]
+hash s16 MoneyHis[240]
+hash s16 PollutionHis[240]
+hash s16 CrimeHis[240]
+hash s16 MiscHis[120]
+
+# --- census, zones and averages
+hash s16 SMapX
+hash s16 SMapY
+hash s16 CChr
+hash s16 CChr9
+hash s16 RoadTotal
+hash s16 RailTotal
+hash s16 FirePop
+hash s16 ResPop
+hash s16 ComPop
+hash s16 IndPop
+hash s16 TotalPop
+hash s16 LastTotalPop
+hash s16 ResZPop
+hash s16 ComZPop
+hash s16 IndZPop
+hash s16 TotalZPop
+hash s16 HospPop
+hash s16 ChurchPop
+hash s16 StadiumPop
+hash s16 PolicePop
+hash s16 FireStPop
+hash s16 CoalPop
+hash s16 NuclearPop
+hash s16 PortPop
+hash s16 APortPop
+hash s16 NeedHosp
+hash s16 NeedChurch
+hash s16 CrimeAverage
+hash s16 PolluteAverage
+hash s16 LVAverage
+hash s16 TrafficAverage
+hash s16 CrimeRamp
+hash s16 PolluteRamp
+hash s16 ResHisMax
+hash s16 ComHisMax
+hash s16 IndHisMax
+hash s16 Res2HisMax
+hash s16 Com2HisMax
+hash s16 Ind2HisMax
+hash s16 Graph10Max
+hash s16 Graph120Max
+hash s16 PwrdZCnt
+hash s16 unPwrdZCnt
+hash s16 NewPower
+hash s32 CityPop
+hash s32 deltaCityPop
+hash s32 CityAssValue
+
+# --- money and the budget
+hash s32 TotalFunds
+hash s16 CashFlow
+hash s16 CityTax
+hash s16 TaxFlag
+hash s16 AvCityTax
+hash s32 TaxFund
+hash s32 RoadFund
+hash s32 PoliceFund
+hash s32 FireFund
+hash s32 RoadSpend
+hash s32 PoliceSpend
+hash s32 FireSpend
+hash s32 roadValue
+hash s32 policeValue
+hash s32 fireValue
+hash s32 roadMaxValue
+hash s32 policeMaxValue
+hash s32 fireMaxValue
+hash s16 RoadEffect
+hash s16 PoliceEffect
+hash s16 FireEffect
+hash f32 roadPercent
+hash f32 policePercent
+hash f32 firePercent
+hash s32 MustDrawBudgetWindow
+hash s32 MustDrawCurrPercents
+
+# --- demand
+hash s16 RValve
+hash s16 CValve
+hash s16 IValve
+hash s16 ResCap
+hash s16 ComCap
+hash s16 IndCap
+hash f32 EMarket
+
+# --- evaluation
+hash s16 CityScore
+hash s16 deltaCityScore
+hash s16 ScoreType
+hash s16 ScoreWait
+hash s16 CityClass
+hash s16 CityYes
+hash s16 CityNo
+hash s16 ProblemTable[10]
+hash s16 ProblemVotes[10]
+hash s16 ProblemOrder[4]
+hash s16 ProblemTaken[10]
+hash s16 EvalValid
+hash s16 AverageCityScore
+hash s32 LastCityPop
+
+# --- settings and game state
+hash s16 GameLevel
+hash s16 ScenarioID
+hash s16 SimSpeed
+hash s16 SimMetaSpeed
+hash s16 NoDisasters
+hash s16 autoBulldoze
+hash s16 autoBudget
+hash s16 autoGo
+hash s16 UserSoundOn
+hash s32 DoAnimation
+hash s32 DoMessages
+hash s32 DoNotices
+hash s16 InitSimLoad
+hash s16 DoInitialEval
+hash s16 PunishCnt
+hash s16 Dozing
+hash s32 Startup
+hash s32 StartupGameLevel
+
+# --- disasters
+hash s16 ShakeNow
+hash s16 DisasterEvent
+hash s16 DisasterWait
+hash s16 FloodCnt
+hash s16 FloodX
+hash s16 FloodY
+hash s16 CrashX
+hash s16 CrashY
+hash s16 MeltX
+hash s16 MeltY
+hash s32 earthquake_timer_set
+
+# --- messages
+hash s16 MesX
+hash s16 MesY
+hash s16 MesNum
+hash s16 MessagePort
+hash s16 HaveLastMessage
+hash s16 LastCategory
+hash s16 LastPicNum
+hash s32 LastMesTime
+hash u8 LastMessage[256]
+
+# --- leftovers of scans, traffic, power and the terrain generator
+hash s16 PolMaxX
+hash s16 PolMaxY
+hash s16 TrafMaxX
+hash s16 TrafMaxY
+hash s16 CrimeMaxX
+hash s16 CrimeMaxY
+hash s16 CCx
+hash s16 CCy
+hash s16 CCx2
+hash s16 CCy2
+hash s16 Zsource
+hash s16 LDir
+hash s16 PosStackN
+hash s16 SMapXStack[31]
+hash s16 SMapYStack[31]
+hash s32 absDist
+hash s32 DonDither
+hash s32 PowerStackNum
+hash s32 MaxPower
+hash s32 NumPower
+hash u8 PowerStackX[3000]
+hash u8 PowerStackY[3000]
+hash s16 MapX
+hash s16 MapY
+hash s16 Dir
+hash s16 LastDir
+hash s16 XStart
+hash s16 YStart
+hash s32 TreeLevel
+hash s32 LakeLevel
+hash s32 CurveLevel
+hash s32 CreateIsland
+
+# --- tools
+hash s32 PendingTool
+hash s32 PendingX
+hash s32 PendingY
+hash s32 Players
+hash s32 OverRide
+hash s32 Expensive
+
+# --- the main loop, and display state the core keeps
+hash s32 sim_delay
+hash s32 sim_skips
+hash s32 sim_skip
+hash s32 sim_paused
+hash s32 sim_paused_speed
+hash s32 sim_timer_idle
+hash s32 sim_timer_set
+hash s32 UpdateDelayed
+hash s32 NeedRest
+hash s32 heat_steps
+hash s32 TilesAnimated
+hash u8 tileSynch
+hash s16 flagBlink
+hash s16 NewMap
+hash s16 NewMapFlags[15]
+hash s16 NewGraph
+hash s16 ValveFlag
+hash s16 CensusChanged
+hash s16 EvalChanged
+hash s16 MustUpdateFunds
+hash s16 MustUpdateOptions
+hash s32 LastCityTime
+hash s32 LastCityYear
+hash s32 LastCityMonth
+hash s32 LastFunds
+hash s32 LastR
+hash s32 LastC
+hash s32 LastI
+hash s32 DynamicData[32]
+
+# --- sprites
+hash s16 Cycle
+hash place GlobalSprites[9]
+
+sprite s32 type
+sprite s32 frame
+sprite s32 x
+sprite s32 y
+sprite s32 width
+sprite s32 height
+sprite s32 x_offset
+sprite s32 y_offset
+sprite s32 x_hot
+sprite s32 y_hot
+sprite s32 orig_x
+sprite s32 orig_y
+sprite s32 dest_x
+sprite s32 dest_y
+sprite s32 count
+sprite s32 sound_count
+sprite s32 dir
+sprite s32 new_dir
+sprite s32 step
+sprite s32 flag
+sprite s32 control
+sprite s32 turn
+sprite s32 accel
+sprite s32 speed
+
+# --- views: what decides whether a frame updates them, and tool state
+view s32 visible
+view s32 skip
+view s32 skips
+view s32 update
+view s16 map_state
+view s16 tool_state
+view s16 tool_state_save
+view s16 super_user
+view s32 last_x
+view s32 last_y
+
+# --- core state that is left out
+leave mapPtr popPtr trfPtr polPtr landPtr crimePtr tem1Base tem2Base terrainBase qTemBase: where an array's memory starts, set once by initMapArrays. The arrays are covered through Map, PopDensity, TrfDensity, PollutionMem, LandValueMem, CrimeMem, tem, tem2, TerrainMem and Qtem
+leave auxPopPtr auxTrfPtr auxPolPtr auxLandPtr auxCrimePtr brettPtr: addresses, set once by initMapArrays and used nowhere else
+leave sim: the address of the list heads. The sprites and the two views are covered field by field; the rest of the struct holds windows and counts that no ported function reads
+leave FreeSprites: the list of sprites to reuse. InitSprite and NewSprite set every covered field again, so it can't change a result
+leave StringTables: addresses of message texts loaded from files. The texts are constant
+leave CityFileName StartupName: addresses of file names, which differ between a PC and a 3DO disc
+leave CityName: the address of the city's name. setAnyCityName passes every change to the interface, so the call log covers the text
+leave start_time beat_time now_time: readings of the clock. What the core makes of them, such as flagBlink and LastMesTime, is covered
+leave sim_timer_token earthquake_timer_token: handles the timer code gives out. sim_timer_set and earthquake_timer_set say whether each timer runs
+leave SoundInitialized: whether the sound device is open, which is the platform's
+leave LastKeys: the last letters typed, for the cheat words. Only doKeyDown reads it, and typed cheats are left out of the port
+leave sprite.next: the list's order is covered by the order the sprites are hashed in
+leave sprite.name: the address of a name, which is empty for every sprite the game makes
+leave view.next view.title view.class view.type: fixed when the view is made
+leave view.pixels view.line_bytes view.pixel_bytes view.depth view.data view.line_bytes8 view.data8 view.smalltiles view.bigtiles view.tkwin view.interp view.flags view.x view.shminfo view.tiles view.other_tiles view.image view.other_image view.other_data view.pixmap view.pixmap2 view.overlay_pixmap view.overlay_valid view.fontPtr: X11 and Tk drawing data
+leave view.w_x view.w_y view.w_width view.w_height view.m_width view.m_height view.i_width view.i_height view.width view.height view.tile_x view.tile_y view.tile_width view.tile_height view.screen_x view.screen_y view.screen_width view.screen_height: the window's size and what it shows, which the 3DO's screen sets
+leave view.pan_x view.pan_y view.orig_pan_x view.orig_pan_y view.follow view.auto_goto view.auto_going view.auto_x_goal view.auto_y_goal view.auto_speed: the camera, which the platform moves. Nothing the simulation computes depends on it
+leave view.invalid view.show_editors view.tool_showing view.tool_mode view.tool_x view.tool_y view.tool_x_const view.tool_y_const view.show_me view.dynamic_filter view.power_type view.show_overlay view.overlay_mode view.overlay_time: what to draw and where the cursor is. invalid only decides whether the picture is drawn again
+leave view.auto_scroll_token view.last_button view.track_info view.message_var: the interface's mouse tracking
+leave view.tool_event_time view.tool_last_event_time: readings of the clock, for the chalk tool
+leave view.updates view.update_real view.update_user view.update_system view.update_context: performance counters
+leave view.sound: whether this window plays sounds, which only the interface sets and reads
+
+# --- constant tables
+table g_ani.c: aniSynch aniTile
+table s_disast.c: DisChance Dx Dx Dy Dy
+table s_gen.c: BRMatrix DX DX DY DY DirTab REdTab SRMatrix TEdTab
+table s_sim.c: DX DY DenTab DisTab FLevels HBRTAB HBRTAB2 HDx HDy MltdwnTab RLevels ScoreWaitTab SmTb SpdCri SpdFir SpdPop SpdPtl SpdPwr TaxTable VBRTAB VBRTAB2 VDx VDy dx dy
+table s_traf.c: PerimX PerimX PerimY PerimY TARGH TARGL
+table s_zone.c: AniTabA AniTabB AniTabC AniTabD AniThis Brdr DX DX1 DX2 DY DY1 DY2 ZeX ZeY Zx Zy
+table w_con.c: _RailTable _RoadTable _WireTable
+table w_eval.c: cityClassStr cityLevelStr probStr
+table w_sprite.c: BDx BDy BPx BPy BtClrTab CDx CDx CDx CDy CDy CDy Cx Cy Dir2Frame Dx Dx Dy Dy Gdtab Gx Gy ND1 ND2 TrainPic2 nn1 nn2
+table w_tk.c: earthquake_delay
+table w_tool.c: CostOf idArray specialBase toolSize
+table w_update.c: dateStr
+
+# --- globals that aren't core state
+platform g_map.c: mapProcs valGrayMap valMap
+platform g_setup.c: diag_bits gray25_bits gray50_bits gray75_bits horiz_bits vert_bits
+platform random.c: degrees end_ptr fptr rand_deg rand_sep rand_type randtbl rptr seps state
+platform sim.c: CellDst CellSrc Displays ExitReturn FirstDisplay MicropolisVersion MultiPlayerMode SugarMode WireMode a heat_flow heat_rule heat_wrap last_now_time sim_tty triedToBailOnce
+platform w_date.c: DateCmds DateConfigSpecs DateUpdateTime NewDate
+platform w_editor.c: BobHeight CursorDashes DoOverlay EditorCmds
+platform w_graph.c: AllMax GraphCmds GraphConfigSpecs GraphUpdateTime HistColor HistName History10 History120 HistoryInitialized
+platform w_inter.c: configSpecs
+platform w_map.c: MapCmds max_pix pix
+platform w_piem.c: HaveShape configSpecs entryConfigSpecs
+platform w_resrc.c: HomeDir HostName KeyDir ResourceDir Resources
+platform w_sim.c: SimCmds hexDigits
+platform w_sprite.c: SpriteCmds
+platform w_tk.c: AutoScrollDelay AutoScrollEdge AutoScrollStep FlushTime MainWindow PerformanceTiming TileViewConfigSpecs buffer gotPartial tk_mainInterp
+platform w_tool.c: Votes toolColors toolOffset
+platform w_x.c: ColorIntensities DisplayCount FlushStyle GotXError OldInk XDisplays
