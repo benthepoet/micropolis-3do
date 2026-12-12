@@ -27,10 +27,11 @@ import zlib
 import font
 
 W, H = 320, 240
-# Safe area. Measured on the owner's CRT (M0a): about 6 px lost at the
-# top, 8 at the left, 12 at the bottom; the right is taken as the left.
-# The margins add a few pixels for other sets.
-SX0, SY0, SX1, SY1 = 16, 12, 304, 224
+# Safe area. Measured on the owner's CRT: about 6 px lost at the top, 8
+# to 10 at the left, 12 at the bottom (M0a), and 18 at the right (a "0"
+# ending at x 303 was cut off, PR #27). The margins add a few pixels.
+SX0, SY0, SX1, SY1 = 16, 12, 296, 224
+CX = (SX0 + SX1) // 2           # the middle of what the set shows
 
 
 def rgb(h):
@@ -277,7 +278,7 @@ def hud(s, city, left, right="", colour=WHITE, glass=0):
     s.text(SX0, 23, "Funds: " + dollars(city.funds), YELLOW)
     s.text(150, 12, "Kamakura")
     s.text(150, 23, "Tax Rate: %d%%" % city.tax, GREY)
-    valves(s, city, 246, 13)
+    valves(s, city, 240, 13)
     s.fill(0, 208, W, 2, EDGE)
     s.glass(0, 210, W, 30, PANEL, glass)
     s.text(SX0, 214, left, colour)
@@ -327,7 +328,7 @@ def logo(o):
     """The green lettering of the original's start window, about 1.7
     times smaller: rows of colours, None around the letters."""
     bg = xpm(os.path.join(o.ref, "images", "background-micropolis.xpm"))
-    x0, y0, x1, y1, w = 14, 56, 490, 172, 276
+    x0, y0, x1, y1, w = 14, 56, 490, 172, 272
     k = (x1 - x0) / w
 
     def pixel(x, y):
@@ -354,7 +355,7 @@ def logo(o):
 def title(s, o):
     draw_map(s, o, o.city("cities/happisle.cty"), 40 * 16, 3 * 16)
     art = logo(o)
-    x0, y0 = (W - len(art[0])) // 2, 18
+    x0, y0 = CX - len(art[0]) // 2 - 1, 18
     edge = [[None if p is None else BLACK for p in r] for r in art]
     # A 2 px outline, carried 2 px down and right as a shadow.
     for d in range(3):
@@ -365,12 +366,12 @@ def title(s, o):
     s.image(x0, y0, art)
     s.fill(0, 180, W, 2, EDGE)
     s.glass(0, 182, W, 58, PANEL, 2)
-    x = (W - font.width("Press P to start") - 14) // 2
+    x = CX - (font.width("Press P to start") + 14) // 2
     s.text(x, 192, "Press")
     x += font.width("Press") + 6
     keys(s, 192, (("P", ""),), x)
     s.text(x + font.width("P") + 12, 192, "to start")
-    s.textc(W // 2, 211, "Copyright 1989-2007 Electronic Arts Inc.", GREY)
+    s.textc(CX, 211, "Copyright 1989-2007 Electronic Arts Inc.", GREY)
 
 
 def start(s, o):
@@ -388,16 +389,16 @@ def start(s, o):
         place, year = name.rsplit(None, 1)
         place = place.split(",")[0].title().replace(" De ", " de ")
         if n == 1:
-            s.fill(SX0, y - 2, 160, 13, SELECT)
-        s.text(SX0 + 4, y, place, WHITE, SX0 + 126)
-        s.textr(SX0 + 156, y, year, YELLOW if n == 1 else GREY)
+            s.fill(SX0, y - 2, 152, 13, SELECT)
+        s.text(SX0 + 4, y, place, WHITE, SX0 + 120)
+        s.textr(SX0 + 148, y, year, YELLOW if n == 1 else GREY)
         y += 13
-    draw_mini(s, o, o.city("res/snro.111"), 184, 33, 1)
-    s.frame(182, 31, 124 - 2, 104, EDGE)
-    s.text(184, 142, "Level", GREY)
+    draw_mini(s, o, o.city("res/snro.111"), 176, 33, 1)
+    s.frame(174, 31, 124 - 2, 104, EDGE)
+    s.text(176, 142, "Level", GREY)
     for i, l in enumerate(("Easy", "Medium", "Hard")):
-        s.text(192, 155 + i * 13, l, WHITE if i == 0 else DIM)
-    s.fill(184, 157, 4, 4, YELLOW)
+        s.text(184, 155 + i * 13, l, WHITE if i == 0 else DIM)
+    s.fill(176, 157, 4, 4, YELLOW)
     keys(s, 212, (("A", "Choose"), ("L", ""), ("R", "Level")))
 
 
@@ -530,8 +531,8 @@ def budget(s, o):
         else:
             t = "%d%%" % pct
         s.textr(SX1 - 4, y, t)
-        s.fill(SX0 + 4, y + 12, 280, 6, FIELD)
-        s.fill(SX0 + 4, y + 12, 280 * pct // top, 6,
+        s.fill(SX0 + 4, y + 12, 272, 6, FIELD)
+        s.fill(SX0 + 4, y + 12, 272 * pct // top, 6,
                GREEN if i else YELLOW)
         y += 27
     s.fill(SX0, y, SX1 - SX0, 1, EDGE)
@@ -643,7 +644,7 @@ def win(s, o):
     notice(s, o, 100, SX0, 84, SX1 - SX0, (("A", "Close"),))
 
 
-QX = 116                        # left edge of the query box
+QX = 108                        # left edge of the query box
 
 
 def query(s, o):

@@ -37,8 +37,9 @@ $(OUT)/files.stamp: $(HERE)/hudcel.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/f
 	mkdir -p $(DISC)/m1 $(DISC)/hud $(DISC)/cities
 	cp -a $(DK)/takeme/. $(DISC)/
 	python3 $(UP)/tools/m1/tiles4.py $(REF)/images/tiles.xpm $(DISC)/m1
-	python3 $(HERE)/hudcel.py $(REF) $(OUT)
-	cp $(OUT)/hud.solid $(OUT)/hud.glass $(DISC)/hud/
+	python3 $(HERE)/hudcel.py $(REF) $(OUT) $(DISC)/m1/tiles.plut
+	cp $(addprefix $(OUT)/,hud.solid hud.glass ink.top ink.bottom ink.plut \
+	  tiles.dark) $(DISC)/hud/
 	cp $(REF)/cities/kamakura.cty $(DISC)/cities/
 	touch $@
 
@@ -55,30 +56,11 @@ $(ISO): $(DISC)/LaunchMe
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
 
-# The timed runs end about frame 2500. C hides the text; A steps through
-# the versions: no HUD, solid, solid cut, glass. Then the view moves off
-# the tile grid, where solid and solid cut must still look the same.
 check: $(ISO)
 	$(MAKE) -C $(UP)/tools/emu
 	mkdir -p $(OUT)/emu-sys
-	$(UP)/build/emu/oprun --core $(OPERA_CORE) --system $(OUT)/emu-sys \
-	  --iso $(ISO) --frames 3500 --log $(OUT)/console.log \
-	  --shot 2990:$(OUT)/got_results.rgb555 \
-	  --press 3000:5:c --shot 3030:$(OUT)/got_none.rgb555 \
-	  --press 3050:5:a --shot 3080:$(OUT)/got_solid.rgb555 \
-	  --press 3100:5:a --shot 3130:$(OUT)/got_cut.rgb555 \
-	  --press 3150:5:a --shot 3180:$(OUT)/got_glass.rgb555 \
-	  --press 3200:10:right --press 3220:7:down \
-	  --press 3250:5:a --press 3300:5:a --shot 3330:$(OUT)/off_solid.rgb555 \
-	  --press 3350:5:a --shot 3380:$(OUT)/off_cut.rgb555
-	grep "^hudblend:" $(OUT)/console.log
-	cmp $(OUT)/got_none.rgb555 $(OUT)/want_none.rgb555
-	cmp $(OUT)/got_solid.rgb555 $(OUT)/want_solid.rgb555
-	cmp $(OUT)/got_cut.rgb555 $(OUT)/want_solid.rgb555
-	cmp $(OUT)/got_glass.rgb555 $(OUT)/want_glass.rgb555
-	! cmp -s $(OUT)/off_solid.rgb555 $(OUT)/want_solid.rgb555
-	cmp $(OUT)/off_solid.rgb555 $(OUT)/off_cut.rgb555
-	@echo "all four versions identical to the PC pictures"
+	python3 $(HERE)/hudcheck.py $(UP)/build/emu/oprun $(OPERA_CORE) \
+	  $(OUT)/emu-sys $(ISO) $(OUT)
 
 clean:
 	rm -rf $(OUT)

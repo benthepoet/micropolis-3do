@@ -18,9 +18,10 @@ the drawing time.
 
 ## Rules every screen follows
 
-- **Safe area:** text stays within x 16 to 303 and y 12 to 223. The
-  owner's CRT hides about 6 px at the top, 8 at the left and 12 at the
-  bottom. Panels may run to the screen's edge; text may not. The
+- **Safe area:** text stays within x 16 to 295 and y 12 to 223. The
+  owner's CRT hides about 6 px at the top, 8 to 10 at the left, 12 at
+  the bottom and 18 at the right. The right was first taken to be like
+  the left, until the FZ-1 cut off a price that ended at x 303. Panels may run to the screen's edge; text may not. The
   renderer stops if text leaves the safe area.
 - **Font:** `tools/ui/font.py`, drawn for this port. Capitals are 7 px
   high, widths are proportional, and upright strokes are 2 px wide,
@@ -79,25 +80,33 @@ screens is a question for `docs/STUB_SPEC.md`, not for this design.
 ## Cost of the see-through HUD
 
 `spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under
-each version and times the drawing. In Opera:
+each version and times the drawing. Average and worst, in ms:
 
-| HUD | Average | Worst |
+| HUD | Opera | FZ-1 (2026-12-12) |
 | --- | --- | --- |
-| None | 11.7 ms | 12.0 ms |
-| Solid bars over the whole map | 14.3 ms | 14.6 ms |
-| Solid bars, tiles wholly behind them left out | 12.8 ms | 13.6 ms |
-| 1/4 see-through bars | 14.2 ms | 14.5 ms |
+| None | 11.7 / 12.0 | 11.9 / 12.6 |
+| Solid bars over the whole map | 14.3 / 14.6 | 15.0 / 15.2 |
+| Solid bars, tiles wholly behind them left out | 12.8 / 13.6 | 13.3 / 13.8 |
+| 1/4, mixed by the cel engine | 14.2 / 14.6 | **16.7 / 17.1, missed all 240 frames** |
+| 1/4, darkened palette | 13.2 / 13.7 | not run yet |
+| 1/4, darkened palette loaded once a row | 13.2 / 13.5 | not run yet |
 
-No version missed a frame, and each one equals its PC picture exactly.
-The bars are one 16-bit cel each; bit 15 of a pixel picks "draw as is"
-(text, lines) or "add 1/4 of the screen" (background), so every pixel is
-drawn once.
+**Mixing is too slow on the FZ-1.** It makes the hardware read the
+screen back, and Opera charges too little for that.
 
-Against the best solid version, see-through bars cost 1.4 ms a frame on
-average and 1.0 ms in the worst frame. **This is not proven on the FZ-1.**
-Mixing makes the hardware read the screen back, and Opera may not charge
-for that: it gives solid and see-through bars almost the same time. The
-disc shows the same table on the FZ-1.
+**The darkened palette** gives the same picture without reading the
+screen. All the tiles share one 16-colour palette, so the tiles behind
+the bars use a copy with each colour already mixed (a quarter of it plus
+the panel colour). A row of tiles that crosses a bar's edge is drawn in
+two parts. The text and lines are one packed cel a bar that holds
+nothing else, so the engine skips the background. That cel must be
+packed again when a figure changes, which these times don't include.
+
+The check compares both darkened versions with the mixed one at seven
+places, including past two corners of the map. They are equal except
+that the black past the map's edge is one step of blue (of 31) darker.
+Past a corner they cost more, 15.1 ms in Opera, because the black there
+needs tinting.
 
 Whatever the HUD, the map alone takes most of a 16.7 ms frame while
 scrolling, and the simulation needs time too. That belongs to the
@@ -108,7 +117,8 @@ time-slicing design before M2 (`docs/DRAWING.md`, section 4).
 1. Is the font readable on the CRT from where you play?
 2. Do the colours and the dark panels suit the game?
 3. Solid HUD bars (03), or see-through ones (03b, 03c)? **The owner
-   prefers 1/4 (03b)**, if its cost on the FZ-1 is acceptable. See "Cost
+   prefers 1/4 (03b)**, if its cost on the FZ-1 is acceptable. Mixing
+   isn't; the darkened palette is waiting for its FZ-1 run. See "Cost
    of the see-through HUD".
 4. With the HUD hidden, should messages still appear? The proposal is
    that the bottom bar comes back for a message, then hides again.
