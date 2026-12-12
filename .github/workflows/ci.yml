@@ -96,6 +96,10 @@ jobs:
         run: container/run.sh make -s -C tools/emu speedcheck
       - name: M1 map view, 5 screens equal to the PC render
         run: container/run.sh make -s -C platform/m1 fbcheck
+      - name: Interface mockups fit, and the 3DO shows them exactly
+        run: container/run.sh make -s -C platform/uimock check
+      - name: HUD blend test, four versions equal to the PC pictures
+        run: container/run.sh make -s -C spike/hudblend check
       - name: Test-mode disc, every script equal to the PC reference, crash display
         run: container/run.sh make -s -C tools/emu scriptcheck
       - name: Keep the logs
@@ -107,4 +111,6 @@ jobs:
             build/emu/speedcheck/
             build/emu/scriptcheck/
             build/m1/fbcheck/
+            build/uimock/png/
+            build/uimock/check/
           if-no-files-found: ignore
