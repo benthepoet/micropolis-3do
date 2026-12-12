@@ -1,0 +1,305 @@
+# The decisions behind docs/FUNCTION_MAP.md. tools/fmap/fmap.py turns this
+# file plus the facts read from the reference's object files into the map,
+# and fails if a line here disagrees with the source.
+#
+#   file <file> <class> <group>        default for the file's functions
+#   <class> <group>: <function>...     overrides the file's default
+#   draw <function> = <seam>... : <replaced>...
+#                                      the platform functions a split
+#                                      function calls that the seam table
+#                                      below does not cover, and the seams
+#                                      that replace them
+#   note <function>: <text>
+#   done <function>...                 ported, and passes the function-level
+#                                      comparison
+#   seam <what the source uses> = <seam function>
+#   drop <function> = <name>...        calls the port leaves out
+#   global platform: <name>...         globals only the display half of a
+#                                      split function touches
+#   writes <function>: <text>          why a platform function may write a
+#                                      core global
+#
+# Classes: core      ported line for line; touches nothing outside core/
+#          split     ported, and calls the platform through its seams
+#          platform  not ported: the 3DO layer replaces it
+#          out       not ported, and nothing replaces it (the note says why)
+# Groups are PORT_PLAN's source coverage checklist.
+
+group globals  Globals and data tables
+group random   Random number generator
+group loop     Main loop and timebase
+group mapscan  Map scan
+group zones    Zones
+group traffic  Traffic
+group power    Power
+group overlays Overlay scans
+group budget   Budget and funding
+group eval     Evaluation
+group disaster Disasters
+group sprites  Sprites
+group anim     Tile animation
+group tools    Tools
+group messages Messages and scenario win/lose checks
+group terrain  Terrain generator
+group files    City file load and save
+group heads    Display state the simulation keeps (heads, options, redraw flags)
+group sound    Sound calls
+group settings Settings and commands from the interface
+group video    Video
+group input    Input
+group ui       Interface panels
+group glue     Tcl, Tk and process start-up
+
+# What the source uses, and what replaces it.
+seam gettimeofday = ClockNow
+seam Tk_CreateMicroTimerHandler = ClockTimer
+seam Tk_CreateTimerHandler = ClockTimer
+seam Tk_DeleteTimerHandler = ClockCancel
+seam Tk_DoWhenIdle = ClockIdle
+seam Tk_CancelIdleCall = ClockIdleCancel
+seam malloc = MemAlloc
+seam calloc = MemAllocZero
+seam free = MemFree
+seam fopen = FileOpen
+seam fclose = FileClose
+seam fread = FileRead
+seam fwrite = FileWrite
+seam fseek = FileSize
+seam ftell = FileSize
+seam strerror = FileError
+seam __errno_location = FileError
+seam GetResource = StringData
+seam ResourceSize = StringData
+seam EventuallyRedrawView = ViewRedraw
+seam CancelRedrawView = ViewRedrawCancel
+seam fprintf = DebugPrint
+seam stderr = DebugPrint
+
+# --- simulation -----------------------------------------------------------
+file s_alloc.c core globals
+file s_sim.c core mapscan
+split loop: DoSimInit
+draw DoSimInit = DrawGraphs : doAllGraphs
+core loop: SimFrame Simulate SimLoadInit InitSimMemory SetCommonInits SetValves ClearCensus TakeCensus Take2Census
+core budget: CollectTax UpdateFundEffects
+core overlays: DecROGMem DecTrafficMem
+core random: Rand Rand16 Rand16Signed SeedRand
+split random: RandomlySeedRand
+draw RandomlySeedRand = SeedValue
+note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
+file s_zone.c core zones
+file s_traf.c core traffic
+note FindPTele: never called
+file s_power.c core power
+file s_scan.c core overlays
+file s_eval.c core eval
+file s_disast.c core disaster
+file s_gen.c core terrain
+split terrain: GenerateSomeCity
+file s_msg.c core messages
+split messages: DoAutoGoto SetMessageField DoShowPicture DoLoseGame DoWinGame
+note DoWinGame: never called; DoScenarioScore sends message -100 instead
+file s_init.c core loop
+file s_fileio.c core files
+split files: _load_short _load_long _save_short _save_long _load_file saveFile LoadScenario DidLoadScenario LoadCity DidLoadCity DidntLoadCity SaveCity DoSaveCityAs DidSaveCity DidntSaveCity SaveCityAs
+note _load_long: never called
+note _save_long: never called
+file rand.c core random
+file random.c out random
+note sim_random: the file is unused: nothing outside it calls it; Rand() uses rand.c
+note sim_srandom: as sim_random
+note sim_initstate: as sim_random
+note sim_setstate: as sim_random
+file w_con.c core tools
+file g_ani.c core anim
+
+# --- sim.c ----------------------------------------------------------------
+file sim.c platform glue
+split loop: sim_init sim_update
+draw sim_init = PlatformInit : initGraphs setUpMapProcs signal_init
+note sim_init: tkMustExit and signal_init are the process's business
+core loop: sim_update_maps sim_loop sim_update_budgets sim_update_evaluations sim_update_graphs
+split loop: sim_update_editors
+drop sim_loop = sim_heat
+note sim_loop: without its heat_steps branch
+out loop: sim_heat sim_timeout_loop
+note sim_heat: the heat toy; no menu reaches it (TIMEBASE section 1)
+note sim_timeout_loop: never called
+
+# --- budget, evaluation, heads, utilities ---------------------------------
+file w_budget.c core budget
+split budget: UpdateBudget ShowBudgetWindowAndStartWaiting SetBudget SetBudgetValues
+file w_eval.c core eval
+split eval: SetEvaluation
+file w_update.c core heads
+split heads: ReallyUpdateFunds updateDate SetDemand UpdateOptionsMenu
+note ReallyUpdateFunds: clamps TotalFunds to 0 when it is negative
+note updateDate: wraps the year at 1,000,000 and runs doMessage every frame
+file w_util.c core loop
+core budget: makeDollarDecimalStr
+split loop: setSpeed UpdateGameLevel setAnyCityName DoNewGame
+split heads: DoSetMapState DoPopUpMessage
+note DoPopUpMessage: never called
+out ui: DoGeneratedCityImage DoStartElmd
+note DoGeneratedCityImage: empty, and never called
+note DoStartElmd: empty, and never called
+file w_stubs.c core budget
+split loop: TickCount GameStarted DoPlayNewCity DoReallyStartGame DoStartLoad DoStartScenario
+core loop: InitGame
+split globals: NewPtr
+split disaster: DropFireBombs
+note DropFireBombs: the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3)
+platform glue: ReallyQuit
+file w_sound.c split sound
+core sound: StartBulldozer StopBulldozer
+note ShutDownSound: never called
+file w_resrc.c platform glue
+split messages: GetIndString
+note GetIndString: the text of messages, zone names and statuses; StringData is res/stri.* built into the disc
+out glue: ReleaseResource ResourceID ResourceName
+note ReleaseResource: never called
+note ResourceID: never called
+note ResourceName: never called
+
+# --- sprites ---------------------------------------------------------------
+file w_sprite.c core sprites
+split sprites: NewSprite DestroySprite
+note GenerateBus: never called
+note MakeAirCrash: compiled empty (the pinned build defines NO_AIRCRASH)
+platform video: DrawObjects DrawSprite
+platform glue: SpriteCmd DoSpriteCmd sprite_command_init
+out settings: SpriteCmd*
+note SpriteCmdExplode: no script or menu uses the per-sprite commands
+
+# --- tools -----------------------------------------------------------------
+file w_tool.c core tools
+split tools: DoShowZoneStatus DidTool DoSetWandState DoPendTool ToolDown ToolDrag
+draw ToolDown = ViewPixel : ViewToPixelCoords
+draw ToolDrag = ViewPixel : ViewToPixelCoords
+split tools: ChalkStart ChalkTo EraserTo
+draw ChalkStart = InkStart : NewInk StartInk
+draw ChalkTo = InkAdd : AddInk
+draw EraserTo = InkErase : FreeInk
+note ChalkTo: ink is never read by the simulation, but the chalk and eraser calls are in the call log
+core tools: ChalkTool EraserTool EraserStart InkInBox
+file w_keys.c platform input
+core settings: ResetLastKeys
+note ResetLastKeys: clears PunishCnt, which is hashed
+out input: doKeyDown doKeyUp
+note doKeyDown: typed cheat codes and tool hot keys; the 3DO has no keyboard
+note doKeyUp: as doKeyDown
+writes doKeyDown: left out with the cheats
+
+# --- views -----------------------------------------------------------------
+file w_editor.c platform video
+split loop: DoUpdateEditor
+draw DoUpdateEditor = DrawEditor : HandleAutoGoto MemDrawBeegMapRect WireDrawBeegMapRect DrawOutside DrawPending DrawObjects DrawOverlay DrawCursor
+note DoUpdateEditor: keeps the skip and visibility tests, animateTiles, and 2 x ShakeNow Rand(16) calls
+core loop: DoNewEditor
+note HandleAutoGoto: moves the view. It sets NewMap, but sim_update_maps clears that in the same frame
+writes HandleAutoGoto: NewMap, cleared again in the same sim_update
+platform input: EditorCmdKeyDown EditorCmdKeyUp EditorCmdToolDown EditorCmdToolDrag EditorCmdToolUp EditorCmdDoTool EditorCmdChalkStart EditorCmdChalkTo EditorCmdPan EditorCmdPanStart EditorCmdPanTo EditorCmdPanBy EditorCmdTileCoord EditorCmdToolConstrain EditorCmdToolMode EditorCmdToolState
+out glue: EditorCmdWriteJpeg
+note EditorCmdWriteJpeg: compiled out
+file w_map.c platform video
+split loop: DoUpdateMap
+draw DoUpdateMap = DrawMap : MemDrawMap WireDrawMap DrawMapInk DrawMapEditorViews
+note DoUpdateMap: keeps the skip and visibility tests, and 2 x ShakeNow Rand(16) calls
+core loop: DoNewMap
+file g_map.c platform video
+note ditherMap: calls Rand, on black-and-white displays only
+file g_smmaps.c platform video
+file g_bigmap.c platform video
+file g_setup.c platform video
+file w_graph.c platform ui
+core loop: InitGraphMax
+note InitGraphMax: also sets negative history values to 0
+core heads: ChangeCensus
+split heads: graphDoer
+draw graphDoer = DrawGraphs : doAllGraphs EventuallyRedrawGraph
+note graphDoer: clears CensusChanged and NewGraph, which are hashed
+writes DoNewGraph: NewGraph, cleared by graphDoer in the next sim_update
+writes GraphCmdMask: as DoNewGraph
+writes GraphCmdRange: as DoNewGraph
+file w_date.c platform ui
+file w_piem.c platform ui
+file w_inter.c platform ui
+file w_x.c platform video
+split loop: UpdateFlush
+draw UpdateFlush = ShowFrame
+note UpdateFlush: counts sim_skip down
+split globals: MakeNewSim InitNewView
+draw InitNewView = ViewInit : FindXDisplay IncRefDisplay GetPixmaps DoResizeView
+note InitNewView: the core keeps the view fields it reads; the rest is X11
+platform input: ViewToTileCoords ViewToPixelCoords
+note ViewToPixelCoords: the map pixel under the pointer; scripts record tools at this layer
+note FindXDisplay: calls Rand for each colour it cannot allocate; the port allocates none
+
+# --- w_tk.c ----------------------------------------------------------------
+file w_tk.c platform glue
+split heads: InvalidateMaps InvalidateEditors RedrawMaps RedrawEditors
+split loop: ReallyStartMicropolisTimer StartMicropolisTimer StopMicropolisTimer Kick StopEarthquake DoEarthQuake
+note ReallyStartMicropolisTimer: the 50 ms rest applies whenever a display exists
+core loop: MicropolisTimerProc DelayedUpdate
+note DelayedUpdate: runs a whole sim_update outside a frame, so Kick changes state
+out glue: FixMicropolisTimer DelayedMap
+note FixMicropolisTimer: never called
+note DelayedMap: never called
+note DisplayTileView: redraws a mapped window between frames. The reference has no mapped window, so the port must never run DoUpdateEditor or DoUpdateMap from here
+
+# --- commands --------------------------------------------------------------
+# SimCmd* parse Tcl arguments. "platform" ones only call a core function or
+# read a value; the port's interface does the same directly. "split" ones
+# write core state themselves, so each becomes an explicit setter.
+file w_sim.c platform settings
+split settings: SimCmdAutoBudget SimCmdAutoBulldoze SimCmdAutoGoto SimCmdDisasters SimCmdSound SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdCityFileName SimCmdSkip SimCmdDynamicData SimCmdResetDynamic
+draw SimCmdAutoBudget = SetAutoBudget
+draw SimCmdAutoBulldoze = SetAutoBulldoze
+draw SimCmdAutoGoto = SetAutoGoto
+draw SimCmdDisasters = SetDisasters
+draw SimCmdSound = SetSound
+draw SimCmdDoAnimation = SetDoAnimation
+draw SimCmdDoMessages = SetDoMessages
+draw SimCmdDoNotices = SetDoNotices
+draw SimCmdDelay = SetDelay
+draw SimCmdNeedRest = SetNeedRest
+draw SimCmdFunds = SetFundsTo
+draw SimCmdTaxRate = SetTaxRate
+draw SimCmdFireFund = SetFireFund
+draw SimCmdPoliceFund = SetPoliceFund
+draw SimCmdRoadFund = SetRoadFund
+draw SimCmdTreeLevel = SetTreeLevel
+draw SimCmdLakeLevel = SetLakeLevel
+draw SimCmdCurveLevel = SetCurveLevel
+draw SimCmdCreateIsland = SetCreateIsland
+draw SimCmdPendingTool = SetPendingTool
+draw SimCmdPendingX = SetPendingX
+draw SimCmdPendingY = SetPendingY
+draw SimCmdOverRide = SetOverRide
+draw SimCmdCityFileName = SetCityFileName
+draw SimCmdSkip = SetSkip
+draw SimCmdDynamicData = SetDynamicData
+draw SimCmdResetDynamic = ResetDynamicData
+note SimCmdFunds: writes TotalFunds without SetFunds
+note SimCmdDynamicData: sets NewMapFlags, which is hashed
+platform glue: SimCmd sim_command_init
+out settings: SimCmdHeatSteps SimCmdHeatFlow SimCmdHeatRule SimCmdFill SimCmdTile SimCmdDonDither SimCmdExpensive SimCmdPlayers SimCmdVotes SimCmdBobHeight SimCmdDoOverlay SimCmdMonsterGoal SimCmdHelicopterGoal SimCmdMonsterDirection SimCmdFlush SimCmdFlushStyle SimCmdPerformance SimCmdCollapseMotion SimCmdOpenWebBrowser SimCmdQuoteURL
+note SimCmdHeatSteps: with sim_heat
+note SimCmdFill: left out; the original clears the map with it when a city fails to load
+note SimCmdMonsterGoal: no script or menu uses it
+note SimCmdPlayers: network voting on tools; the port has one player
+writes SimCmdHeatSteps: left out with sim_heat
+writes SimCmdHeatFlow: left out with sim_heat
+writes SimCmdHeatRule: left out with sim_heat
+writes SimCmdDonDither: no script or menu uses it; it stays 0
+writes SimCmdExpensive: no script or menu uses it; it stays 1000
+writes SimCmdPlayers: one player, so it stays 1
+writes SimCmdVotes: one player
+
+# --- globals ---------------------------------------------------------------
+global platform: ExitReturn XDisplays FlushStyle ResourceDir
+writes upstream_main: the port's start-up sets Startup, StartupName and StartupGameLevel before sim_init
+writes tk_main: sets `sim` from MakeNewSim; the port's start-up does the same
+writes sprite_command_init: sets GlobalSprites to NULL, as C does at start
+writes SimCmdFill: left out; see STUB_SPEC for the failed load
+writes SimCmdTile: no script or menu uses it
