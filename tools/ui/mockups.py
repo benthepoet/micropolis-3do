@@ -324,8 +324,9 @@ def valves(s, city, x, y):
         s.fill(x + i * 20 + 9, y + 9, 6, 1, WHITE)
 
 
-def hud(s, city, left, right="", colour=WHITE, glass=0):
-    """glass: how much of the map shows through the bars, in eighths."""
+def hud(s, city, left, right="", colour=WHITE, glass=2):
+    """glass: how much of the map shows through the bars, in eighths.
+    The owner chose 2, a quarter; 0 is for spike/hudblend."""
     s.glass(0, 0, W, 34, PANEL, glass)
     s.fill(0, 34, W, 2, EDGE)
     s.text(SX0, 12, "%s %d" % (MONTHS[city.month], city.year))
@@ -463,19 +464,11 @@ def briefing(s, o):
     notice(s, o, 1, SX0, None, SX1 - SX0, (("A", "Start"), ("C", "Back")))
 
 
-def map_hud(s, o, glass=0):
+def map_hud(s, o):
     c = o.city("cities/kamakura.cty")
     draw_map(s, o, c, *VIEW)
     cursor(s, 144, 112, 3)
-    hud(s, c, o.tools[0][0], o.tools[0][1], glass=glass)
-
-
-def map_glass_quarter(s, o):
-    map_hud(s, o, 2)
-
-
-def map_glass_half(s, o):
-    map_hud(s, o, 4)
+    hud(s, c, o.tools[0][0], o.tools[0][1])
 
 
 def map_full(s, o):
@@ -767,8 +760,7 @@ def overlay_map(s, o):
 SCREENS = (("00-title", title), ("01-start", start),
            ("02-briefing", briefing),
            ("03-map", map_hud),
-           ("03b-map-glass-quarter", map_glass_quarter),
-           ("03c-map-glass-half", map_glass_half), ("04-map-no-hud", map_full),
+           ("04-map-no-hud", map_full),
            ("05-map-message", map_message), ("06-tools", tools),
            ("07-menu-options", menu), ("08-menu-disasters", disasters),
            ("09-menu-speed", speed), ("10-budget", budget),

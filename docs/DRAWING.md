@@ -72,6 +72,16 @@ missed their vertical blank.
   display shows a frame-buffer pixel of exactly 0 as its background
   colour. Found by M1's frame-buffer check.
 
+- **Don't blend with the screen over large areas.** Two see-through
+  bars (320 x 68 in all) that added a quarter of the frame buffer cost
+  4.8 ms on the FZ-1, against 3.1 ms for the same bars solid, and
+  missed every frame. Opera showed no difference. Draw what's behind
+  with a darkened palette instead: 1.2 to 1.5 ms, text included
+  (`docs/INTERFACE.md`, PR #27).
+- **Load a shared palette once a row, not once a cel.** Leaving
+  `CCB_LDPLUT` off the tiles that reuse the palette before them saved
+  about 0.3 ms a frame on the FZ-1. Opera doesn't show it (PR #27).
+
 ## 4. Budget the frame
 
 - **Know where the 16.7 ms goes.** Before M2's time-slicing design is

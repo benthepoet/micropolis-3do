@@ -49,7 +49,6 @@ the drawing time.
 | 01 | Start: new city, load, the 8 scenarios, level |
 | 02 | Scenario briefing |
 | 03, 04 | Map with the HUD, and with it hidden |
-| 03b, 03c | The HUD with the map showing through its bars, at 1/4 and at 1/2 |
 | 05 | Map with a message in the bottom bar |
 | 06 | Tools, with the original's 18 icons at full size, dotted greys made flat |
 | 07, 08, 09 | Menu, with options, disasters and speed |
@@ -93,16 +92,23 @@ screens is a question for `docs/STUB_SPEC.md`, not for this design.
 ## Cost of the see-through HUD
 
 `spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under
-each version and times the drawing. Average and worst, in ms:
+each version and times the drawing. Average and worst, in ms, from the
+second FZ-1 run:
 
 | HUD | Opera | FZ-1 (2026-12-12) |
 | --- | --- | --- |
-| None | 11.7 / 12.0 | 11.9 / 12.6 |
-| Solid bars over the whole map | 14.3 / 14.6 | 15.0 / 15.2 |
+| None | 11.7 / 12.0 | 11.9 / 12.2 |
+| Solid bars over the whole map | 14.3 / 14.6 | 15.0 / 15.3, missed 1 frame |
 | Solid bars, tiles wholly behind them left out | 12.8 / 13.6 | 13.3 / 13.8 |
-| 1/4, mixed by the cel engine | 14.2 / 14.6 | **16.7 / 17.1, missed all 240 frames** |
-| 1/4, darkened palette | 13.2 / 13.7 | not run yet |
-| 1/4, darkened palette loaded once a row | 13.2 / 13.5 | not run yet |
+| 1/4, mixed by the cel engine | 14.2 / 14.6 | **16.7 / 17.6, missed all 240 frames** |
+| 1/4, darkened palette | 13.2 / 13.7 | 13.4 / 13.8 |
+| 1/4, darkened palette loaded once a row | 13.2 / 13.5 | **13.1 / 13.3** |
+
+**The HUD uses the darkened palette.** On the FZ-1 it costs no more than
+solid bars and misses no frames. Loading the palette once a row instead
+of once a tile saves 0.3 ms more there, which Opera doesn't show. That
+saving is in how the tiles are drawn, so the map should gain from it
+with the HUD hidden too (not measured).
 
 **Mixing is too slow on the FZ-1.** It makes the hardware read the
 screen back, and Opera charges too little for that.
@@ -119,7 +125,7 @@ The check compares both darkened versions with the mixed one at seven
 places, including past two corners of the map. They are equal except
 that the black past the map's edge is one step of blue (of 31) darker.
 Past a corner they cost more, 15.1 ms in Opera, because the black there
-needs tinting.
+needs tinting. That hasn't been timed on the FZ-1.
 
 Whatever the HUD, the map alone takes most of a 16.7 ms frame while
 scrolling, and the simulation needs time too. That belongs to the
@@ -131,10 +137,9 @@ time-slicing design before M2 (`docs/DRAWING.md`, section 4).
    readable"** (owner, 2026-12-12).
 2. Do the colours and the dark panels suit the game? **The owner likes
    the design** (2026-12-12).
-3. Solid HUD bars (03), or see-through ones (03b, 03c)? **The owner
-   prefers 1/4 (03b)**, if its cost on the FZ-1 is acceptable. Mixing
-   isn't; the darkened palette is waiting for its FZ-1 run. See "Cost
-   of the see-through HUD".
+3. Solid HUD bars, or see-through ones? **1/4 see-through** (owner,
+   2026-12-12), drawn with the darkened palette. See "Cost of the
+   see-through HUD".
 4. With the HUD hidden, should messages still appear? **Yes** (owner,
    2026-12-12): the bottom bar comes back for a message, then hides
    again.
