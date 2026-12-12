@@ -305,8 +305,9 @@ stopped at the same frame for the same reason.
 
 - **[STUB_SPEC]** The budget dialog's answers, the end of a scenario, and
   the period after it.
-- **[STATE_MANIFEST]** The state hash. Until it lands, `refsim`'s
-  provisional M0a hash is checksum format 0.
+- **[STATE_MANIFEST]** `tests/STATE_MANIFEST` defines checksum format 1.
+  `refsim` still writes format 0, its provisional M0a hash, until a
+  reference PR switches it over and the golden traces are regenerated.
 - **[STUB_SPEC]** The `fund` events, with the budget window.
 - **[STUB_SPEC]** `UIStartMicropolis` is called with the home and
   resource directories (`refsim -H`), and the call log hashes them, so a

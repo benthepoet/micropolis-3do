@@ -64,6 +64,10 @@ jobs:
         run: container/run.sh python3 tools/fmap/floats.py
       - name: Float inventory check fails on planted mistakes
         run: container/run.sh sh tools/fmap/plant-floats.sh
+      - name: State manifest accounts for every global
+        run: container/run.sh python3 tools/fmap/manifest.py
+      - name: State manifest check fails on planted mistakes
+        run: container/run.sh sh tools/fmap/plant-manifest.sh
       - name: Golden traces are exactly their reference tag's results
         run: sh tests/harness/golden.sh verify
       - name: Dump tool finds a planted difference
