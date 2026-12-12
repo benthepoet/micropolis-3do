@@ -156,6 +156,25 @@ tiles. That timing depends on the window system and was never
 deterministic. The stub spec has to fix it; the reference has no
 exposures.
 
+#### New game and the monster's roar
+
+`InitWillStuff` runs at startup and on every load, scenario and new city.
+It calls `DoNewGame`, which evaluates `UINewGame` (`micropolis.tcl:5201`).
+That runs `sim InitGame`, `InitEditors`, `InitMaps`, `update` and
+`sim UpdateMaps`. The mirror keeps all of it except `InitGraphs`: there
+are no graph windows.
+
+`MakeSound("city", "Monster -speed [MonsterSpeed]")` (`s_msg.c:343`,
+`w_sprite.c:1005`) makes Tcl evaluate `MonsterSpeed`
+(`micropolis.tcl:1027`), which calls `sim Rand 40`. With sound on, each
+roar therefore steps the simulation's generator.
+
+Before these were mirrored, both fell through to `unknown`. The call log
+lacked the calls `UINewGame` causes, so every trace's hash differed from
+frame 1, though no other hashed value did in the three M0c scripts. With
+sound on, a roar left the generator one step behind upstream. Results
+made from the `ref-1` tag have both gaps.
+
 ### Test scripts
 
 `refsim -r file.mps` runs a test script (`docs/SCRIPT_FORMAT.md`) and
