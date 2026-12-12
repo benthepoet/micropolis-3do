@@ -26,7 +26,7 @@ function calls the C math library.
    port keeps this, as it keeps everything.
 5. **`SetValves` is the heaviest user.** Its compiled code has 85
    floating-point steps: 33 arithmetic, 34 conversions and 18
-   comparisons. It runs on every second phase-0 step, and some steps are
+   comparisons. It runs on every second phase-0 step and when a city starts, and some steps are
    in branches that don't run. At the average of 3,200 cycles measured in
    the ARMulator, all 85 would take 272,000 cycles, or 22 ms at 12.5 MHz.
    That is an estimate, not a measurement: conversions and comparisons
@@ -84,6 +84,7 @@ CLAUDE.md requires:
 | `SimLoadInit` (`s_sim.c:333`) | `EMarket = (float)MiscHis[1]`; `!EMarket`; `4.0` | Exact |
 | `InitSimMemory` (`s_sim.c:295`) | `EMarket = 6.0` | Exact |
 | `CollectTax` (`s_sim.c:641`) | `RoadFund = (RoadTotal + RailTotal * 2) * RLevels[GameLevel]` | Integers, converted to `float`; `float` multiply; `int` |
+| | The tables `RLevels` (0.7, 0.9, 1.2) and `FLevels` (1.4, 1.2, 0.8) | `double` constants rounded to `float`; the tables must stay `float` |
 | | `TaxFund = (TotalPop * LVAverage / 120) * CityTax * FLevels[GameLevel]` | Integers up to `CityTax`, converted to `float`; `float` multiply; `int` |
 | `UpdateFundEffects` (`s_sim.c:670`) | `(float)RoadSpend / (float)RoadFund * 32.0`, and police and fire with `1000.0` | `float` divide; `double` multiply; `short` |
 | `DoBudgetNow` (`w_budget.c:105`) | `(int)((float)FireFund * firePercent)`, and police and road | `float` multiply; `int` |
@@ -112,6 +113,7 @@ Their results reach the call log or a saved city, so they must match too.
 | `SimCmdFireFund`, `SimCmdPoliceFund`, `SimCmdRoadFund` (`w_sim.c:532-600`) | `firePercent = percent / 100.0` | `double` divide, rounded to `float` |
 | | `(int)(firePercent * 100.0)` | `double` multiply; `int` |
 | `loadFile` (`s_fileio.c:239`) | `policePercent = l / 65536.0`, and the others | `double` divide, rounded to `float`; then overwritten (finding 4) |
+| | `policePercent = (*(QUAD*)(MiscHis + 58)) / 65536.0`, and the others: a second assignment (`s_fileio.c:282-284`), from the words before `HALF_SWAP_LONGS` | As above |
 | `saveFile` (`s_fileio.c:311`) | `(int)(policePercent * 65536)`, and the others | `float` multiply; `int` |
 | `ReallyDrawCurrPercents` (`w_budget.c:266`) | `(int)(fireMaxValue * firePercent)`, and the others | `float` multiply; `int` |
 | `SetBudgetValues` (`w_budget.c:336`) | `(int)(roadPercent * 100)`, and the others | `float` multiply; `int`. The setters use `100.0`, which is `double` |

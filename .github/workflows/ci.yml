@@ -62,6 +62,8 @@ jobs:
         run: container/run.sh sh tools/fmap/plant.sh
       - name: Float inventory lists every ported function that uses floats
         run: container/run.sh python3 tools/fmap/floats.py
+      - name: Float inventory check fails on planted mistakes
+        run: container/run.sh sh tools/fmap/plant-floats.sh
       - name: Golden traces are exactly their reference tag's results
         run: sh tests/harness/golden.sh verify
       - name: Dump tool finds a planted difference

@@ -5,7 +5,7 @@ functions its tables list are exactly the ported ones that use floating
 point, and no ported function calls the C math library.
 
 Run in the container, after `make -C ref/build`:
-  python3 tools/fmap/floats.py [document]"""
+  python3 tools/fmap/floats.py [document [classes file]]"""
 import os
 import re
 import sys

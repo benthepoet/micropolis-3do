@@ -12,6 +12,7 @@ never uploaded anywhere.
 | Tier 1 | `tools/fmap/fmap.py check` | `docs/FUNCTION_MAP.md` is out of date, or a function breaks a rule of the map (for example, a core function that calls display code) |
 | Tier 1 | `tools/fmap/plant.sh` | the function map check passes a planted mistake, or fails it for the wrong reason |
 | Tier 1 | `tools/fmap/floats.py` | a ported function uses floating point and isn't in `docs/FLOATS.md`, or the reverse, or one calls the C math library |
+| Tier 1 | `tools/fmap/plant-floats.sh` | the float inventory check passes a planted mistake, or fails it for the wrong reason |
 | Tier 1 | `tests/harness/plant.sh` | the dump tool, run on the reference against a build with one planted change, does not report that change's first frame and values |
 | Tier 1 | `tests/harness/golden.sh verify` | `tests/golden` is not exactly the results of `refsim` built from the tag in `tests/golden/REFERENCE`, for today's scripts. It warns, without failing, when today's reference gives different results |
 | 3DO builds | `tools/ci/isos.sh` | a disc fails to build, two clean builds differ, or a disc's sha256 isn't the one in `iso-sha256.txt` |
