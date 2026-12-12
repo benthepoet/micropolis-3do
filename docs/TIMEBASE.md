@@ -85,7 +85,8 @@ reason (`spike/fz1speed/`, PR #8).
 
 `sim_loops`, `Spdcycle`, `Fcycle`, `Scycle`, `CityTime`, `sim_skip`,
 `sim_skips` and `sim_delay` are in the state hash, and
-`tests/STATE_MANIFEST` must keep them. The checksum is taken after every frame, after step 4.
+`tests/STATE_MANIFEST` must keep them. The checksum is taken after every
+frame, after step 4.
 
 ## 2. When frames happen
 
@@ -193,7 +194,9 @@ The 3DO displays at 60 Hz (NTSC), 16.7 ms a display frame. The
 original's frames are 25 ms apart at the default priority, 40 a second.
 Section 3 requires the simulation's frame spacing to stay exactly
 `delay` in virtual time, whatever the display does. Proposed, for the
-owner and STUB_SPEC to decide:
+owner and STUB_SPEC to decide. `docs/STUB_SPEC.md` (sections 2 and 6)
+now settles these: 1, 2 and 4 are taken as proposed, and 3 is replaced by
+the owner's choice to offer all of the original's speeds:
 
 1. **Run sim frames on the virtual clock, show them at 60 Hz.** Keep a
    virtual-time account: each display frame adds 16,667 us of real
@@ -259,9 +262,7 @@ time; there are no golden traces yet.
 
 ## Open items
 
-- The budget dialog's 30-second auto-cancel runs on wall time in the
-  original (section 3). STUB_SPEC has to say whether the port models it
-  (on the virtual clock) or leaves the dialog open, as the headless
-  reference does now.
+- Settled: the budget dialog's 30-second auto-cancel (section 3) is left
+  out, and the dialog waits for the player (STUB_SPEC, section 1).
 - Priority 4's speeds 2 and 3 were not measured (the game's console was
   starved, PR #9). They are machine-bound and not a target.
