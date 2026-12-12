@@ -1,0 +1,78 @@
+# Interface design (M1b)
+
+**Status: proposed.** M1b passes when the owner has seen these screens
+on a CRT and approved them. The layout, colours, font and controls here
+are the proposal.
+
+The pictures are made by `tools/ui/mockups.py`, at 320x240 and in the
+3DO's 15-bit colours, from the original's tiles, icons, strings and
+cities. To make them, with the disc that shows them:
+
+```
+container/run.sh make -C platform/uimock          # ISO and build/uimock/png/*.png
+container/run.sh make -C platform/uimock check    # Opera must match the PC pictures
+```
+
+On the disc, R and L (or right and left) change the screen, and C shows
+the drawing time.
+
+## Rules every screen follows
+
+- **Safe area:** text stays within x 16 to 303 and y 12 to 223. The
+  owner's CRT hides about 6 px at the top, 8 at the left and 12 at the
+  bottom. Panels may run to the screen's edge; text may not. The
+  renderer stops if text leaves the safe area.
+- **Font:** `tools/ui/font.py`, drawn for this port. Capitals are 7 px
+  high, widths are proportional, and upright strokes are 2 px wide,
+  because thin ones fade over composite video.
+- **Words first:** colour helps, but no meaning depends on colour alone.
+- **Original text:** messages, notices, tool names and prices are the
+  original's, errors included (BUG-003). Button hints are new and short.
+
+## Screens
+
+| Picture | Screen |
+| --- | --- |
+| 01 | Title: new city, load, the 8 scenarios, level |
+| 02 | Scenario briefing |
+| 03, 04 | Map with the HUD, and with it hidden |
+| 05 | Map with a message in the bottom bar |
+| 06 | Tools, with the original's 18 icons at full size |
+| 07, 08, 09 | Menu, with options, disasters and speed |
+| 10 | Budget |
+| 11 | Evaluation |
+| 12 | Graphs |
+| 13, 14 | Notices: a disaster, and winning |
+| 15 | Query |
+| 16 | Save, when there is not enough space |
+| 17 | City map |
+
+The funding requests, evaluation figures, save sizes and free space in
+the pictures are invented samples. The date, funds, tax rate, demand,
+map and graph histories come from the original's `kamakura.cty`.
+
+## Controls on the map (proposed)
+
+| Button | Does |
+| --- | --- |
+| D-pad | Moves the cursor; the map scrolls when it nears the edge |
+| A | Uses the tool; hold and move to drag |
+| B | Opens the tools |
+| C | Switches between the normal and the zoomed-out view (M4) |
+| L, R | Previous or next tool, without opening the tools |
+| X | Hides or shows the HUD |
+| P | Opens the menu |
+
+Whether the simulation keeps running under the menu and the other
+screens is a question for `docs/STUB_SPEC.md`, not for this design.
+
+## Questions for the owner
+
+1. Is the font readable on the CRT from where you play?
+2. Do the colours and the dark panels suit the game?
+3. With the HUD hidden, should messages still appear? The proposal is
+   that the bottom bar comes back for a message, then hides again.
+4. Are the controls above right?
+5. Two notices make no sense on a 3DO: 39 asks players to email a city
+   to `micropolis@laptop.org`, and 46 is about an X11 sound server. Keep
+   or reword 39? 46 never needs to appear.
