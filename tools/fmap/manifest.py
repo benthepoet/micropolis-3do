@@ -4,10 +4,14 @@
 every field of SimSprite and SimView, is on exactly one line; what is hashed
 is core state (docs/FUNCTION_MAP.md) and has the size its line gives; tables
 are never written; everything left out has a reason; and the worked examples
-of the hash are right.
+of the hash are right; and ref/patches/headless/statelist.h is the manifest's
+list.
 
 Run in the container, after `make -C ref/build`:
-  python3 tools/fmap/manifest.py [manifest]"""
+  python3 tools/fmap/manifest.py [manifest]
+  python3 tools/fmap/manifest.py list
+                   write ref/patches/headless/statelist.h, the manifest as
+                   C macro calls. The plain check fails if it is out of date"""
 import collections
 import os
 import re
@@ -17,6 +21,7 @@ import sys
 import fmap
 
 MANIFEST = os.path.join(fmap.ROOT, "tests", "STATE_MANIFEST")
+LIST = os.path.join(fmap.ROOT, "ref", "patches", "headless", "statelist.h")
 HEADER = os.path.join(fmap.SRC, "headers", "view.h")
 SIZE = {"u8": 1, "s16": 2, "s32": 4, "f32": 4, "place": 4}
 CTYPE = {"char": "u8", "short": "s16", "int": "s32", "QUAD": "s32"}
@@ -25,6 +30,8 @@ CTYPE = {"char": "u8", "short": "s16", "int": "s32", "QUAD": "s32"}
 def parse(path):
     """{"hash": [(type, name, dims)], "sprite"/"view": [(type, field)],
     "leave": {name: reason}, "table"/"platform": [(file, name)]}"""
+    order = ["hash", "sprite", "view"]
+    at = 0
     m = {"hash": [], "sprite": [], "view": [], "leave": {}, "table": [],
          "platform": [], "vector": [], "errors": []}
     for i, line in enumerate(open(path), 1):
@@ -35,6 +42,10 @@ def parse(path):
         a = re.match(r"^(\w+) (\w+)((?:\[\d+\])*)$", rest)
         if word in ("hash", "sprite", "view") and a and a.group(1) in SIZE \
                 and (word == "hash" or not a.group(3)):
+            if order.index(word) < at:
+                m["errors"].append("line %d: hash lines come first, then "
+                                   "sprite, then view" % i)
+            at = max(at, order.index(word))
             dims = [int(d) for d in re.findall(r"\d+", a.group(3))]
             m[word].append((a.group(1), a.group(2)) +
                            ((dims,) if word == "hash" else ()))
@@ -77,6 +88,31 @@ def checksum(ws):
     return h
 
 
+def statelist(m):
+    """The manifest's hashed state as C macro calls, in its order."""
+    o = ["/* SPDX-License-Identifier: GPL-3.0-or-later",
+         " *",
+         " * Written by tools/fmap/manifest.py from tests/STATE_MANIFEST. Don't",
+         " * edit it: change the manifest and run `manifest.py list`.",
+         " *",
+         " * Include it with the macros you want defined. The rest are empty, and",
+         " * all are undefined again at the end.",
+         " */"]
+    macros = ["ST_VAL(t, n)", "ST_ARR(t, n, a)", "ST_ARR2(t, n, a, b)",
+              "ST_SPRITE(t, f)", "ST_VIEW(t, f)"]
+    for x in macros:
+        o += ["#ifndef " + x.split("(")[0], "#define " + x, "#endif"]
+    o.append("")
+    for ty, n, dims in m["hash"]:
+        o.append("ST_%s(%s)" % (("VAL", "ARR", "ARR2")[len(dims)],
+                                ", ".join([ty, n] + [str(d) for d in dims])))
+    o += ["ST_SPRITE(%s, %s)" % x for x in m["sprite"]]
+    o += ["ST_VIEW(%s, %s)" % x for x in m["view"]]
+    o.append("")
+    o += ["#undef " + x.split("(")[0] for x in macros]
+    return "\n".join(o) + "\n"
+
+
 def fields(name):
     """{field: C type, or "*" for a pointer or an X11 or Tk type}"""
     src = open(HEADER, encoding="latin-1").read()
@@ -94,7 +130,8 @@ def fields(name):
 
 
 def main():
-    m = parse(sys.argv[1] if len(sys.argv) > 1 else MANIFEST)
+    write = sys.argv[1:] == ["list"]
+    m = parse(sys.argv[1] if len(sys.argv) > 1 and not write else MANIFEST)
     sys.argv = sys.argv[:1]
     t, funcs, data, cls, seam, use, gcls = fmap.build()
     bad = list(fmap.errors) + m["errors"]
@@ -162,6 +199,12 @@ def main():
         if have[k] != listed[k]:
             bad.append("%s %s: %d in the source, %d in the manifest"
                        % (k + (have[k], listed[k])))
+    if not bad:
+        if write:
+            open(LIST, "w").write(statelist(m))
+        elif not os.path.exists(LIST) or open(LIST).read() != statelist(m):
+            bad.append("ref/patches/headless/statelist.h is not what the manifest "
+                       "gives: run manifest.py list")
     if bad:
         print("\n".join(bad))
         sys.exit("manifest: %d errors" % len(bad))

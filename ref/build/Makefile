@@ -117,6 +117,8 @@ $(OUT)/tcl/libtcl.o: $(TCL_OBJS)
 $(OUT)/hl/%.o: $(PATCHES)/%.c $(PATCHES)/headless.h $(HARNESS)/mps.h | $(OUT)/hl
 	$(CC) $(PINNED) $(UPDEFS) $(SIM_INC) -I$(HARNESS) -Wall -c $< -o $@
 
+$(OUT)/hl/statehash.o: $(PATCHES)/statelist.h
+
 $(OUT)/hn/%.o: $(HARNESS)/%.c $(HARNESS)/mps.h | $(OUT)/hn
 	$(CC) $(PINNED) -std=c89 -pedantic -Wall -Wextra -Werror -c $< -o $@
 

@@ -48,4 +48,10 @@ plant "a view field of the wrong type" 's/^view s32 skip$/view s16 skip/' \
   "view.skip: the manifest says s16, the source int"
 plant "a wrong worked example" 's/^vector s16 -2 5 7/vector s16 -2 7 5/' \
   "vector s16 -2 7 5 hashes to"
+plant "a change to the list not written to statelist.h" \
+  's/^hash s32 sim_loops$//; s/^hash s16 Spdcycle$/&\nhash s32 sim_loops/' \
+  "statelist.h is not what the manifest"
+plant "a hash line after the sprites" \
+  's/^hash s32 sim_loops$//; s/^view s32 visible$/&\nhash s32 sim_loops/' \
+  "hash lines come first"
 exit $bad

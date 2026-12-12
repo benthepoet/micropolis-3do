@@ -38,10 +38,10 @@ reference's variable names, with indices as `[x][y]` for maps, `[i]` for
 arrays, and `sprite[k].` before a sprite's fields. The last line is the
 state hash, which equals the `F` line's for frame N.
 
-Until `tests/STATE_MANIFEST` exists, the list is `refsim`'s provisional
-M0a hash (`ref/patches/headless/statehash.c`, checksum format 0). The
-port's dump must use the same names and order, so the manifest will
-define both.
+`tests/STATE_MANIFEST` defines the list (checksum format 1). `sprites` is
+the number of sprites, and the two views' fields start with `editor.` and
+`map.`. A `place` is written as its number. The port's dump must use the
+same names and order.
 
 ## Dump tool
 

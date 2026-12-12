@@ -84,9 +84,8 @@ reason (`spike/fz1speed/`, PR #8).
 ### Hashed counters
 
 `sim_loops`, `Spdcycle`, `Fcycle`, `Scycle`, `CityTime`, `sim_skip`,
-`sim_skips` and `sim_delay` are in the provisional state hash
-(`ref/patches/headless/statehash.c`), and M0b's `tests/STATE_MANIFEST`
-must keep them. The checksum is taken after every frame, after step 4.
+`sim_skips` and `sim_delay` are in the state hash, and
+`tests/STATE_MANIFEST` must keep them. The checksum is taken after every frame, after step 4.
 
 ## 2. When frames happen
 

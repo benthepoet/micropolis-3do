@@ -686,7 +686,7 @@ int main(int argc, char **argv)
     printf("# micropolis-result 1\n");
     printf("# script %s sha256 %s\n", scr.name, sha);
     printf("# runner refsim\n");
-    printf("# checksum-format 0\n");
+    printf("# checksum-format 1\n");
     strcpy(editor_view, "");
     if (Tcl_GlobalEval(tk_mainInterp, "HeadlessEditorView") == TCL_OK) {
       strncat(editor_view, tk_mainInterp->result, sizeof editor_view - 1);

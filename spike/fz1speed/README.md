@@ -14,7 +14,7 @@ container/run.sh make -C spike/fz1speed       # build/fz1speed/micropolis-speedt
 ```
 
 The build is reproducible: two clean builds give the same ISO, sha256
-`640f598d74939ebb51a1d0c3116ee90bbc6e5e6383f63820854d84189cdeff47`.
+`1c6621e87dd52748bd45f5c047d0c87b96851473fa498aae362481415ec83c87`.
 
 ## What it does
 
@@ -90,7 +90,7 @@ inside the title-safe area, and PR #11 fixed the reference's 50 ms rest.
 That fix changed the simulation (both the Norcroft build and the gcc
 reference use the same patch layer), so the hashes below are from the
 old reference: the current ISO expects Kobe `38400 71432 50409
-e5dd3685` and Scenario 1 `22272 1394 15030 9ed7e2f6`. The timings are
+680a8e20` and Scenario 1 `22272 1394 15030 f000e8d1`. The timings are
 of the same code, apart from a few frames' rest.
 PORT_PLAN grades on the FZ-1 only; these show the test works and where
 the time goes.
