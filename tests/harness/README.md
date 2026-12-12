@@ -9,6 +9,7 @@ path (CLAUDE.md), so changes go through a reference PR.
 | `mps_test.c`, `Makefile` | The parser's unit test, native and `-m32`: `make -C tests/harness test`. |
 | `golden.sh` | Golden traces: `verify` (Tier 1) and `generate` (CI only). See `tests/golden/CHANGELOG.md`. |
 | `firstdiff.py` | The dump tool. |
+| `dialogs.py` | Checks `refsim`'s budget, scenario end and auto-goto against `docs/STUB_SPEC.md` (Tier 1). |
 | `plant.sh` | The dump tool's test, against a planted difference (Tier 1). |
 
 ## Runner flags

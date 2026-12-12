@@ -87,6 +87,7 @@ once. Their order is free.
 | `priority <0-4>` | The Priority menu's entry (section 4). |
 | `speed <0-3>` | `SetSpeedTime` (section 4). |
 | `option <name> <0|1>` | One line for each of the eight options `UISetOptions` reports (`micropolis.tcl:2729`): `autobudget`, `autogoto`, `autobulldoze`, `disasters`, `sound`, `animation`, `messages`, `notices`. All eight are required. |
+| `answer budget <continue|cancel>` | Optional. Answers every budget that a frame's events leave open (section 4). |
 
 `start` picks one of the three start paths. `refsim -r` runs all three.
 
@@ -170,21 +171,29 @@ and how the port queues it, is for `docs/FUNCTION_MAP.md` and
 | Event | UI procedure |
 | --- | --- |
 | `tax <0-20>` | `SetTaxRate`, the head window's tax slider (`whead.tcl:525`) |
-| `fund road <0-100>` | Reserved: `BudgetSetRoadFund` |
-| `fund fire <0-100>` | Reserved: `BudgetSetFireFund` |
-| `fund police <0-100>` | Reserved: `BudgetSetPoliceFund` |
-| `budget continue` | Reserved: `BudgetContinue` |
-| `budget reset` | Reserved: `BudgetReset` |
-| `budget cancel` | Reserved: `BudgetCancel` |
+| `budget open` | The menu's Budget entry, `UIShowBudgetAndWait` (`whead.tcl:365`) |
+| `fund road <0-100>` | `BudgetSetRoadFund`, one step of the slider |
+| `fund fire <0-100>` | `BudgetSetFireFund` |
+| `fund police <0-100>` | `BudgetSetPoliceFund` |
+| `budget continue` | `BudgetContinue` |
+| `budget reset` | `BudgetReset`; the budget stays open |
+| `budget cancel` | `BudgetCancel` |
 
-`budget` answers the budget dialog. When and how the dialog opens and
-waits headless is the stub spec's choice (`UIShowBudgetAndWait`, and its
-budget timer `micropolis.tcl:1606-1676`, which runs on real time). The
-fund sliders exist only in the budget window, and each one restarts that
-timer through `ChangeBudget` (`micropolis.tcl:1568-1584`, `1825-1831`).
-`docs/STUB_SPEC.md` (section 12) defines them. Until the reference PR that
-adds them, `fund` and `budget` events are reserved: the parser rejects them, and a script that reaches
-the dialog stops (section 6).
+The budget opens from the menu, or by itself once a year when auto-budget
+is off or there isn't enough money. The simulation is paused until
+`budget continue` or `budget cancel` (`docs/STUB_SPEC.md`, section 3).
+There is no 30-second timer.
+
+- `fund` and the three answers need the budget open.
+- While it is open, only those, `tax` and `option autobudget` may run.
+- Breaking either rule is a script error when the event runs.
+- No frame runs while it is open, so the answer carries the frame that
+  opened it: the last `F` line of a run without an answer, or one more
+  than the number beside `UIShowBudgetAndWait` in the call-log file,
+  which counts finished frames.
+
+A standing answer in the header (section 3) closes any budget that the
+events at a frame leave open. It runs after them.
 
 ### Settings and disasters
 
@@ -256,6 +265,10 @@ E <frames run> <chain> <end reason>
   `tests/STATE_MANIFEST` lists, in canonical big-endian form
   (PORT_PLAN, "State checksum and call log"). The call-log hash covers
   every logged UI call since the start.
+- One call is left out of the log: `UIDidStopPan`, which the original makes
+  when its camera stops gliding to a message's place. It only plays a
+  sound, and the port's camera belongs to the platform
+  (`docs/FUNCTION_MAP.md`, `HandleAutoGoto`).
 - Checksum format 1 is the hash `tests/STATE_MANIFEST` defines. Format 0
   was `refsim`'s provisional M0a hash, which also folded in the call-log
   hash.
@@ -284,25 +297,23 @@ changes (`tests/golden/CHANGELOG.md`).
 
 A run stops early, and writes `E ... stopped <why>`, when:
 
-- the simulation waits on UI that the script has no answer for, or is
-  paused with no events left: `stopped no-pending-events`;
+- the simulation waits on UI that the script has no answer for (the
+  budget, or a lost scenario, which never has one), or is paused with no
+  events left: `stopped no-pending-events`;
 - an event is invalid at the point it runs (a tool outside the view, an
-  event after a pause with no `resume`): `stopped script-error line N:
-  why`;
+  event after a pause with no `resume`, a budget event with no budget
+  open, anything after losing): `stopped script-error line N: why`;
 - the 3DO build catches an assert or a crash. It also shows the script,
   frame and failing check on screen (PORT_PLAN, "Crash display").
 
 A stop is a result like any other: it matches only if the reference
 stopped at the same frame for the same reason.
 
-## 7. Settled by the stub spec, not yet built
+## 7. Settled by the stub spec
 
 `docs/STUB_SPEC.md` settles what this section used to list:
 
 - `Kick()` and its single queued `sim_update()`: section 2.
-- The `fund` and `budget` events, with a new `budget open` and a header
-  line `answer budget`: section 12. The parser still rejects them until
-  the reference PR that adds them.
 - The end of a scenario and the period after it: section 4.
 - What the port logs for `UIStartMicropolis`: section 10. Every reference
   run uses `-H ref/micropolis-activity` from the root of its tree

@@ -12,12 +12,13 @@
 #
 # Each mirrored proc names its source in res/micropolis.tcl. Any
 # difference from the original is marked HEADLESS with the reason.
-# docs/STUB_SPEC.md (M0b) takes over as the owner-signed spec.
+# docs/STUB_SPEC.md is the owner-signed spec for these choices.
 #
 # Supported start paths: scenario (-s), load city (-l), generate (-g).
-# Not yet: the splash/scenario picker (Startup 0), the budget dialog's
-# answers, and end-of-scenario choices. Those pause the simulation and
-# the driver stops with "waiting on UI".
+# A script answers the budget dialog (`budget` events). Losing a scenario
+# has no answer: the simulation stays paused and the run stops there
+# (STUB_SPEC, section 4). Not supported: the splash screen and scenario
+# picker (Startup 0), which the port replaces (STUB_SPEC, section 5).
 
 # Anything not mirrored is a pure UI command.
 proc unknown {args} {
@@ -35,6 +36,8 @@ set MapHistory {}
 set Pause 0
 set MapHistoryNum -1
 set OldBudget 0
+set BudgetsVisible 0
+set HeadlessLost 0
 set HeadWindows {}
 set EditorWindows {}
 set MapWindows {}
@@ -488,10 +491,26 @@ proc UIDidGenerateNewCity {} {
 }
 
 # micropolis.tcl: UIAutoGoto. Editors are created with AutoGoto 0
-# (weditor.tcl:521), so no editor takes the goal and `sim UpdateMaps`
-# is not called.
+# (weditor.tcl:521), so this does nothing until `option autogoto 1`.
+# `sim UpdateMaps` is what changes the simulation. AutoGoal only sends the
+# camera gliding, which changes nothing that is hashed.
 proc UIAutoGoto {x y {except {}}} {
-  return
+  global EditorWindows
+  set didOne 0
+  set x [expr "$x * 16 + 8"]
+  set y [expr "$y * 16 + 8"]
+  foreach win $EditorWindows {
+    if {"$win" != "$except"} {
+      set view [WindowLink $win.view]
+      if {[$view AutoGoto]} {
+        set didOne 1
+        $view AutoGoal $x $y
+      }
+    }
+  }
+  if {$didOne} {
+    sim UpdateMaps
+  }
 }
 
 # micropolis.tcl: DropFireBombs, FireBomb. `after` uses the virtual clock.
@@ -506,8 +525,11 @@ proc FireBomb {} {
   sim FireBomb
 }
 
-# micropolis.tcl: UIShowBudgetAndWait. The `sim` calls are mirrored; the
-# dialog's answer is not modelled yet, so the simulation stays paused.
+# micropolis.tcl: UIShowBudgetAndWait. The simulation stays paused until a
+# script event or the header's standing answer runs BudgetContinue or
+# BudgetCancel. HEADLESS (STUB_SPEC, section 3): ShowBudgets creates no
+# window, so only its BudgetsVisible is kept. There is no 30-second timer
+# and no vote.
 proc UIShowBudgetAndWait {} {
   global OldBudget BudgetRoadFund BudgetFireFund BudgetPoliceFund BudgetTaxRate
   if {$OldBudget == 0} {
@@ -517,14 +539,92 @@ proc UIShowBudgetAndWait {} {
     set BudgetTaxRate [sim TaxRate]
     set OldBudget 1
   }
+  ShowBudgets
+  UISetMessage "Pausing to set the budget ..."
   sim Pause
+  MakeRunningSound
   sim UpdateBudget
   sim UpdateBudgetWindow
 }
 
-# micropolis.tcl: UILoseGame. The question dialog is not modelled; the
-# simulation stays paused.
+# micropolis.tcl: ShowBudgets, WithdrawBudgets. driver.c reads
+# BudgetsVisible to know whether the dialog is open.
+proc ShowBudgets {} {
+  global BudgetsVisible
+  set BudgetsVisible 1
+}
+
+proc WithdrawBudgets {} {
+  global BudgetsVisible
+  set BudgetsVisible 0
+}
+
+# micropolis.tcl: BudgetContinue, BudgetReset, BudgetCancel.
+# UISetMessage is a Tcl call here, so its text is not in the call log.
+proc BudgetContinue {{win ""}} {
+  global OldBudget BudgetRoadFund BudgetFireFund BudgetPoliceFund BudgetTaxRate
+  set OldBudget 0
+  if {([sim RoadFund] != $BudgetRoadFund) ||
+      ([sim FireFund] != $BudgetFireFund) ||
+      ([sim PoliceFund] != $BudgetPoliceFund) ||
+      ([sim TaxRate] != $BudgetTaxRate)} {
+    UISetMessage "The budget was changed."
+  } else {
+    UISetMessage "The budget wasn't changed."
+  }
+  WithdrawBudgets
+  sim Resume
+  MakeRunningSound
+}
+
+# HEADLESS: the original compares the values first, only to choose whether
+# to play a sound for several players.
+proc BudgetReset {{win ""}} {
+  global OldBudget BudgetRoadFund BudgetFireFund BudgetPoliceFund BudgetTaxRate
+  UISetMessage "The budget was reset."
+  sim RoadFund $BudgetRoadFund
+  sim FireFund $BudgetFireFund
+  sim PoliceFund $BudgetPoliceFund
+  sim TaxRate $BudgetTaxRate
+  set OldBudget 0
+  ChangeBudget
+}
+
+proc BudgetCancel {{win ""}} {
+  BudgetReset
+  WithdrawBudgets
+  sim Resume
+  MakeRunningSound
+}
+
+# micropolis.tcl: BudgetSetRoadFund, BudgetSetFireFund,
+# BudgetSetPoliceFund, ChangeBudget (restarts the vote and the timer, which
+# are left out).
+proc BudgetSetRoadFund {percent} {
+  sim RoadFund $percent
+  ChangeBudget
+}
+
+proc BudgetSetFireFund {percent} {
+  sim FireFund $percent
+  ChangeBudget
+}
+
+proc BudgetSetPoliceFund {percent} {
+  sim PoliceFund $percent
+  ChangeBudget
+}
+
+proc ChangeBudget {} {
+  return
+}
+
+# micropolis.tcl: UILoseGame. The question's one answer leaves the game
+# (STUB_SPEC, section 4), so the simulation stays paused. HEADLESS:
+# HeadlessLost tells driver.c to allow no more events.
 proc UILoseGame {} {
+  global HeadlessLost
+  set HeadlessLost 1
   sim Pause
 }
 
@@ -784,6 +884,25 @@ proc HeadlessDisaster {name} {
     earthquake { sim MakeEarthquake } \
     monster    { UIMakeMonster } \
     default    { error "HeadlessDisaster: unknown disaster $name" }
+}
+
+# Budget sliders, the menu's Budget entry (whead.tcl:365) and the budget
+# window's buttons.
+proc HeadlessFund {name percent} {
+  case $name in \
+    road    { BudgetSetRoadFund $percent } \
+    fire    { BudgetSetFireFund $percent } \
+    police  { BudgetSetPoliceFund $percent } \
+    default { error "HeadlessFund: unknown fund $name" }
+}
+
+proc HeadlessBudget {action} {
+  case $action in \
+    open     { UIShowBudgetAndWait } \
+    continue { BudgetContinue } \
+    reset    { BudgetReset } \
+    cancel   { BudgetCancel } \
+    default  { error "HeadlessBudget: unknown action $action" }
 }
 
 # The editor view's widget path, for driver.c.

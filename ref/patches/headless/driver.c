@@ -64,10 +64,16 @@ void hl_fatal(char *msg)
   exit(2);
 }
 
-/* Called for every Tcl_Eval the game makes (see tk_events.c). */
+/* Called for every Tcl_Eval the game makes (see tk_events.c).
+   UIDidStopPan is left out: it says the editor's camera has finished
+   gliding (HandleAutoGoto), and only plays a sound. FUNCTION_MAP gives
+   the camera to the platform, so the port's core never makes this call. */
 void hl_calllog(char *cmd)
 {
   static const unsigned char nl = '\n';
+  static const char stop_pan[] = "UIDidStopPan ";
+
+  if (strncmp(cmd, stop_pan, sizeof stop_pan - 1) == 0) return;
   hl_calllog_hash = hl_hash_bytes(hl_calllog_hash,
                                   (const unsigned char *)cmd,
                                   (unsigned long)strlen(cmd));
@@ -400,10 +406,47 @@ static int view_xy(MpsEvent *e, int *vx, int *vy)
   return 0;
 }
 
+/* A 0/1 flag headless.tcl keeps. */
+static int tcl_flag(char *name)
+{
+  char *v = Tcl_GetVar(tk_mainInterp, name, TCL_GLOBAL_ONLY);
+  if (v == NULL) hl_fatal("headless.tcl flag missing");
+  return strcmp(v, "0") != 0;
+}
+
+/* STUB_SPEC, sections 4 and 12: while the budget is open, only its own
+   controls work; its sliders and answers need it open; and nothing
+   follows a lost game. Returns -1, with stop_why set, if e breaks that. */
+static int check_dialogs(MpsEvent *e)
+{
+  int open = tcl_flag("BudgetsVisible");
+  int needs_open = e->kind == MPS_EV_FUND ||
+                   (e->kind == MPS_EV_BUDGET && e->a != MPS_BUD_OPEN);
+  int allowed = needs_open || e->kind == MPS_EV_TAX ||
+                (e->kind == MPS_EV_OPTION && e->a == MPS_OPT_AUTOBUDGET);
+
+  if (tcl_flag("HeadlessLost")) {
+    sprintf(stop_why, "script-error line %d: event after losing", e->line);
+    return -1;
+  }
+  if (needs_open && !open) {
+    sprintf(stop_why, "script-error line %d: the budget is not open",
+            e->line);
+    return -1;
+  }
+  if (open && !allowed) {
+    sprintf(stop_why, "script-error line %d: the budget is open", e->line);
+    return -1;
+  }
+  return 0;
+}
+
 static int run_event(MpsEvent *e)
 {
   char cmd[512];
   int vx, vy;
+
+  if (check_dialogs(e)) return -1;
 
   switch (e->kind) {
   case MPS_EV_TOOL:
@@ -429,6 +472,12 @@ static int run_event(MpsEvent *e)
     break;
   case MPS_EV_TAX:
     sprintf(cmd, "SetTaxRate %ld", e->a);
+    break;
+  case MPS_EV_FUND:
+    sprintf(cmd, "HeadlessFund %s %ld", mps_fund_name((int)e->a), e->b);
+    break;
+  case MPS_EV_BUDGET:
+    sprintf(cmd, "HeadlessBudget %s", mps_budget_name((int)e->a));
     break;
   case MPS_EV_PRIORITY:
     sprintf(cmd, "HeadlessPriority %ld", e->a);
@@ -484,12 +533,21 @@ static int run_header_settings(void)
   return 0;
 }
 
-/* Runs the events at this frame boundary. Returns -1 to stop. */
+/* Runs the events at this frame boundary, then the header's standing
+   answer if they left the budget open. Returns -1 to stop. */
 static int run_events(long frame)
 {
   while (next_ev < scr.nev && scr.ev[next_ev].frame == frame) {
     if (run_event(&scr.ev[next_ev])) return -1;
     next_ev++;
+  }
+  if (scr.answer != MPS_BUD_NONE && tcl_flag("BudgetsVisible")) {
+    MpsEvent e;
+    memset(&e, 0, sizeof e);
+    e.kind = MPS_EV_BUDGET;
+    e.a = scr.answer;
+    e.line = scr.answer_line;
+    if (run_event(&e)) return -1;
   }
   if (SimSpeed == 0 && next_ev < scr.nev) {
     sprintf(stop_why, "script-error line %d: event after a pause with "

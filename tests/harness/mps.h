@@ -36,12 +36,26 @@
 #define MPS_EV_DRAG      5
 #define MPS_EV_UP        6
 #define MPS_EV_TAX       7   /* a = 0-20 */
+#define MPS_EV_FUND      8   /* a = MPS_FUND_*, b = 0-100 */
 #define MPS_EV_PRIORITY  9   /* a = 0-4 */
 #define MPS_EV_SPEED    10   /* a = 0-3 */
 #define MPS_EV_PAUSE    11
 #define MPS_EV_RESUME   12
 #define MPS_EV_OPTION   13   /* a = MPS_OPT_*, b = 0 or 1 */
 #define MPS_EV_DISASTER 14   /* a = MPS_DIS_* */
+
+#define MPS_EV_BUDGET   15   /* a = MPS_BUD_* */
+
+/* Budget window sliders (event `fund`) and answers (event `budget`). */
+#define MPS_FUND_ROAD      0
+#define MPS_FUND_FIRE      1
+#define MPS_FUND_POLICE    2
+
+#define MPS_BUD_NONE       0   /* header: no standing answer */
+#define MPS_BUD_OPEN       1   /* the menu's Budget entry */
+#define MPS_BUD_CONTINUE   2
+#define MPS_BUD_RESET      3
+#define MPS_BUD_CANCEL     4
 
 #define MPS_DIS_FIRE       0
 #define MPS_DIS_FLOOD      1
@@ -73,6 +87,8 @@ typedef struct MpsScript {
   int priority;
   int speed;
   int opt[MPS_NOPTS];
+  int answer;               /* MPS_BUD_NONE, _CONTINUE or _CANCEL */
+  int answer_line;          /* its source line */
   MpsEvent *ev;             /* nev events, frame order */
   long nev;
   char err[MPS_ERR_MAX + 1];  /* set when mps_parse fails */
@@ -88,6 +104,8 @@ void mps_free(MpsScript *s);
 const char *mps_tool_name(int state);
 const char *mps_opt_name(int opt);
 const char *mps_disaster_name(int d);
+const char *mps_fund_name(int f);
+const char *mps_budget_name(int b);
 
 /* FNV-1a, 32 bits: the hash the reference's state hash and call log use
    (ref/patches/headless/statehash.c, hl_hash_bytes). */
