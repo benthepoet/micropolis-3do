@@ -39,3 +39,11 @@ order: merge it, tag a `main` commit that has it, and regenerate.
 - Scripts: 3
 - Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49022321386
 - Reason: The reference mirrors UINewGame and MonsterSpeed (PR #29): UINewGame's calls change the call log, which every hash covers
+
+## 2026-12-12 ref-3
+
+- Commit: `32fed09176b3abcf69b0f1ff3f3180cdc586660b`
+- Checksum format: 1
+- Scripts: 3
+- Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49031247075
+- Reason: The reference writes checksum format 1, as tests/STATE_MANIFEST defines it (PR #33)
