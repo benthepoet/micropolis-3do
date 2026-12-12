@@ -21,14 +21,16 @@ the drawing time.
 - **Safe area:** text stays within x 16 to 295 and y 12 to 223. The
   owner's CRT hides about 6 px at the top, 8 to 10 at the left, 12 at
   the bottom and 18 at the right. The right was first taken to be like
-  the left, until the FZ-1 cut off a price that ended at x 303. Panels may run to the screen's edge; text may not. The
-  renderer stops if text leaves the safe area.
+  the left, until the FZ-1 cut off a price that ended at x 303. Panels
+  may run to the screen's edge; text may not. The renderer stops if text
+  leaves the safe area.
 - **Font:** `tools/ui/font.py`, drawn for this port. Capitals are 7 px
   high, widths are proportional, and upright strokes are 2 px wide,
   because thin ones fade over composite video.
 - **Words first:** colour helps, but no meaning depends on colour alone.
 - **Original text:** messages, notices, tool names and prices are the
-  original's, errors included (BUG-003). Button hints are new and short.
+  original's, errors included (BUG-003), except notice 39 (question 6).
+  Button hints are new and short.
 
 ## Screens
 
@@ -62,7 +64,9 @@ full notice and the licence terms still need a screen of their own
 ("About"), which isn't drawn yet. The city could scroll slowly behind
 the logo, but that's not decided and its cost isn't measured.
 
-## Controls on the map (proposed)
+## Controls on the map
+
+Agreed by the owner on 2026-12-12.
 
 | Button | Does |
 | --- | --- |
@@ -114,15 +118,21 @@ time-slicing design before M2 (`docs/DRAWING.md`, section 4).
 
 ## Questions for the owner
 
-1. Is the font readable on the CRT from where you play?
-2. Do the colours and the dark panels suit the game?
+1. Is the font readable on the CRT from where you play? **Yes, "very
+   readable"** (owner, 2026-12-12).
+2. Do the colours and the dark panels suit the game? **The owner likes
+   the design** (2026-12-12).
 3. Solid HUD bars (03), or see-through ones (03b, 03c)? **The owner
    prefers 1/4 (03b)**, if its cost on the FZ-1 is acceptable. Mixing
    isn't; the darkened palette is waiting for its FZ-1 run. See "Cost
    of the see-through HUD".
-4. With the HUD hidden, should messages still appear? The proposal is
-   that the bottom bar comes back for a message, then hides again.
-5. Are the controls above right?
+4. With the HUD hidden, should messages still appear? **Yes** (owner,
+   2026-12-12): the bottom bar comes back for a message, then hides
+   again.
+5. Are the controls above right? **Yes** (owner, 2026-12-12).
 6. Two notices make no sense on a 3DO: 39 asks players to email a city
-   to `micropolis@laptop.org`, and 46 is about an X11 sound server. Keep
-   or reword 39? 46 never needs to appear.
+   to `micropolis@laptop.org`, and 46 is about an X11 sound server.
+   **Reword 39** (owner, 2026-12-12); 46 never needs to appear. Only
+   39's second paragraph changes. Proposed: "Few mayors ever get this
+   far. Save your city to remember it by." The notice still appears
+   when the original's does.
