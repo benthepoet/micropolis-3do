@@ -16,6 +16,7 @@ never uploaded anywhere.
 | Tier 2 | `make -C tools/emu scriptcheck` | a test script run on the 3DO test-mode disc in Opera gives a result file different from the PC reference's, or the crash display misreports its two planted failures |
 | Tier 2 | `make -C platform/m1 fbcheck` | the M1 map view, in Opera, differs from `tools/m1/render.py` at any of its 5 check positions |
 | Tier 2 | `make -C platform/uimock check` | an original string does not fit its screen in the interface mockups, or a mockup shown on the 3DO, in Opera, differs from the PC picture |
+| Tier 2 | `make -C spike/hudblend check` | the HUD drawn by the cel engine over the map, solid or see-through, in Opera, differs from the PC picture |
 
 Each check runs the same way locally, through `container/run.sh`.
 

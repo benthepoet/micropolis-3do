@@ -81,8 +81,8 @@ class Screen:
 
     def glass(self, x, y, w, h, c, eighths):
         """A see-through panel: the picture at eighths/8 plus the panel
-        colour at the rest, each channel rounded down. The cel engine's
-        pixel processor can do this: frame buffer x n/8 plus a cel."""
+        colour at the rest, each channel rounded down. At 2/8 the cel
+        engine gives exactly this picture in Opera (spike/hudblend)."""
         for j in range(y, y + h):
             for i in range(x, x + w):
                 p = self.px[j][i]

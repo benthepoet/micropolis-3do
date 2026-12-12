@@ -67,13 +67,40 @@ map and graph histories come from the original's `kamakura.cty`.
 Whether the simulation keeps running under the menu and the other
 screens is a question for `docs/STUB_SPEC.md`, not for this design.
 
+## Cost of the see-through HUD
+
+`spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under
+each version and times the drawing. In Opera:
+
+| HUD | Average | Worst |
+| --- | --- | --- |
+| None | 11.7 ms | 12.0 ms |
+| Solid bars over the whole map | 14.3 ms | 14.6 ms |
+| Solid bars, tiles wholly behind them left out | 12.8 ms | 13.6 ms |
+| 1/4 see-through bars | 14.2 ms | 14.5 ms |
+
+No version missed a frame, and each one equals its PC picture exactly.
+The bars are one 16-bit cel each; bit 15 of a pixel picks "draw as is"
+(text, lines) or "add 1/4 of the screen" (background), so every pixel is
+drawn once.
+
+Against the best solid version, see-through bars cost 1.4 ms a frame on
+average and 1.0 ms in the worst frame. **This is not proven on the FZ-1.**
+Mixing makes the hardware read the screen back, and Opera may not charge
+for that: it gives solid and see-through bars almost the same time. The
+disc shows the same table on the FZ-1.
+
+Whatever the HUD, the map alone takes most of a 16.7 ms frame while
+scrolling, and the simulation needs time too. That belongs to the
+time-slicing design before M2 (`docs/DRAWING.md`, section 4).
+
 ## Questions for the owner
 
 1. Is the font readable on the CRT from where you play?
 2. Do the colours and the dark panels suit the game?
-3. Solid HUD bars (03), or see-through ones (03b, 03c)? The cel engine
-   can mix in hardware, but see-through bars must be mixed again every
-   frame the map moves under them. The cost is not measured yet.
+3. Solid HUD bars (03), or see-through ones (03b, 03c)? **The owner
+   prefers 1/4 (03b)**, if its cost on the FZ-1 is acceptable. See "Cost
+   of the see-through HUD".
 4. With the HUD hidden, should messages still appear? The proposal is
    that the bottom bar comes back for a message, then hides again.
 5. Are the controls above right?
