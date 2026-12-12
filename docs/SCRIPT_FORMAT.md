@@ -265,10 +265,11 @@ E <frames run> <chain> <end reason>
   `tests/STATE_MANIFEST` lists, in canonical big-endian form
   (PORT_PLAN, "State checksum and call log"). The call-log hash covers
   every logged UI call since the start.
-- One call is left out of the log: `UIDidStopPan`, which the original makes
-  when its camera stops gliding to a message's place. It only plays a
-  sound, and the port's camera belongs to the platform
-  (`docs/FUNCTION_MAP.md`, `HandleAutoGoto`).
+- One call of the original's never appears in the log: `UIDidStopPan`,
+  made when the camera stops gliding to a message's place. The camera
+  belongs to the platform, so the reference doesn't glide, and auto-goto
+  never moves the view a script's tools work in (`docs/STUB_SPEC.md`,
+  section 7).
 - Checksum format 1 is the hash `tests/STATE_MANIFEST` defines. Format 0
   was `refsim`'s provisional M0a hash, which also folded in the call-log
   hash.

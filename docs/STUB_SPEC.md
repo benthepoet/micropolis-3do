@@ -270,8 +270,8 @@ menu's Auto-Goto entry sets the editor's. So `UIAutoGoto x y` does this:
 - If it is off: nothing.
 
 The original's camera glides there and calls `UIDidStopPan` when it stops,
-which plays a skid sound. That call comes from the camera, not the core, so
-it is left out of the call log, in the reference too.
+which plays a skid sound. That call comes from the camera, not the core.
+The reference's camera doesn't glide, so the call is never in the log.
 
 **Multiplayer, voting, chalk sharing, `DoPendTool`** and the overlay for
 pending tools are left out. The game has one player, and `sim Players` is
@@ -377,7 +377,7 @@ checks it in CI.
    turns it on, and then the original updates the maps. `smoke-city` has
    the option on until frame 600, so its golden trace changes. The other
    two scripts' traces don't.
-2. `UIDidStopPan` is left out of the call log (section 7).
+2. The camera's glide, and so `UIDidStopPan`, is left out (section 7).
 3. The `fund` and `budget` events and the `answer budget` header line work,
    in `mps.c`, `driver.c` and `headless.tcl`. After `UILoseGame`, any event
    is a script error.

@@ -111,6 +111,20 @@ def main():
     ends("yearly budget, answered", a, "%d done" % n)
     check("standing answer equals the event", b, a)
 
+    # Auto-budget on, but Bern runs out of money: the original turns it
+    # off, says so, and opens the budget.
+    e, _, _ = run("broke", header("broke", 8000, "scenario 4"))
+    at = int(e.split()[1])
+    ends("short of money, no answer", e,
+         "%d stopped no-pending-events" % at)
+    e, v, calls = run("broke-answer", header(
+        "broke-answer", at + 100, "scenario 4",
+        extra="answer budget continue\n"), at + 1)
+    ends("short of money, answered", e, "%d done" % (at + 100))
+    check("auto-budget was turned off", v["autoBudget"], "0")
+    check("the budget opened once at that frame",
+          frames_of(calls, "UISetSpeed 0").count(at), 1)
+
     # Funding is read back truncated, so each untouched cancel lowers it.
     t = ("@100 budget open\n@100 fund fire 71\n@100 tax 9\n"
          "@100 budget continue\n")
@@ -148,7 +162,7 @@ def main():
             ("open-twice", "@100 budget open\n@100 budget open\n", 18,
              "the budget is open"),
             ("open-later", "@100 budget open\n@101 tax 3\n", 18,
-             "event after a pause with no resume")):
+             "event after a budget with no answer")):
         e, _, _ = run(name, header(name, 200) + ev)
         ends(name, e, "100 stopped script-error line %d: %s" % (line, why))
 
@@ -169,8 +183,8 @@ def main():
     ends("winning plays on", e, "6000 done")
 
     # Auto-goto: with the editor's switch on, the call also updates the
-    # maps, which queues a screen update (UpdateDelayed). The camera's own
-    # UIDidStopPan is not logged.
+    # maps, which queues a screen update (UpdateDelayed). The camera doesn't
+    # glide, so it never reports stopping.
     fire = "@50 disaster fire\n"
     _, _, calls = run("goto", header("goto", 200, "scenario 5") + fire)
     frame = frames_of(calls, "UIAutoGoto")[0] - 1     # from sim_update()

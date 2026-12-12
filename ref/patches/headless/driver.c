@@ -64,16 +64,10 @@ void hl_fatal(char *msg)
   exit(2);
 }
 
-/* Called for every Tcl_Eval the game makes (see tk_events.c).
-   UIDidStopPan is left out: it says the editor's camera has finished
-   gliding (HandleAutoGoto), and only plays a sound. FUNCTION_MAP gives
-   the camera to the platform, so the port's core never makes this call. */
+/* Called for every Tcl_Eval the game makes (see tk_events.c). */
 void hl_calllog(char *cmd)
 {
   static const unsigned char nl = '\n';
-  static const char stop_pan[] = "UIDidStopPan ";
-
-  if (strncmp(cmd, stop_pan, sizeof stop_pan - 1) == 0) return;
   hl_calllog_hash = hl_hash_bytes(hl_calllog_hash,
                                   (const unsigned char *)cmd,
                                   (unsigned long)strlen(cmd));
@@ -550,8 +544,10 @@ static int run_events(long frame)
     if (run_event(&e)) return -1;
   }
   if (SimSpeed == 0 && next_ev < scr.nev) {
-    sprintf(stop_why, "script-error line %d: event after a pause with "
-            "no resume", scr.ev[next_ev].line);
+    sprintf(stop_why, "script-error line %d: event after %s",
+            scr.ev[next_ev].line,
+            tcl_flag("BudgetsVisible") ? "a budget with no answer"
+                                       : "a pause with no resume");
     return -1;
   }
   return 0;

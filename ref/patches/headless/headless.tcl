@@ -492,19 +492,19 @@ proc UIDidGenerateNewCity {} {
 
 # micropolis.tcl: UIAutoGoto. Editors are created with AutoGoto 0
 # (weditor.tcl:521), so this does nothing until `option autogoto 1`.
-# `sim UpdateMaps` is what changes the simulation. AutoGoal only sends the
-# camera gliding, which changes nothing that is hashed.
+# HEADLESS: `$view AutoGoal $x $y` is left out. It sends the editor's
+# camera gliding to the tile (HandleAutoGoto), and the camera belongs to
+# the platform (FUNCTION_MAP; STUB_SPEC, section 7). Nothing hashed
+# depends on it. The view stays where the script put it, and the camera's
+# own UIDidStopPan is never called.
 proc UIAutoGoto {x y {except {}}} {
   global EditorWindows
   set didOne 0
-  set x [expr "$x * 16 + 8"]
-  set y [expr "$y * 16 + 8"]
   foreach win $EditorWindows {
     if {"$win" != "$except"} {
       set view [WindowLink $win.view]
       if {[$view AutoGoto]} {
         set didOne 1
-        $view AutoGoal $x $y
       }
     }
   }
