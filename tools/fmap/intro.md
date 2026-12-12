@@ -37,10 +37,13 @@ Rules the check enforces:
 
 Rule 4 sees direct stores and stores into arrays by name (`Map[x][y] =`).
 It does not see a store through some other pointer, such as a sprite, a
-view, or a map row held in a local variable.
+view, or a map row held in a local variable, so it is a lower bound: a
+review of the platform rows still matters. `tools/fmap/plant.sh` runs in
+CI and shows that each rule fails when it is broken.
 
 `g_cam.c`, `w_cam.c` and `w_net.c` compile to nothing here (`CAM` and
-`NET` are off), so they have no rows.
+`NET` are off), so they have no rows. `w_print.c` (printing a city) has
+none either: neither the original's makefile nor the reference builds it.
 
 ## How the seams work
 
@@ -91,18 +94,46 @@ the places they are called from.
 3. Both need a reference PR, which needs the owner's approval. The port
    must follow the original, so M2 should not start on messages,
    sprites or file loading until they are settled.
-4. **Setting commands run extra updates.** `Kick` queues `DelayedUpdate`,
+4. **Tcl steps the simulation's generator in three places.** The port's
+   interface must make the same calls in the same order:
+
+   | Tcl | When | Calls | Headless reference |
+   | --- | --- | --- | --- |
+   | `UIMakeMonster` (`micropolis.tcl:4933`) | Monster chosen from the disaster menu | `Rand 120`, then `Rand 100`; the results are not used | Mirrored |
+   | `UIGenerateNewCity` (`micropolis.tcl:4835`) | New city | `Rand16()` once, for the city's seed | Mirrored |
+   | `MonsterSpeed` (`micropolis.tcl:1027`) | A monster's roar, with sound on | `Rand 40` | **Missing** (finding 1) |
+
+   `ExplosionPitch` and `HonkPitch` would too, but nothing calls them.
+5. **The number of views is a simulation input.** During an earthquake
+   every editor view and every map view that passes its skip and
+   visibility tests makes `2 x ShakeNow` `Rand(16)` calls
+   (`w_editor.c:906`, `w_map.c:397`). The reference has one editor view
+   and one map view, both always visible (`ref/patches/README.md`,
+   "Display views"), and the core must keep exactly those two, whatever
+   the 3DO shows. `ditherMap` and `FindXDisplay` also call `Rand`, but
+   only on a black-and-white display and when a colour can't be
+   allocated; the reference does neither.
+6. **A failed load clears the map.** `UIDidntLoadCity`
+   (`micropolis.tcl:5192`) runs `sim Fill 0` and `sim UpdateMaps`. The
+   core keeps this as `FillMap`. STUB_SPEC, still to be written, has to
+   say when the port calls it.
+7. **Setting commands run extra updates.** `Kick` queues `DelayedUpdate`,
    which runs a whole `sim_update` outside a frame: messages, the date
    and tile animation. Most `sim` commands call it.
-5. **Nothing may redraw through the update functions between frames.**
+8. **Nothing may redraw through the update functions between frames.**
    `DisplayTileView` calls `DoUpdateEditor` when a mapped window needs
    repainting, so in the original game uncovering a window during an
    earthquake steps the generator. The reference has no mapped window
    and never does this; nor may the port.
-6. **Dead code.** `random.c`, `FindPTele`, `GenerateBus`, `DoWinGame`,
+9. **Dead code.** `random.c`, `FindPTele`, `GenerateBus`, `DoWinGame`,
    `_load_long`, `_save_long`, `ShutDownSound` and `DoPopUpMessage` are
    never reached. The ones in core files are ported anyway (rule 3 of
    CLAUDE.md: no cleanup); `random.c` is left out whole.
-7. **Typed cheats are left out.** `doKeyDown` gives money and starts
-   disasters when a word is typed. The 3DO has no keyboard. `ResetLastKeys`
-   stays because it clears `PunishCnt`, which is hashed.
+
+## Left out, for the owner to confirm
+
+| What | Why |
+| --- | --- |
+| Typed cheats and tool hot keys (`doKeyDown`, `doKeyUp`) | The 3DO has no keyboard. Typing "fund" gives money and others start disasters. `ResetLastKeys` stays, because it clears `PunishCnt`, which is hashed. |
+| The heat toy (`sim_heat`, `SimCmdHeat*`) | Only a typed cheat or the Tcl console reaches it. TIMEBASE section 1 already leaves it out. |
+| Network voting on tools (`SimCmdPlayers`, `SimCmdVotes`) | One player. `Players` stays 1, so no tool waits for a vote. |

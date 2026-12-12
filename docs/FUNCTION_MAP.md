@@ -37,10 +37,13 @@ Rules the check enforces:
 
 Rule 4 sees direct stores and stores into arrays by name (`Map[x][y] =`).
 It does not see a store through some other pointer, such as a sprite, a
-view, or a map row held in a local variable.
+view, or a map row held in a local variable, so it is a lower bound: a
+review of the platform rows still matters. `tools/fmap/plant.sh` runs in
+CI and shows that each rule fails when it is broken.
 
 `g_cam.c`, `w_cam.c` and `w_net.c` compile to nothing here (`CAM` and
-`NET` are off), so they have no rows.
+`NET` are off), so they have no rows. `w_print.c` (printing a city) has
+none either: neither the original's makefile nor the reference builds it.
 
 ## How the seams work
 
@@ -91,30 +94,58 @@ the places they are called from.
 3. Both need a reference PR, which needs the owner's approval. The port
    must follow the original, so M2 should not start on messages,
    sprites or file loading until they are settled.
-4. **Setting commands run extra updates.** `Kick` queues `DelayedUpdate`,
+4. **Tcl steps the simulation's generator in three places.** The port's
+   interface must make the same calls in the same order:
+
+   | Tcl | When | Calls | Headless reference |
+   | --- | --- | --- | --- |
+   | `UIMakeMonster` (`micropolis.tcl:4933`) | Monster chosen from the disaster menu | `Rand 120`, then `Rand 100`; the results are not used | Mirrored |
+   | `UIGenerateNewCity` (`micropolis.tcl:4835`) | New city | `Rand16()` once, for the city's seed | Mirrored |
+   | `MonsterSpeed` (`micropolis.tcl:1027`) | A monster's roar, with sound on | `Rand 40` | **Missing** (finding 1) |
+
+   `ExplosionPitch` and `HonkPitch` would too, but nothing calls them.
+5. **The number of views is a simulation input.** During an earthquake
+   every editor view and every map view that passes its skip and
+   visibility tests makes `2 x ShakeNow` `Rand(16)` calls
+   (`w_editor.c:906`, `w_map.c:397`). The reference has one editor view
+   and one map view, both always visible (`ref/patches/README.md`,
+   "Display views"), and the core must keep exactly those two, whatever
+   the 3DO shows. `ditherMap` and `FindXDisplay` also call `Rand`, but
+   only on a black-and-white display and when a colour can't be
+   allocated; the reference does neither.
+6. **A failed load clears the map.** `UIDidntLoadCity`
+   (`micropolis.tcl:5192`) runs `sim Fill 0` and `sim UpdateMaps`. The
+   core keeps this as `FillMap`. STUB_SPEC, still to be written, has to
+   say when the port calls it.
+7. **Setting commands run extra updates.** `Kick` queues `DelayedUpdate`,
    which runs a whole `sim_update` outside a frame: messages, the date
    and tile animation. Most `sim` commands call it.
-5. **Nothing may redraw through the update functions between frames.**
+8. **Nothing may redraw through the update functions between frames.**
    `DisplayTileView` calls `DoUpdateEditor` when a mapped window needs
    repainting, so in the original game uncovering a window during an
    earthquake steps the generator. The reference has no mapped window
    and never does this; nor may the port.
-6. **Dead code.** `random.c`, `FindPTele`, `GenerateBus`, `DoWinGame`,
+9. **Dead code.** `random.c`, `FindPTele`, `GenerateBus`, `DoWinGame`,
    `_load_long`, `_save_long`, `ShutDownSound` and `DoPopUpMessage` are
    never reached. The ones in core files are ported anyway (rule 3 of
    CLAUDE.md: no cleanup); `random.c` is left out whole.
-7. **Typed cheats are left out.** `doKeyDown` gives money and starts
-   disasters when a word is typed. The 3DO has no keyboard. `ResetLastKeys`
-   stays because it clears `PunishCnt`, which is hashed.
+
+## Left out, for the owner to confirm
+
+| What | Why |
+| --- | --- |
+| Typed cheats and tool hot keys (`doKeyDown`, `doKeyUp`) | The 3DO has no keyboard. Typing "fund" gives money and others start disasters. `ResetLastKeys` stays, because it clears `PunishCnt`, which is hashed. |
+| The heat toy (`sim_heat`, `SimCmdHeat*`) | Only a typed cheat or the Tcl console reaches it. TIMEBASE section 1 already leaves it out. |
+| Network voting on tools (`SimCmdPlayers`, `SimCmdVotes`) | One player. `Players` stays 1, so no tool waits for a vote. |
 
 ## Totals
 
 | Class | Functions |
 | --- | --- |
 | core | 289 |
-| split | 112 |
+| split | 113 |
 | platform | 299 |
-| out | 63 |
+| out | 62 |
 
 449 globals and static tables: 363 core, 86 platform.
 
@@ -141,6 +172,7 @@ Every function `core/platform_api.h` needs, and the split functions that call it
 | `FileRead` | _load_long, _load_short |
 | `FileSize` | _load_file |
 | `FileWrite` | _save_long, _save_short |
+| `FillMap` | SimCmdFill |
 | `InkAdd` | ChalkTo |
 | `InkErase` | EraserTo |
 | `InkStart` | ChalkStart |
@@ -276,10 +308,10 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `sim_update_evaluations` | sim.c:339 | core |  |  |
 | [ ] | `sim_loop` | sim.c:560 | core |  | without its heat_steps branch |
 | [ ] | `DoNewEditor` | w_editor.c:831 | core |  |  |
-| [ ] | `DoUpdateEditor` | w_editor.c:838 | split | `DrawEditor` | keeps the skip and visibility tests, animateTiles, and 2 x ShakeNow Rand(16) calls; the seam replaces HandleAutoGoto, MemDrawBeegMapRect, WireDrawBeegMapRect, DrawOutside, DrawPending, DrawObjects, DrawOverlay, DrawCursor |
+| [ ] | `DoUpdateEditor` | w_editor.c:838 | split | `DrawEditor` | keeps the skip and visibility tests, animateTiles, and the shake: 2 x ShakeNow Rand(16) calls for every editor view that passes those tests, so the number of views is a simulation input; the seam replaces HandleAutoGoto, MemDrawBeegMapRect, WireDrawBeegMapRect, DrawOutside, DrawPending, DrawObjects, DrawOverlay, DrawCursor |
 | [ ] | `InitGraphMax` | w_graph.c:571 | core |  | also sets negative history values to 0 |
 | [ ] | `DoNewMap` | w_map.c:335 | core |  |  |
-| [ ] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and 2 x ShakeNow Rand(16) calls; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
+| [ ] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
 | [ ] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
 | [ ] | `GameStarted` | w_stubs.c:120 | split | `ClockNow` |  |
 | [ ] | `DoPlayNewCity` | w_stubs.c:153 | split | `UIPlayNewCity` |  |
@@ -723,6 +755,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `SimCmdAutoBulldoze` | w_sim.c:666 | split | `SetAutoBulldoze` |  |
 | [ ] | `SimCmdDisasters` | w_sim.c:688 | split | `SetDisasters` |  |
 | [ ] | `SimCmdSound` | w_sim.c:710 | split | `SetSound` |  |
+| [ ] | `SimCmdFill` | w_sim.c:916 | split | `FillMap` | a failed city load fills the map with tile 0 through it (UIDidntLoadCity, res/micropolis.tcl:5192) |
 | [ ] | `SimCmdDynamicData` | w_sim.c:936 | split | `SetDynamicData` | sets NewMapFlags, which is hashed |
 | [ ] | `SimCmdResetDynamic` | w_sim.c:966 | split | `ResetDynamicData` |  |
 | [ ] | `SimCmdDoAnimation` | w_sim.c:1293 | split | `SetDoAnimation` |  |
@@ -989,7 +1022,6 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | `SimCmdHelicopterGoal` | w_sim.c:836 | out | settings |  |
 | `SimCmdMonsterDirection` | w_sim.c:865 | out | settings |  |
 | `SimCmdTile` | w_sim.c:890 | out | settings | writes core state: no script or menu uses it |
-| `SimCmdFill` | w_sim.c:916 | out | settings | left out; the original clears the map with it when a city fails to load; writes core state: left out; see STUB_SPEC for the failed load |
 | `SimCmdPerformance` | w_sim.c:979 | out | settings |  |
 | `SimCmdCollapseMotion` | w_sim.c:993 | out | settings |  |
 | `SimCmdUpdate` | w_sim.c:1013 | platform | settings |  |
@@ -1014,7 +1046,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | `SimCmdCrashX` | w_sim.c:1254 | platform | settings |  |
 | `SimCmdCrashY` | w_sim.c:1267 | platform | settings |  |
 | `SimCmdDollars` | w_sim.c:1280 | platform | settings |  |
-| `SimCmdRand` | w_sim.c:1356 | platform | settings |  |
+| `SimCmdRand` | w_sim.c:1356 | platform | settings | steps the simulation's generator. A new city and the monster menu entry call it from Tcl (Findings) |
 | `SimCmdPlatform` | w_sim.c:1378 | platform | settings |  |
 | `SimCmdVersion` | w_sim.c:1391 | platform | settings |  |
 | `SimCmdOpenWebBrowser` | w_sim.c:1399 | out | settings |  |

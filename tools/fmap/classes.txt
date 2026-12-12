@@ -194,7 +194,7 @@ writes doKeyDown: left out with the cheats
 file w_editor.c platform video
 split loop: DoUpdateEditor
 draw DoUpdateEditor = DrawEditor : HandleAutoGoto MemDrawBeegMapRect WireDrawBeegMapRect DrawOutside DrawPending DrawObjects DrawOverlay DrawCursor
-note DoUpdateEditor: keeps the skip and visibility tests, animateTiles, and 2 x ShakeNow Rand(16) calls
+note DoUpdateEditor: keeps the skip and visibility tests, animateTiles, and the shake: 2 x ShakeNow Rand(16) calls for every editor view that passes those tests, so the number of views is a simulation input
 core loop: DoNewEditor
 note HandleAutoGoto: moves the view. It sets NewMap, but sim_update_maps clears that in the same frame
 writes HandleAutoGoto: NewMap, cleared again in the same sim_update
@@ -204,7 +204,7 @@ note EditorCmdWriteJpeg: compiled out
 file w_map.c platform video
 split loop: DoUpdateMap
 draw DoUpdateMap = DrawMap : MemDrawMap WireDrawMap DrawMapInk DrawMapEditorViews
-note DoUpdateMap: keeps the skip and visibility tests, and 2 x ShakeNow Rand(16) calls
+note DoUpdateMap: keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them
 core loop: DoNewMap
 file g_map.c platform video
 note ditherMap: calls Rand, on black-and-white displays only
@@ -252,7 +252,7 @@ note DisplayTileView: redraws a mapped window between frames. The reference has 
 # read a value; the port's interface does the same directly. "split" ones
 # write core state themselves, so each becomes an explicit setter.
 file w_sim.c platform settings
-split settings: SimCmdAutoBudget SimCmdAutoBulldoze SimCmdAutoGoto SimCmdDisasters SimCmdSound SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdCityFileName SimCmdSkip SimCmdDynamicData SimCmdResetDynamic
+split settings: SimCmdAutoBudget SimCmdAutoBulldoze SimCmdAutoGoto SimCmdDisasters SimCmdSound SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdCityFileName SimCmdSkip SimCmdDynamicData SimCmdResetDynamic SimCmdFill
 draw SimCmdAutoBudget = SetAutoBudget
 draw SimCmdAutoBulldoze = SetAutoBulldoze
 draw SimCmdAutoGoto = SetAutoGoto
@@ -280,12 +280,14 @@ draw SimCmdCityFileName = SetCityFileName
 draw SimCmdSkip = SetSkip
 draw SimCmdDynamicData = SetDynamicData
 draw SimCmdResetDynamic = ResetDynamicData
+draw SimCmdFill = FillMap
 note SimCmdFunds: writes TotalFunds without SetFunds
 note SimCmdDynamicData: sets NewMapFlags, which is hashed
 platform glue: SimCmd sim_command_init
-out settings: SimCmdHeatSteps SimCmdHeatFlow SimCmdHeatRule SimCmdFill SimCmdTile SimCmdDonDither SimCmdExpensive SimCmdPlayers SimCmdVotes SimCmdBobHeight SimCmdDoOverlay SimCmdMonsterGoal SimCmdHelicopterGoal SimCmdMonsterDirection SimCmdFlush SimCmdFlushStyle SimCmdPerformance SimCmdCollapseMotion SimCmdOpenWebBrowser SimCmdQuoteURL
+out settings: SimCmdHeatSteps SimCmdHeatFlow SimCmdHeatRule SimCmdTile SimCmdDonDither SimCmdExpensive SimCmdPlayers SimCmdVotes SimCmdBobHeight SimCmdDoOverlay SimCmdMonsterGoal SimCmdHelicopterGoal SimCmdMonsterDirection SimCmdFlush SimCmdFlushStyle SimCmdPerformance SimCmdCollapseMotion SimCmdOpenWebBrowser SimCmdQuoteURL
 note SimCmdHeatSteps: with sim_heat
-note SimCmdFill: left out; the original clears the map with it when a city fails to load
+note SimCmdFill: a failed city load fills the map with tile 0 through it (UIDidntLoadCity, res/micropolis.tcl:5192)
+note SimCmdRand: steps the simulation's generator. A new city and the monster menu entry call it from Tcl (Findings)
 note SimCmdMonsterGoal: no script or menu uses it
 note SimCmdPlayers: network voting on tools; the port has one player
 writes SimCmdHeatSteps: left out with sim_heat
@@ -301,5 +303,4 @@ global platform: ExitReturn XDisplays FlushStyle ResourceDir
 writes upstream_main: the port's start-up sets Startup, StartupName and StartupGameLevel before sim_init
 writes tk_main: sets `sim` from MakeNewSim; the port's start-up does the same
 writes sprite_command_init: sets GlobalSprites to NULL, as C does at start
-writes SimCmdFill: left out; see STUB_SPEC for the failed load
 writes SimCmdTile: no script or menu uses it

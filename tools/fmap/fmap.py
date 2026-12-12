@@ -4,7 +4,8 @@
 
 Usage, in the container, after `make -C ref/build`:
   fmap.py          write docs/FUNCTION_MAP.md
-  fmap.py check    fail if the committed map differs, or a rule is broken
+  fmap.py check [classes file]
+                   fail if the committed map differs, or a rule is broken
 
 The rules:
   1. every function has exactly one class, and no line names a function the
@@ -181,7 +182,8 @@ def seams(key, rec, cls, text, t):
 
 
 def build():
-    t = load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    t = load(sys.argv[2] if len(sys.argv) > 2 else
+             os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "classes.txt"))
     d = extract.extract(OBJ, SRC)
     funcs, data = d["functions"], d["globals"]
@@ -330,7 +332,7 @@ def main():
         print("\n".join(errors))
         sys.exit("fmap: %d errors" % len(errors))
     text = render(*parts)
-    if sys.argv[1:] == ["check"]:
+    if sys.argv[1:2] == ["check"]:
         if not os.path.exists(OUT) or open(OUT).read() != text:
             sys.exit("fmap: docs/FUNCTION_MAP.md is not what "
                      "tools/fmap/fmap.py writes; run it and commit")
