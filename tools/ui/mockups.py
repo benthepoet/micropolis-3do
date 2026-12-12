@@ -323,7 +323,57 @@ SCENARIO_FILES = {1: 111, 2: 222, 3: 333, 4: 444, 5: 555, 6: 666, 7: 777,
                   8: 888}
 
 
+def logo(o):
+    """The green lettering of the original's start window, about 1.7
+    times smaller: rows of colours, None around the letters."""
+    bg = xpm(os.path.join(o.ref, "images", "background-micropolis.xpm"))
+    x0, y0, x1, y1, w = 14, 56, 490, 172, 276
+    k = (x1 - x0) / w
+
+    def pixel(x, y):
+        # Average the green pixels of the 3x3 around the source point.
+        # That also removes the original's dither dots.
+        cx, cy = int(x0 + (x + .5) * k), int(y0 + (y + .5) * k)
+        near = []
+        for j in (-1, 0, 1):
+            for i in (-1, 0, 1):
+                p = bg[cy + j][cx + i]
+                c = (p >> 10 & 31, p >> 5 & 31, p & 31)
+                green = c[1] > c[2] + 1 and c[1] > c[0] + 1
+                if green:
+                    near.append(c)
+                if i == j == 0:
+                    inside = green
+        if len(near) < (2 if inside else 5):
+            return None
+        r, g, b = [sum(c[n] for c in near) // len(near) for n in range(3)]
+        return r << 10 | g << 5 | b
+    return [[pixel(x, y) for x in range(w)] for y in range(int((y1 - y0) / k))]
+
+
 def title(s, o):
+    draw_map(s, o, o.city("cities/happisle.cty"), 40 * 16, 3 * 16)
+    art = logo(o)
+    x0, y0 = (W - len(art[0])) // 2, 18
+    edge = [[None if p is None else BLACK for p in r] for r in art]
+    # A 2 px outline, carried 2 px down and right as a shadow.
+    for d in range(3):
+        for j in range(-2, 3):
+            for i in range(-2, 3):
+                if i * i + j * j <= 6:
+                    s.image(x0 + i + d, y0 + j + d, edge)
+    s.image(x0, y0, art)
+    s.fill(0, 180, W, 2, EDGE)
+    s.glass(0, 182, W, 58, PANEL, 2)
+    x = (W - font.width("Press P to start") - 14) // 2
+    s.text(x, 192, "Press")
+    x += font.width("Press") + 6
+    keys(s, 192, (("P", ""),), x)
+    s.text(x + font.width("P") + 12, 192, "to start")
+    s.textc(W // 2, 211, "Copyright 1989-2007 Electronic Arts Inc.", GREY)
+
+
+def start(s, o):
     s.fill(0, 0, W, H, PANEL)
     s.text(SX0, 14, "Micropolis", YELLOW)
     s.fill(SX0, 26, SX1 - SX0, 1, EDGE)
@@ -659,7 +709,8 @@ def overlay_map(s, o):
     s.text(264, 138, "Close", GREY)
 
 
-SCREENS = (("01-title", title), ("02-briefing", briefing),
+SCREENS = (("00-title", title), ("01-start", start),
+           ("02-briefing", briefing),
            ("03-map", map_hud),
            ("03b-map-glass-quarter", map_glass_quarter),
            ("03c-map-glass-half", map_glass_half), ("04-map-no-hud", map_full),

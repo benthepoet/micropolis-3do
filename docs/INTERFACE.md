@@ -33,7 +33,8 @@ the drawing time.
 
 | Picture | Screen |
 | --- | --- |
-| 01 | Title: new city, load, the 8 scenarios, level |
+| 00 | Title, shown first; P goes to 01 |
+| 01 | Start: new city, load, the 8 scenarios, level |
 | 02 | Scenario briefing |
 | 03, 04 | Map with the HUD, and with it hidden |
 | 03b, 03c | The HUD with the map showing through its bars, at 1/4 and at 1/2 |
@@ -51,6 +52,14 @@ the drawing time.
 The funding requests, evaluation figures, save sizes and free space in
 the pictures are invented samples. The date, funds, tax rate, demand,
 map and graph histories come from the original's `kamakura.cty`.
+
+The title uses the original's own logo, from
+`images/background-micropolis.xpm`, over `happisle.cty`. The owner chose
+it on 2026-12-12 over a version with the original's blue sky. Its
+copyright line is a short form of the notice in the source files. The
+full notice and the licence terms still need a screen of their own
+("About"), which isn't drawn yet. The city could scroll slowly behind
+the logo, but that's not decided and its cost isn't measured.
 
 ## Controls on the map (proposed)
 
