@@ -31,3 +31,11 @@ order: merge it, tag a `main` commit that has it, and regenerate.
 - Scripts: 3
 - Run: https://github.com/benthepoet/micropolis-3do/actions/runs/48887348792
 - Reason: First golden traces: the three M0c smoke scripts from the reference after PR #25
+
+## 2026-12-12 ref-2
+
+- Commit: `acc9b947b16f06b2729be4ce32a4e55cad3ac9f6`
+- Checksum format: 0
+- Scripts: 3
+- Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49022321386
+- Reason: The reference mirrors UINewGame and MonsterSpeed (PR #29): UINewGame's calls change the call log, which every hash covers
