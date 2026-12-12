@@ -135,6 +135,60 @@ def xpm(path):
             for r in q[1 + n:1 + n + h]]
 
 
+def is_grey(p):
+    return p is not None and p >> 10 == p >> 5 & 31 == p & 31
+
+
+STIPPLE = 0x4e73                # between the greys the icons draw with
+
+
+def smooth(img):
+    """An icon without its dotted greys. Pixels that alternate one by one
+    are close to composite video's colour frequency, so a TV shows them
+    as rainbows (seen on the FZ-1). Two patterns go: the black and white
+    checkerboard behind every picture becomes STIPPLE, and any other row
+    of four or more pixels that alternates between two greys becomes
+    their average. Coloured pixels stay as they are."""
+    w, h = len(img[0]), len(img)
+    out = [list(r) for r in img]
+    bw = {0, 0x7fff}
+    flat = set()
+    for y in range(h - 1):
+        for x in range(w - 1):
+            a, b = img[y][x], img[y][x + 1]
+            if {a, b} == bw and img[y + 1][x] == b and img[y + 1][x + 1] == a:
+                flat |= {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+    # The checkerboard's last dots, where the picture cuts it off: next
+    # to it, and touching no pixel of their own colour.
+    for x, y in [(x, y) for y in range(h) for x in range(w)
+                 if img[y][x] in bw and (x, y) not in flat]:
+        near = [(i, j) for i, j in ((x - 1, y), (x + 1, y), (x, y - 1),
+                                    (x, y + 1)) if 0 <= i < w and 0 <= j < h]
+        if (any(q in flat for q in near)
+                and all(img[j][i] != img[y][x] for i, j in near)):
+            out[y][x] = -1
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in flat or out[y][x] == -1:
+                out[y][x] = STIPPLE
+    for y in range(h):
+        x = 0
+        while x < w - 1:
+            a, b = img[y][x], img[y][x + 1]
+            n = x
+            while (n < w and img[y][n] == (b if n - x & 1 else a)
+                   and (n, y) not in flat):
+                n += 1
+            if n - x >= 4 and a != b and is_grey(a) and is_grey(b):
+                v = ((a & 31) + (b & 31)) // 2
+                for i in range(x, n):
+                    out[y][i] = v << 10 | v << 5 | v
+                x = n
+            else:
+                x += 1
+    return out
+
+
 class City:
     def __init__(self, path):
         d = open(path, "rb").read()
@@ -449,7 +503,7 @@ def tools(s, o):
     y = 14
     pick = 3
     for row in TOOL_ROWS:
-        imgs = [(t, o.icon(ICONS[t], t == pick)) for t in row]
+        imgs = [(t, smooth(o.icon(ICONS[t], t == pick))) for t in row]
         hgt = max(len(i) for _, i in imgs)
         gap = (SX1 - SX0 - sum(len(i[0]) for _, i in imgs)) // len(row)
         x = SX0 + gap // 2

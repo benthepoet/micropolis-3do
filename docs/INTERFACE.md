@@ -21,12 +21,21 @@ the drawing time.
 - **Safe area:** text stays within x 16 to 295 and y 12 to 223. The
   owner's CRT hides about 6 px at the top, 8 to 10 at the left, 12 at
   the bottom and 18 at the right. The right was first taken to be like
-  the left, until the FZ-1 cut off a price that ended at x 303. Panels
-  may run to the screen's edge; text may not. The renderer stops if text
+  the left, until the FZ-1 cut off a price that ended at x 303. With the
+  present limit nothing is cut off in the owner's photos of the title,
+  map, budget and winning screens (2026-12-12). Panels may
+  run to the screen's edge; text may not. The renderer stops if text
   leaves the safe area.
 - **Font:** `tools/ui/font.py`, drawn for this port. Capitals are 7 px
   high, widths are proportional, and upright strokes are 2 px wide,
   because thin ones fade over composite video.
+- **No dotted greys:** pixels that alternate one by one along a row come
+  out as rainbows over composite video. The original's tool icons are
+  full of them (a black and white checkerboard behind every picture), so
+  `smooth()` in `tools/ui/mockups.py` makes those flat grey. The owner
+  asked for this on 2026-12-12 after seeing the icons on the FZ-1. Fine
+  patterns in colour, such as the park's tree, are left. The map's tiles
+  are not changed.
 - **Words first:** colour helps, but no meaning depends on colour alone.
 - **Original text:** messages, notices, tool names and prices are the
   original's, errors included (BUG-003), except notice 39 (question 6).
@@ -42,7 +51,7 @@ the drawing time.
 | 03, 04 | Map with the HUD, and with it hidden |
 | 03b, 03c | The HUD with the map showing through its bars, at 1/4 and at 1/2 |
 | 05 | Map with a message in the bottom bar |
-| 06 | Tools, with the original's 18 icons at full size |
+| 06 | Tools, with the original's 18 icons at full size, dotted greys made flat |
 | 07, 08, 09 | Menu, with options, disasters and speed |
 | 10 | Budget |
 | 11 | Evaluation |
