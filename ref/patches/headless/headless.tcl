@@ -407,6 +407,35 @@ proc DoScenario {scen} {
   sim LoadScenario $scen
 }
 
+# micropolis.tcl: UINewGame, InitEditors, InitMaps. DoNewGame (w_util.c)
+# evaluates it from InitWillStuff: at startup, and on every load, scenario
+# and new city. HEADLESS: InitGraphs is left out, because there are no
+# graph windows.
+proc UINewGame {} {
+  global OldBudget
+  set OldBudget 0
+  sim InitGame
+  sim EraseOverlay
+  InitEditors
+  InitMaps
+  update
+  sim UpdateMaps
+}
+
+proc InitEditors {} {
+  global EditorWindows
+  foreach win $EditorWindows {
+    InitEditor $win
+  }
+}
+
+proc InitMaps {} {
+  global MapWindows
+  foreach win $MapWindows {
+    InitMap $win
+  }
+}
+
 # micropolis.tcl: UIStartLoad, UIDidLoadCity
 proc UIStartLoad {} {
   UIPlayGame
@@ -683,6 +712,13 @@ proc MakeRunningSound {} {
   } else {
     UIMakeSound edit Boing "-speed 90"
   }
+}
+
+# micropolis.tcl: MonsterSpeed. The simulation's roar is
+# `UIMakeSound "city" "Monster -speed [MonsterSpeed]"` (s_msg.c:343,
+# w_sprite.c:1005), so evaluating it steps the generator when sound is on.
+proc MonsterSpeed {} {
+  return [expr "[sim Rand 40] + 70"]
 }
 
 # micropolis.tcl: UIMakeMonster
