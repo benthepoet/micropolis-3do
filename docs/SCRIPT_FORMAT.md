@@ -256,9 +256,9 @@ E <frames run> <chain> <end reason>
   `tests/STATE_MANIFEST` lists, in canonical big-endian form
   (PORT_PLAN, "State checksum and call log"). The call-log hash covers
   every logged UI call since the start.
-- Checksum format 0 is `refsim`'s provisional M0a state hash
-  (`ref/patches/headless/statehash.c`), which also folds in the call-log
-  hash. Format 1 will be the `tests/STATE_MANIFEST` hash.
+- Checksum format 1 is the hash `tests/STATE_MANIFEST` defines. Format 0
+  was `refsim`'s provisional M0a hash, which also folded in the call-log
+  hash.
 - `refsim` writes `# runner refsim` with no build id. A run stopped at
   frame 0 writes no `F` line.
 - `chain` starts at 0 and is updated after every frame, written or not.
@@ -305,9 +305,6 @@ stopped at the same frame for the same reason.
 
 - **[STUB_SPEC]** The budget dialog's answers, the end of a scenario, and
   the period after it.
-- **[STATE_MANIFEST]** `tests/STATE_MANIFEST` defines checksum format 1.
-  `refsim` still writes format 0, its provisional M0a hash, until a
-  reference PR switches it over and the golden traces are regenerated.
 - **[STUB_SPEC]** The `fund` events, with the budget window.
 - **[STUB_SPEC]** `UIStartMicropolis` is called with the home and
   resource directories (`refsim -H`), and the call log hashes them, so a

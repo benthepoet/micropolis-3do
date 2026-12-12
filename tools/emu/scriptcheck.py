@@ -24,7 +24,7 @@ import subprocess
 import sys
 
 MENU_AT = 600          # the menu is up by this video frame
-VIDEO_PER_FRAME = 45   # 36 measured: one state hash is 531 ms on the ARM60
+VIDEO_PER_FRAME = 12   # 6 measured on smoke-city: one state hash is 26 ms
 
 
 def oprun(oprun_bin, core, sysdir, iso, frames, downs, log, wall):

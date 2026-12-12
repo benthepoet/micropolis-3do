@@ -43,7 +43,8 @@ reference. Tk, X11, Xpm and XShm are not linked.
 | `headless/tk_events.c` | Tk event loop, timers, idle callbacks, `Tk_GetUid`; `Tcl_Eval` | Virtual clock. Timers fire in deadline order, and idle callbacks run as in Tk 3.x. Every game `Tcl_Eval` is logged and hashed. |
 | `headless/toolkit_stubs.c` | 95 Tk/X11/Xpm/XShm functions | None. Each returns 0 and only draws or manages windows. |
 | `headless/headless.tcl` | `res/micropolis.tcl`, and the window scripts `res/weditor.tcl` and `res/wmap.tcl` | Mirrors every UI proc on the supported start paths that calls back into `sim` or a view, with the same calls in the same order. Everything else falls through to `unknown` and does nothing. |
-| `headless/statehash.c` | (new) | Provisional M0a state hash. It is replaced by `tests/STATE_MANIFEST` in M0b. |
+| `headless/statehash.c` | (new) | The state hash, checksum format 1, and the state dump. `tests/STATE_MANIFEST` defines both. |
+| `headless/statelist.h` | (new) | The manifest as C macro calls, written by `tools/fmap/manifest.py list`. Tier 1 checks that it is current. |
 | `tests/harness/mps.c` (outside this directory) | (new) | None. Parses test scripts; the result file's chain and SHA-256. |
 
 ### Seed seam

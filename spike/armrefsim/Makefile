@@ -120,6 +120,8 @@ $(OUT)/tcl/%.o: $(TCLDIR)/%.c | $(OUT)/tcl
 $(OUT)/hl/%.o: $(PATCHES)/%.c $(PATCHES)/headless.h $(HARNESS)/mps.h | $(OUT)/hl $(XINC)
 	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -I$(HARNESS) -c $< -o $@ 2> $@.log || { cat $@.log; exit 1; }
 
+$(OUT)/hl/statehash.o: $(PATCHES)/statelist.h
+
 $(OUT)/hn/%.o: $(HARNESS)/%.c $(HARNESS)/mps.h | $(OUT)/hn
 	armcc $(ARMCFLAGS) -I$(HERE)/posix -c $< -o $@ 2> $@.log || { cat $@.log; exit 1; }
 

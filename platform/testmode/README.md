@@ -79,16 +79,15 @@ All in Opera.
 
 | What | Figure |
 | --- | --- |
-| One state hash on the ARM60 | 531 ms (10 hashes timed at frame 5 of smoke-city) |
+| One state hash on the ARM60 | 26 ms (10 hashes timed at frame 5 of each script). Checksum format 0 took 531 ms. |
 | One message round trip | 0.64 ms |
-| One sim frame, overall | about 36 video frames. smoke-city's 900 frames took 33,180 video frames, 59 s of wall time. |
+| One sim frame, overall | about 6 video frames. smoke-city's 900 frames took about 5,300 video frames, 12 s of wall time. |
 | Drawing (`docs/DRAWING.md`) | 16 ms for the running screen, redrawn every 64 frames; 35 ms for the results screen, drawn once. Each screen shows its worst. These are test screens, drawn only when they change, never during play. |
 
-The hash is the cost. The chain covers every frame
-(`docs/SCRIPT_FORMAT.md`, section 5), so the runner hashes about 100 KB
-of state after each one. On the FZ-1 that makes a 1,200-frame script
-take about 11 minutes. The real state checksum (`tests/STATE_MANIFEST`,
-M0b) should be designed with this in mind.
+The chain covers every frame (`docs/SCRIPT_FORMAT.md`, section 5), so the
+runner hashes the whole state, about 15,400 words, after each one. Most of
+it is arrays, which the ARM60 reads a word at a time
+(`tests/STATE_MANIFEST`, "Canonical form").
 
 ## Known limits
 

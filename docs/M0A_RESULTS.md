@@ -29,8 +29,9 @@ patch layer, so both sides ran the pre-#11 reference. The ISO was rebuilt
 with new expected hashes after PR #11 (`68b5bfc4`), after PR #21
 (`3d13ba3d`), which mirrored the window setup, after PR #22
 (`fd33f215`), which added the script runner, after PR #24 (`08487010`),
-which added state dumps, and after the PR that mirrored `UINewGame` and
-`MonsterSpeed` (`640f598d`); none has been run on the FZ-1.
+which added state dumps, after PR #29 (`640f598d`), which mirrored
+`UINewGame` and `MonsterSpeed`, and after the PR that brought in checksum
+format 1 (`1c6621e8`); none has been run on the FZ-1.
 The Norcroft build matched gcc on all 16 cross-check cases in the
 ARMulator on the PR #11 reference (before it, PR #6). On the PR #21
 reference, it matches gcc on all 8 scenarios in Opera (Tier 2's
