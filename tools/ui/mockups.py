@@ -79,6 +79,19 @@ class Screen:
             for i, p in enumerate(r):
                 r[i] = (p >> 1) & 0x3def
 
+    def glass(self, x, y, w, h, c, eighths):
+        """A see-through panel: the picture at eighths/8 plus the panel
+        colour at the rest, each channel rounded down. The cel engine's
+        pixel processor can do this: frame buffer x n/8 plus a cel."""
+        for j in range(y, y + h):
+            for i in range(x, x + w):
+                p = self.px[j][i]
+                v = 0
+                for k in (10, 5, 0):
+                    v |= (((p >> k & 31) * eighths >> 3)
+                          + ((c >> k & 31) * (8 - eighths) >> 3)) << k
+                self.px[j][i] = v
+
     def text(self, x, y, s, c=WHITE, right=None):
         """Draws s at (x, y). right: the column it must end before."""
         w = font.width(s)
@@ -256,8 +269,9 @@ def valves(s, city, x, y):
         s.fill(x + i * 20 + 9, y + 9, 6, 1, WHITE)
 
 
-def hud(s, city, left, right="", colour=WHITE):
-    s.fill(0, 0, W, 34, PANEL)
+def hud(s, city, left, right="", colour=WHITE, glass=0):
+    """glass: how much of the map shows through the bars, in eighths."""
+    s.glass(0, 0, W, 34, PANEL, glass)
     s.fill(0, 34, W, 2, EDGE)
     s.text(SX0, 12, "%s %d" % (MONTHS[city.month], city.year))
     s.text(SX0, 23, "Funds: " + dollars(city.funds), YELLOW)
@@ -265,7 +279,7 @@ def hud(s, city, left, right="", colour=WHITE):
     s.text(150, 23, "Tax Rate: %d%%" % city.tax, GREY)
     valves(s, city, 246, 13)
     s.fill(0, 208, W, 2, EDGE)
-    s.fill(0, 210, W, 30, PANEL)
+    s.glass(0, 210, W, 30, PANEL, glass)
     s.text(SX0, 214, left, colour)
     if right:
         s.textr(SX1, 214, right, YELLOW)
@@ -344,11 +358,19 @@ def briefing(s, o):
     notice(s, o, 1, SX0, None, SX1 - SX0, (("A", "Start"), ("C", "Back")))
 
 
-def map_hud(s, o):
+def map_hud(s, o, glass=0):
     c = o.city("cities/kamakura.cty")
     draw_map(s, o, c, *VIEW)
     cursor(s, 144, 112, 3)
-    hud(s, c, o.tools[0][0], o.tools[0][1])
+    hud(s, c, o.tools[0][0], o.tools[0][1], glass=glass)
+
+
+def map_glass_quarter(s, o):
+    map_hud(s, o, 2)
+
+
+def map_glass_half(s, o):
+    map_hud(s, o, 4)
 
 
 def map_full(s, o):
@@ -638,7 +660,9 @@ def overlay_map(s, o):
 
 
 SCREENS = (("01-title", title), ("02-briefing", briefing),
-           ("03-map", map_hud), ("04-map-no-hud", map_full),
+           ("03-map", map_hud),
+           ("03b-map-glass-quarter", map_glass_quarter),
+           ("03c-map-glass-half", map_glass_half), ("04-map-no-hud", map_full),
            ("05-map-message", map_message), ("06-tools", tools),
            ("07-menu-options", menu), ("08-menu-disasters", disasters),
            ("09-menu-speed", speed), ("10-budget", budget),

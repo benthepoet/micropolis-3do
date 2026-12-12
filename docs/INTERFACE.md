@@ -36,6 +36,7 @@ the drawing time.
 | 01 | Title: new city, load, the 8 scenarios, level |
 | 02 | Scenario briefing |
 | 03, 04 | Map with the HUD, and with it hidden |
+| 03b, 03c | The HUD with the map showing through its bars, at 1/4 and at 1/2 |
 | 05 | Map with a message in the bottom bar |
 | 06 | Tools, with the original's 18 icons at full size |
 | 07, 08, 09 | Menu, with options, disasters and speed |
@@ -70,9 +71,12 @@ screens is a question for `docs/STUB_SPEC.md`, not for this design.
 
 1. Is the font readable on the CRT from where you play?
 2. Do the colours and the dark panels suit the game?
-3. With the HUD hidden, should messages still appear? The proposal is
+3. Solid HUD bars (03), or see-through ones (03b, 03c)? The cel engine
+   can mix in hardware, but see-through bars must be mixed again every
+   frame the map moves under them. The cost is not measured yet.
+4. With the HUD hidden, should messages still appear? The proposal is
    that the bottom bar comes back for a message, then hides again.
-4. Are the controls above right?
-5. Two notices make no sense on a 3DO: 39 asks players to email a city
+5. Are the controls above right?
+6. Two notices make no sense on a 3DO: 39 asks players to email a city
    to `micropolis@laptop.org`, and 46 is about an X11 sound server. Keep
    or reword 39? 46 never needs to appear.
