@@ -47,8 +47,10 @@ As of December 2026:
 | Scenarios, information screens, new cities and saves | Planned |
 | Sound, polish and release | Planned |
 
-In the feasibility test, the largest bundled city averaged 24 ms a frame on
-the FZ-1, so keeping big cities at full speed is the main technical risk.
+In the feasibility test, the simulation of the largest bundled city averaged
+24 ms a frame on the FZ-1, at the original's fastest setting and with nothing
+drawn. A 60 Hz screen frame is 16.7 ms, so keeping big cities at full speed
+is the main technical risk.
 [The results](docs/M0A_RESULTS.md) and
 [the full plan](docs/PORT_PLAN.md) have the details.
 
