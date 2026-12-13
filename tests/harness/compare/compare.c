@@ -24,7 +24,15 @@ typedef struct {
     unsigned long *ref;
 } CmpFunction;
 
+/* An address inside every allocated block of `size` bytes (pointers.txt). */
+typedef struct {
+    const char *name;
+    unsigned long size;
+    unsigned long place;
+} CmpAddress;
+
 extern const CmpGlobal cmp_globals[];
+extern const CmpAddress cmp_addresses[];
 extern const CmpFunction cmp_functions[];
 extern const CmpCase *const cmp_cases[];
 
@@ -204,6 +212,86 @@ compare_blocks(const char *what, long a, long b)
     return 0;
 }
 
+/* The block that byte k of the area is in, or comes after. */
+static int
+block_at(unsigned long k)
+{
+    int i;
+
+    for (i = ref_heap.blocks - 1; ref_heap.start[i] > k; i--)
+        ;
+    return i;
+}
+
+/* Whether pointers.txt says that byte k of the area is part of an address. */
+static int
+in_address(unsigned long k)
+{
+    const CmpAddress *p;
+    int i = block_at(k);
+
+    for (p = cmp_addresses; p->name; p++)
+        if (p->size == ref_heap.size[i] &&
+            k - ref_heap.start[i] - p->place < 4)
+            return 1;
+    return 0;
+}
+
+/* The addresses in allocated memory point to the same places. One that
+ * was never set still holds malloc's pattern. */
+static int
+compare_addresses(const char *what, long a, long b)
+{
+    const CmpAddress *g;
+    unsigned long p, q;
+    int i, known;
+
+    for (i = 0; i < ref_heap.blocks; i++)
+        for (g = cmp_addresses; g->name; g++) {
+            if (g->size != ref_heap.size[i])
+                continue;
+            memcpy(&p, ref_heap.memory + ref_heap.start[i] + g->place, 4);
+            memcpy(&q, port_heap.memory + ref_heap.start[i] + g->place, 4);
+            if (p == 0xa5a5a5a5UL && q == p)
+                continue;
+            p = translate(p, &known);
+            if (known && p == q)
+                continue;
+            printf("%s, %s (%ld, %ld): allocation %d (%s), byte %lu, %s\n",
+                   current, what, a, b, i, g->name, g->place, known ?
+                   "points to a different place" :
+                   "holds an address that can't be compared");
+            return 1;
+        }
+    return 0;
+}
+
+/* An address in allocated memory that pointers.txt doesn't list. See
+ * unlisted: cmp_sync would give the port the original's address. */
+static int
+unlisted_in_heap(void)
+{
+    unsigned long k, p, q;
+
+    for (k = 0; k + 4 <= ref_heap.used; k += 4) {
+        memcpy(&p, ref_heap.memory + k, 4);
+        memcpy(&q, port_heap.memory + k, 4);
+        if (p == q)
+            continue;
+        p -= (unsigned long)ref_heap.memory;
+        q -= (unsigned long)port_heap.memory;
+        if (p == q && p < ref_heap.used && !in_address(k)) {
+            int i = block_at(k);
+
+            printf("%s, cmp_sync: allocation %d (%lu bytes), byte %lu, holds "
+                   "an address. Add the block to pointers.txt\n", current, i,
+                   ref_heap.size[i], k - ref_heap.start[i]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* ... and hold the same there. */
 static int
 compare_heaps(const char *what, long a, long b)
@@ -211,12 +299,11 @@ compare_heaps(const char *what, long a, long b)
     unsigned long k;
     int i;
 
-    if (compare_blocks(what, a, b))
+    if (compare_blocks(what, a, b) || compare_addresses(what, a, b))
         return 1;
     for (k = 0; k < ref_heap.used; k++)
-        if (ref_heap.memory[k] != port_heap.memory[k]) {
-            for (i = ref_heap.blocks - 1; ref_heap.start[i] > k; i--)
-                ;
+        if (ref_heap.memory[k] != port_heap.memory[k] && !in_address(k)) {
+            i = block_at(k);
             printf("%s, %s (%ld, %ld): allocated memory differs: "
                    "allocation %d (%lu bytes), byte %lu: original %02x, "
                    "port %02x\n", current, what, a, b, i, ref_heap.size[i],
@@ -231,9 +318,11 @@ void
 cmp_sync(void)
 {
     const CmpGlobal *g;
+    const CmpAddress *h;
     int i;
 
-    if (compare_blocks("cmp_sync", 0, 0) || unlisted("cmp_sync", 0, 0))
+    if (compare_blocks("cmp_sync", 0, 0) || unlisted("cmp_sync", 0, 0) ||
+        unlisted_in_heap())
         fail();
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         memcpy(before[i], g->ref, g->size);
@@ -251,6 +340,18 @@ cmp_sync(void)
         }
     }
     memcpy(port_heap.memory, ref_heap.memory, ref_heap.used);
+    for (i = 0; i < ref_heap.blocks; i++)
+        for (h = cmp_addresses; h->name; h++)
+            if (h->size == ref_heap.size[i]) {
+                unsigned char *at = port_heap.memory + ref_heap.start[i] +
+                                    h->place;
+                unsigned long p;
+                int known;
+
+                memcpy(&p, at, 4);
+                p = translate(p, &known);
+                memcpy(at, &p, 4);
+            }
     synced = 1;
 }
 

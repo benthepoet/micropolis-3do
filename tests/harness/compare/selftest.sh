@@ -3,8 +3,8 @@
 # The comparison engine's own test. Run in the pinned container:
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
-# In place of a port it uses the original's random-number and map memory
-# functions, compiled a second time (clang -O2). They must match. Copies
+# In place of a port it uses the original's random-number, map memory and
+# sprite list functions, compiled a second time (clang -O2). They must match. Copies
 # with one planted mistake each must not, nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
@@ -25,7 +25,20 @@ try() {
   { echo '#include "sim.h"'
     sed -n '/^Ptr$/,/^}/p' $S/sim/w_stubs.c
   } > "$d/w_stubs.c"
-  cp tests/compare/rand.c tests/compare/alloc.c "$d/cases/"
+  { echo '#include "sim.h"'
+    sed -n '/^MakeNewSim()/,/^}/p' $S/sim/w_x.c | sed '1i Sim *'
+  } > "$d/w_x.c"
+  # Globals of other files that these functions use come with them.
+  { echo '#include "sim.h"'
+    echo 'Sim *sim = NULL; short PolMaxX, PolMaxY;'
+    echo 'SimSprite *GlobalSprites[OBJN]; SimSprite *FreeSprites = NULL;'
+    for f in NewSprite InitSprite DestroySprite GetSprite; do
+      case $f in NewSprite | GetSprite) echo 'SimSprite *' ;; esac
+      sed -n "/^$f(.*[^;]\$/,/^}/p" $S/sim/w_sprite.c
+    done
+  } > "$d/w_sprite.c"
+  cp tests/compare/rand.c tests/compare/alloc.c \
+    tests/harness/compare/selftest_sprite.c "$d/cases/"
   cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
@@ -37,17 +50,18 @@ try() {
     sed -i "$2" "$d/$3"
     ! cmp -s "$d/before" "$d/$3" || { echo "selftest: $1 not planted"; exit 1; }
   fi
-  for f in rand s_sim s_alloc w_stubs; do
+  for f in rand s_sim s_alloc w_stubs w_x w_sprite; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
-  for f in rand alloc; do
+  for f in rand alloc selftest_sprite; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
   $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
-    "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" -- \
-    "$d/cases/rand.o" "$d/cases/alloc.o" -- "$d/compare.o" \
+    "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" \
+    "$d/w_x.o" "$d/w_sprite.o" -- \
+    "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" -- "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -103,9 +117,26 @@ caught other-heap 's/calloc(size, sizeof(Byte))/strdup("made up")/' w_stubs.c \
 caught unlisted '/^Map$/d' pointers.txt 'call (0, 0): Map holds an address' initMapArrays
 caught unlisted-sync '/^Map$/d' pointers.txt \
   'cmp_sync (0, 0): Map holds an address' NewPtr
+# The sprites: addresses inside allocated memory.
+caught wrong-link 's/sprite->next = sim->sprite;/sprite->next = NULL;/' w_sprite.c \
+  '(SimSprite), byte 0, points to a different place' NewSprite
+caught stale-name 's/^    sprite->name = NULL;/    ;/' w_sprite.c \
+  '(SimSprite), byte 4, points to a different place' DestroySprite
+caught foreign-link 's/^    for (i = 0; i <= TYPES; i++)/    ref_made[0]->next = made[0]->next = (Sprite *)"";\n&/' \
+  cases/selftest_sprite.c "(SimSprite), byte 0, holds an address that can't be compared" GetSprite
+caught sprite-field 's/sprite->speed = 100;/sprite->speed = 99;/' w_sprite.c \
+  'allocated memory differs: allocation [0-9]* (104 bytes), byte 100' InitSprite
+caught not-freed 's/^    ckfree(sprite->name);/    ;/' w_sprite.c \
+  'allocation [0-9]* differs: original 8 bytes, freed, port 8 bytes ' DestroySprite
+caught unlisted-block '/^block SimSprite/d' pointers.txt \
+  'cmp_sync: allocation [0-9]* (104 bytes), byte [04], holds an address' GetSprite
+caught bad-block 's/^block SimSprite 104 0 4/block SimSprite 104 0 102/' \
+  pointers.txt 'SimSprite: in pointers.txt, but its addresses' NewSprite
 # Mistakes in the engine itself: the cases must notice them.
 caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.used)/' \
   compare.c 'CityTime holds an address' NewPtr
 caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/memcpy(g->port, port_initial[n], 0);/' \
   compare.c 'no map yet (0, 0): original returns 1, port 0' initMapArrays
+caught engine-own-links 's/^                memcpy(at, &p, 4);/                ;/' \
+  compare.c '(Sim), byte 36, points to a different place' GetSprite
 echo "selftest: OK"

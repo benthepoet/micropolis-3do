@@ -52,6 +52,13 @@ and `cmp_pointer` compares two returned addresses. If both sides hold the same p
 their own areas and the global isn't listed, the case fails. A number that
 only looks like an address doesn't.
 
+A block that holds addresses, such as a sprite with its link to the next
+one, is listed there too, by its size and the bytes where the addresses
+start. They are translated and compared in the same way. Any other address in
+allocated memory fails the case. An address that was never set still holds
+`malloc`'s pattern, and that is allowed if both sides have it. Blocks are told
+apart only by size, so a second kind of block must not have a listed size.
+
 Each case starts with empty areas and both sides' starting values, so it
 gives the same result alone as in a full run. A port file that calls another
 allocator, such as `realloc`, stops the build.
@@ -75,8 +82,6 @@ function its case. `compare Rand` runs the cases of one function.
 
 ## Not yet
 
-- **Addresses inside allocated memory**, such as the sprite list's links.
-  They come before the sprite group.
 - **Static functions.** The original's `s_fileio.c` and `w_tk.c` have some.
   They come before the file-loading group.
 - **The call log.** The port's UI calls must match the original's. It comes
@@ -99,6 +104,6 @@ function its case. `compare Rand` runs the cases of one function.
 ## Its own test
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
-random-number and map memory functions, compiled again by clang `-O2`, as
-the port. They must match, and twenty-four planted mistakes, two of them in
-the engine itself, must each be caught. Tier 1 runs it.
+random-number, map memory and sprite list functions, compiled again by clang
+`-O2`, as the port. They must match, and thirty-two planted mistakes, three of
+them in the engine itself, must each be caught. Tier 1 runs it.

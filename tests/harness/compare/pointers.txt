@@ -35,3 +35,14 @@ PollutionHis
 CrimeHis
 MiscHis
 PowerMap
+# w_sprite.c and sim.c: the sprites
+sim
+GlobalSprites
+FreeSprites
+
+# Allocated blocks that hold addresses: block, a name, the block's size, then
+# the byte each address starts at. Every block of that size counts as one.
+# headers/view.h: next, name
+block SimSprite 104 0 4
+# headers/view.h: editor, map, graph, date, sprite, overlay
+block Sim 44 4 12 20 28 36 40
