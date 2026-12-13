@@ -3,8 +3,8 @@
 # The comparison engine's own test. Run in the pinned container:
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
-# In place of a port it uses the original's random-number functions,
-# compiled a second time (clang -O2). They must match. Copies with one
+# In place of a port it uses the original's random-number and map memory
+# functions, compiled a second time (clang -O2). They must match. Copies with one
 # planted mistake each must not.
 set -e
 cd "$(dirname "$0")/../../.."
@@ -22,7 +22,12 @@ try() {
   d=$W/$1
   mkdir -p "$d/cases"
   cp $S/sim/rand.c "$d/rand.c"
-  cp tests/compare/rand.c "$d/cases/rand.c"
+  cp $S/sim/s_alloc.c "$d/s_alloc.c"
+  { echo '#include "sim.h"'
+    sed -n '/^Ptr$/,/^}/p' $S/sim/w_stubs.c
+  } > "$d/w_stubs.c"
+  cp tests/compare/rand.c tests/compare/alloc.c "$d/cases/"
+  cp tests/harness/compare/pointers.txt "$d/pointers.txt"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
       sed '$d'
@@ -33,13 +38,16 @@ try() {
     sed -i "$2" "$d/$3"
     ! cmp -s "$d/before" "$d/$3" || { echo "selftest: $1 not planted"; exit 1; }
   fi
-  for f in rand s_sim; do
+  for f in rand s_sim s_alloc w_stubs; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
-  $C89 -Wno-unused-function -c "$d/cases/rand.c" -o "$d/cases/rand.o"
-  python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
-    "$d/rand.o" "$d/s_sim.o" -- "$d/cases/rand.o" -- "$W/compare.o" \
+  for f in rand alloc; do
+    $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
+  done
+  CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
+    "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" -- \
+    "$d/cases/rand.o" "$d/cases/alloc.o" -- "$W/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -75,4 +83,16 @@ caught wrong-case 's/"SeedRand", run_SeedRand/"SeedRand", run_sim_srand/' \
   cases/rand.c 'SeedRand: its case calls the original 0 times'
 caught one-sided 's/short b = Rand(/short b = ref_Rand(/' cases/rand.c \
   '^Rand, .*original returns\|Rand: its case calls'
+# The map and its memory.
+caught map-row 's/auxPtr + i \* WORLD_Y/auxPtr + i * WORLD_X/' s_alloc.c \
+  'Map\[1\] points to a different place' initMapArrays
+caught wrong-array 's/auxTrfPtr = trfPtr/auxTrfPtr = polPtr/' s_alloc.c \
+  'TrfDensity\[0\] points to a different place' initMapArrays
+caught short-array 's/polPtr = NewPtr(HWLDX \* HWLDY)/polPtr = NewPtr(HWLDX)/' \
+  s_alloc.c 'allocation [0-9]* differs: original 3000 bytes, port 60' initMapArrays
+caught map-write 's/^  brettPtr = /  Map[3][4] = 7; brettPtr = /' s_alloc.c \
+  'allocated memory differs: allocation 0 (24000 bytes), byte 608' initMapArrays
+caught overrun 's/^  brettPtr = /  Map[119][100] = 7; brettPtr = /' s_alloc.c \
+  'allocated memory differs: allocation 0 (24000 bytes), byte 24000' initMapArrays
+caught unlisted '/^Map$/d' pointers.txt 'Map holds an address' initMapArrays
 echo "selftest: OK"

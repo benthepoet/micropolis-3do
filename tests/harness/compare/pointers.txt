@@ -1,0 +1,37 @@
+# The original's globals that hold addresses, one name a line. Both sides
+# are compared by what they point to (README.md, "Memory and pointers").
+# s_alloc.c: the map, the overlays, the histories and where they start
+Map
+PopDensity
+TrfDensity
+PollutionMem
+LandValueMem
+CrimeMem
+tem
+tem2
+TerrainMem
+Qtem
+terrainBase
+qTemBase
+tem1Base
+tem2Base
+popPtr
+trfPtr
+polPtr
+landPtr
+crimePtr
+auxPopPtr
+auxTrfPtr
+auxPolPtr
+auxLandPtr
+auxCrimePtr
+brettPtr
+mapPtr
+ResHis
+ComHis
+IndHis
+MoneyHis
+PollutionHis
+CrimeHis
+MiscHis
+PowerMap

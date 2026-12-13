@@ -21,6 +21,10 @@ void cmp_check(const char *what, long a, long b);
 /* One pair of results must agree. */
 void cmp_result(const char *what, long a, long b, long ref, long port);
 
+/* One pair of returned addresses must mean the same place. */
+void cmp_pointer(const char *what, long a, long b, const void *ref,
+                 const void *port);
+
 /* Test inputs: the same sequence in every run. */
 unsigned long cmp_random(void);
 

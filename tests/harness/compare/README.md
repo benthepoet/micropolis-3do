@@ -14,6 +14,9 @@ ordinary files: each `core/` PR adds its own.
   port equals the original's.
 - **Results and globals.** After each case, what the functions returned and
   every global the port has.
+- **Memory.** Both sides allocate and free the same blocks in the same order,
+  and the blocks hold the same bytes, including a gap after each one that
+  nothing should write.
 - **Globals the port lacks.** If the original's function changes one, the
   case fails. A write can't be lost because its variable isn't ported yet.
 - **The port's own functions and globals.** A function the original doesn't
@@ -35,6 +38,22 @@ Static variables become visible as `file__name`, so `next` in `rand.c` is
 file must have the original's name. A second static of the same name in one
 file is `file__name_2`.
 
+## Memory and pointers
+
+The simulation's `malloc`, `calloc` and `free` go to two areas of the
+engine's, one for each side. Both fill in the same order, so the same block
+is at the same offset in both. The port must allocate in the original's
+order for this to hold.
+
+A global that holds addresses, such as `Map`, is listed in `pointers.txt`.
+Its values are compared by the place they point to: the same offset in the
+two areas, or in the same global. `cmp_sync` translates them for the port,
+and `cmp_pointer` compares two returned addresses. A global that holds an
+address into the original's area and isn't listed fails its case.
+
+Memory is never reused, and `malloc`'s starts with a pattern, so a use of
+freed or unset memory doesn't pass by luck.
+
 ## Writing a case
 
 ```c
@@ -51,9 +70,10 @@ function its case. `compare Rand` runs the cases of one function.
 
 ## Not yet
 
-- **Pointers.** Globals are compared as bytes, so a pointer would always
-  differ. `Map` and the sprite list need this first. It comes with the first
-  group that uses them.
+- **Addresses inside allocated memory**, such as the sprite list's links.
+  They come before the sprite group.
+- **Static functions.** The original's `s_fileio.c` and `w_tk.c` have some.
+  They come before the file-loading group.
 - **The call log.** The port's UI calls must match the original's. It comes
   with the first split function that makes one.
 - **Results that aren't integers.** `cmp_result` takes a `long`. The first
@@ -74,5 +94,6 @@ function its case. `compare Rand` runs the cases of one function.
 ## Its own test
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
-random-number functions, compiled again by clang `-O2`, as the port. They
-must match, and twelve planted mistakes must each be caught. Tier 1 runs it.
+random-number and map memory functions, compiled again by clang `-O2`, as
+the port. They
+must match, and eighteen planted mistakes must each be caught. Tier 1 runs it.
