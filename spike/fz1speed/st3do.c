@@ -58,7 +58,14 @@ short *st_keep_bug001_pad = bug001_pad;
 
 #define SCREEN_W 320
 #define SCREEN_H 240
+#ifndef FRAMES_50_YEARS
 #define FRAMES_50_YEARS 38400L   /* 48 CityTime steps a year, 16 frames each */
+#endif
+#ifdef ST_SLICE
+/* spike/timeslice: a second task draws while the simulation runs. */
+void sl_start(void);
+void sl_report(int match, unsigned long sim_ms);
+#endif
 #define HASH_EVERY 768L          /* one hash line a game year */
 #define HEAP_MARGIN (128L * 1024L)
 
@@ -435,6 +442,13 @@ static void show_progress(int final)
   const StRun *run = &st_runs[run_index];
 
   if (!scr_ok) return;
+#ifdef ST_SLICE
+  if (final) {
+    sl_report(strcmp(last_hash, run->expect) == 0,
+              sum_s * 1000UL + sum_us / 1000UL);
+  }
+  return;
+#endif
   scr_fill(MakeRGB15(0, 0, 0));
   sprintf(line, "Speed test: %s", run->label);
   scr_text(0, line, YELLOW);
@@ -493,7 +507,9 @@ void rt_swi_exit(void)
   Item vbl = GetVBLIOReq();
   if (con_len) con_end_line();
   show_progress(1);
+#ifndef ST_SLICE
   show_progress(1);
+#endif
   for (;;) WaitVBL(vbl, 60);
 }
 
@@ -565,12 +581,20 @@ int main(int argc, char **argv)
   heap_size = size;
   kprintf("speed test: heap %ld bytes\n", size);
 
+#ifndef ST_SLICE   /* there the display task owns the screens */
   if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) return 1;
+#endif
   scr_ok = 1;
   InitControlPad(1);
   timer_io = GetTimerIOReq();
 
+#ifdef ST_SLICE
+  while (strcmp(st_runs[run_index].arg, "sim/cities/kobe.cty") != 0)
+    run_index++;
+  sl_start();
+#else
   run_index = menu();
+#endif
 
   sprintf(frames, "%ld", FRAMES_50_YEARS);
   sprintf(every, "%ld", HASH_EVERY);

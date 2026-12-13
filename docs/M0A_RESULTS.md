@@ -84,6 +84,11 @@ Opera matched the FZ-1 to within about 3% on every figure (Kobe average
 counts), so speed work can be measured in the emulator and confirmed on
 hardware.
 
+**Found later (2026-12-13):** these times leave out `animateTiles`, which
+runs once a frame outside `SimFrame`. It takes 39.7 ms a frame in Opera,
+so Kobe is further from the original's pace than this section says
+(`docs/TIMESLICE.md`).
+
 ### Named tasks
 
 1. **Design time-slicing of the heavy phases, before M2.** This is the
