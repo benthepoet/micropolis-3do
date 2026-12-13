@@ -266,13 +266,13 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `sim_rand` | rand.c:44 | core |  |  |
-| [ ] | `sim_srand` | rand.c:51 | core |  |  |
-| [ ] | `Rand` | s_sim.c:1195 | core |  |  |
-| [ ] | `Rand16` | s_sim.c:1209 | core |  |  |
-| [ ] | `Rand16Signed` | s_sim.c:1216 | core |  |  |
-| [ ] | `RandomlySeedRand` | s_sim.c:1227 | split | `SeedValue` | the seed comes from the platform (or a script) instead of the clock |
-| [ ] | `SeedRand` | s_sim.c:1237 | core |  |  |
+| [x] | `sim_rand` | rand.c:44 | core |  |  |
+| [x] | `sim_srand` | rand.c:51 | core |  |  |
+| [x] | `Rand` | s_sim.c:1195 | core |  |  |
+| [x] | `Rand16` | s_sim.c:1209 | core |  |  |
+| [x] | `Rand16Signed` | s_sim.c:1216 | core |  |  |
+| [x] | `RandomlySeedRand` | s_sim.c:1227 | split | `SeedValue` | the seed comes from the platform (or a script) instead of the clock |
+| [x] | `SeedRand` | s_sim.c:1237 | core |  |  |
 
 ### Main loop and timebase
 

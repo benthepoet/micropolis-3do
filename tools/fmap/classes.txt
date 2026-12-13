@@ -86,6 +86,7 @@ core overlays: DecROGMem DecTrafficMem
 core random: Rand Rand16 Rand16Signed SeedRand
 split random: RandomlySeedRand
 draw RandomlySeedRand = SeedValue
+done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
 file s_traf.c core traffic

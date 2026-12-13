@@ -76,6 +76,10 @@ jobs:
         run: sh tests/harness/plant.sh
       - name: Function-level comparison catches planted mistakes
         run: container/run.sh sh tests/harness/compare/selftest.sh
+      - name: Ported core builds for PC and 3DO, with its licence notices
+        run: container/run.sh make -s -C core
+      - name: Every ported function does what the original does
+        run: container/run.sh make -s -C core compare
       - name: Bundled cities pack under 8 KB and come back exactly
         run: container/run.sh make -s -C tools/savesize check
 
