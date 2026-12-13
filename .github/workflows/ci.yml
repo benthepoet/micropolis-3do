@@ -120,6 +120,8 @@ jobs:
         run: container/run.sh make -s -C platform/m1 fbcheck
       - name: Interface mockups fit, and the 3DO shows them exactly
         run: container/run.sh make -s -C platform/uimock check
+      - name: The preview disc runs the PC's city
+        run: container/run.sh make -s -C platform/preview check
       - name: HUD blend test, four versions equal to the PC pictures
         run: container/run.sh make -s -C spike/hudblend check
       - name: Test-mode disc, every script equal to the PC reference, crash display
