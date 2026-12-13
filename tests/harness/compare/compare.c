@@ -5,11 +5,16 @@
 #include <string.h>
 #include "compare.h"
 
+/* The program is built -m32: an address is four bytes. */
+typedef char check_address[sizeof(void *) == 4 &&
+                           sizeof(long) == 4 ? 1 : -1];
+
 typedef struct {
     const char *name;
     unsigned char *port;        /* null: the port has no such global */
     unsigned char *ref;
     unsigned long size;
+    int pointers;               /* it holds addresses (pointers.txt) */
 } CmpGlobal;
 
 /* How often the cases called a ported function and its original. */
@@ -23,6 +28,26 @@ extern const CmpGlobal cmp_globals[];
 extern const CmpFunction cmp_functions[];
 extern const CmpCase *const cmp_cases[];
 
+/* The memory each side allocates. Both areas fill in the same order, so
+ * the same call gives the same offset. Nothing is ever reused. */
+#define AREA 0x400000UL
+#define GAP 64UL                /* unused bytes after each block */
+#define BLOCKS 4096
+
+typedef struct {
+    const char *side;
+    unsigned char *memory;
+    unsigned long used;
+    int blocks;
+    unsigned long start[BLOCKS], size[BLOCKS];
+    int freed[BLOCKS];
+} Heap;
+
+static double ref_memory[AREA / sizeof(double)];
+static double port_memory[AREA / sizeof(double)];
+static Heap ref_heap, port_heap;
+
+static unsigned char **initial; /* the original's globals at the start */
 static unsigned char **before;  /* the original's globals at cmp_sync */
 static const char *current;
 static int synced;
@@ -45,6 +70,150 @@ fail(void)
     exit(1);
 }
 
+static void *
+allocate(Heap *h, unsigned long size, int fill)
+{
+    unsigned char *p = h->memory + h->used;
+
+    if (h->blocks == BLOCKS || size > AREA || h->used + size + GAP > AREA) {
+        printf("%s: the %s's memory area is full\n", current, h->side);
+        fail();
+    }
+    memset(p, fill, size);
+    h->start[h->blocks] = h->used;
+    h->size[h->blocks] = size;
+    h->blocks++;
+    h->used = (h->used + size + GAP + 15) & ~15UL;
+    return p;
+}
+
+static void
+release(Heap *h, void *p)
+{
+    int i;
+
+    if (!p)
+        return;
+    for (i = 0; i < h->blocks; i++)
+        if (h->memory + h->start[i] == (unsigned char *)p && !h->freed[i]) {
+            h->freed[i] = 1;
+            return;
+        }
+    printf("%s: the %s frees memory it didn't allocate\n", current, h->side);
+    fail();
+}
+
+/* What the two sides call instead of the C library (build.py). malloc's
+ * memory holds a pattern, so that using it unset shows. */
+void *cmp_ref_malloc(unsigned int n) { return allocate(&ref_heap, n, 0xa5); }
+void *cmp_port_malloc(unsigned int n) { return allocate(&port_heap, n, 0xa5); }
+void *cmp_ref_calloc(unsigned int n, unsigned int size)
+{
+    return allocate(&ref_heap, (unsigned long)n * size, 0);
+}
+void *cmp_port_calloc(unsigned int n, unsigned int size)
+{
+    return allocate(&port_heap, (unsigned long)n * size, 0);
+}
+void cmp_ref_free(void *p) { release(&ref_heap, p); }
+void cmp_port_free(void *p) { release(&port_heap, p); }
+
+/* The port's address for the original's, or the same address if it is
+ * null or not one the engine knows; *known says which. */
+static unsigned long
+translate(unsigned long p, int *known)
+{
+    const CmpGlobal *g;
+    unsigned long from = (unsigned long)ref_heap.memory;
+
+    *known = 1;
+    if (p == 0)
+        return 0;
+    if (p >= from && p < from + ref_heap.used)
+        return p - from + (unsigned long)port_heap.memory;
+    for (g = cmp_globals; g->name; g++) {
+        from = (unsigned long)g->ref;
+        if (g->port && p >= from && p < from + g->size)
+            return p - from + (unsigned long)g->port;
+    }
+    *known = 0;
+    return p;
+}
+
+void
+cmp_pointer(const char *what, long a, long b, const void *ref,
+            const void *port)
+{
+    int known;
+    unsigned long want = translate((unsigned long)ref, &known);
+
+    checks++;
+    if (known && want == (unsigned long)port)
+        return;
+    printf("%s, %s (%ld, %ld): the returned addresses %s\n", current, what,
+           a, b, known ? "are different places" : "can't be compared");
+    fail();
+}
+
+/* Both sides allocated and freed the same. */
+static int
+compare_blocks(const char *what, long a, long b)
+{
+    int i;
+
+    for (i = 0; i < ref_heap.blocks || i < port_heap.blocks; i++)
+        if (i >= ref_heap.blocks || i >= port_heap.blocks ||
+            ref_heap.size[i] != port_heap.size[i] ||
+            ref_heap.freed[i] != port_heap.freed[i]) {
+            printf("%s, %s (%ld, %ld): allocation %d differs: "
+                   "original %ld bytes%s, port %ld bytes%s (-1 is none)\n",
+                   current, what, a, b, i,
+                   i < ref_heap.blocks ? (long)ref_heap.size[i] : -1L,
+                   ref_heap.freed[i] ? ", freed" : "",
+                   i < port_heap.blocks ? (long)port_heap.size[i] : -1L,
+                   port_heap.freed[i] ? ", freed" : "");
+            return 1;
+        }
+    return 0;
+}
+
+/* ... and hold the same there. */
+static int
+compare_heaps(const char *what, long a, long b)
+{
+    const CmpGlobal *g;
+    unsigned long k;
+    int i;
+
+    if (compare_blocks(what, a, b))
+        return 1;
+    for (k = 0; k < ref_heap.used; k++)
+        if (ref_heap.memory[k] != port_heap.memory[k]) {
+            for (i = ref_heap.blocks - 1; ref_heap.start[i] > k; i--)
+                ;
+            printf("%s, %s (%ld, %ld): allocated memory differs: "
+                   "allocation %d (%lu bytes), byte %lu: original %02x, "
+                   "port %02x\n", current, what, a, b, i, ref_heap.size[i],
+                   k - ref_heap.start[i], ref_heap.memory[k],
+                   port_heap.memory[k]);
+            return 1;
+        }
+    /* An address in a global that pointers.txt doesn't list. */
+    for (g = cmp_globals; g->name; g++)
+        for (k = 0; g->port && !g->pointers && k + 4 <= g->size; k += 4) {
+            unsigned long p;
+
+            memcpy(&p, g->ref + k, 4);
+            if (p >= (unsigned long)ref_heap.memory &&
+                p < (unsigned long)ref_heap.memory + ref_heap.used) {
+                printf("%s, %s (%ld, %ld): %s holds an address. Add it to "
+                       "pointers.txt\n", current, what, a, b, g->name);
+                return 1;
+            }
+        }
+    return 0;
+}
+
 void
 cmp_sync(void)
 {
@@ -53,9 +222,22 @@ cmp_sync(void)
 
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         memcpy(before[i], g->ref, g->size);
-        if (g->port)
+        if (g->port && !g->pointers)
             memcpy(g->port, g->ref, g->size);
+        else if (g->port) {
+            unsigned long k, p;
+            int known;
+
+            for (k = 0; k < g->size; k += 4) {
+                memcpy(&p, g->ref + k, 4);
+                p = translate(p, &known);
+                memcpy(g->port + k, &p, 4);
+            }
+        }
     }
+    if (compare_blocks("cmp_sync", 0, 0))
+        fail();
+    memcpy(port_heap.memory, ref_heap.memory, ref_heap.used);
     synced = 1;
 }
 
@@ -72,6 +254,25 @@ compare_globals(const char *what, long a, long b, int watch)
         const unsigned char *want = g->ref;
         const unsigned char *got = g->port ? g->port : before[i];
 
+        if (g->port && g->pointers) {
+            for (k = 0; k < g->size; k += 4) {
+                unsigned long p, q;
+                int known;
+
+                memcpy(&p, g->ref + k, 4);
+                memcpy(&q, g->port + k, 4);
+                p = translate(p, &known);
+                if (known && p == q)
+                    continue;
+                printf("%s, %s (%ld, %ld): %s[%lu] %s\n", current, what, a,
+                       b, g->name, k / 4, known ?
+                       "points to a different place" :
+                       "holds an address that can't be compared");
+                bad = 1;
+                break;
+            }
+            continue;
+        }
         if ((!g->port && !watch) || memcmp(want, got, g->size) == 0)
             continue;
         for (k = 0; want[k] == got[k]; k++)
@@ -82,6 +283,8 @@ compare_globals(const char *what, long a, long b, int watch)
                g->port ? "" : " (the port has no such global)");
         bad = 1;
     }
+    if (compare_heaps(what, a, b))
+        bad = 1;
     if (bad)
         fail();
 }
@@ -109,6 +312,17 @@ cmp_result(const char *what, long a, long b, long ref, long port)
     fail();
 }
 
+/* Every case starts with empty memory areas and the original's starting
+ * values, so it gives the same result alone as in a full run. */
+static void
+restart(Heap *h)
+{
+    memset(h->memory, 0, h->used);
+    memset(h->freed, 0, sizeof h->freed);
+    h->used = 0;
+    h->blocks = 0;
+}
+
 /* Usage: compare [FUNCTION]: every case, or one function's. */
 int
 main(int argc, char **argv)
@@ -116,11 +330,18 @@ main(int argc, char **argv)
     const CmpGlobal *g;
     int i, f, n, missing = 0, shared = 0, ran = 0;
 
+    ref_heap.side = "original";
+    ref_heap.memory = (unsigned char *)ref_memory;
+    port_heap.side = "port";
+    port_heap.memory = (unsigned char *)port_memory;
     for (n = 0; cmp_globals[n].name; n++)
         ;
     before = malloc((n + 1) * sizeof *before);
+    initial = malloc((n + 1) * sizeof *initial);
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         before[i] = malloc(g->size);
+        initial[i] = malloc(g->size);
+        memcpy(initial[i], g->ref, g->size);
         if (g->port)
             shared++;
     }
@@ -162,6 +383,11 @@ main(int argc, char **argv)
                 fail();
             }
             *cmp_functions[f].port = *cmp_functions[f].ref = 0;
+            restart(&ref_heap);
+            restart(&port_heap);
+            for (g = cmp_globals, n = 0; g->name; g++, n++)
+                memcpy(g->ref, initial[n], g->size);
+            synced = 0;
             current = c->function;
             c->run();
             if (*cmp_functions[f].port == 0 ||
