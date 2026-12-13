@@ -58,8 +58,9 @@ Done 2026-12-13 on the pinned source, ignoring the licence text itself:
   its history graphs. It looks like leftover memory from the Mac that saved
   it. The game never shows it as text. If the disc carries this city, the
   release check will find it there.
-- The other uses are source comments and `Micropolis.desktop`, which the
-  game doesn't ship.
+- Every other use is in a source comment or in a file the port doesn't use,
+  such as the manual and the desktop launcher. Any of these that go on the
+  disc as part of the source (G5) stay as they are.
 
 Not searched: words drawn inside pictures. The release check (M11) repeats
 the search on the final disc and looks at each picture.
