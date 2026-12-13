@@ -28,8 +28,10 @@ For comparison, with no knowledge of the city, zlib leaves 8 of the 32
 bundled files over 8 KB (largest 10,354 bytes), and LZMA tuned for
 16-bit data leaves one (8,246).
 
-**Time on the 3DO**, in Opera, which tracks the FZ-1 to within about 3%
-on the simulation (`docs/M0A_RESULTS.md`):
+**Time on the 3DO, estimated in Opera.** It hasn't been run on the FZ-1.
+Opera was within about 3% of the FZ-1 on the simulation
+(`docs/M0A_RESULTS.md`), but this is different code. M8 measures it on the
+console.
 
 | City | Packed | Pack | Unpack |
 | --- | --- | --- | --- |

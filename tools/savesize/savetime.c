@@ -17,7 +17,7 @@
 
 typedef struct {
 	const char *name;
-	const unsigned short *words;
+	unsigned short *words;
 	int size;
 	unsigned int hash;
 } City;

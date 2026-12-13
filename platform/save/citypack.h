@@ -36,8 +36,9 @@ typedef struct {
 } CityPack;
 
 /* Returns the packed size, which can be more than size: then nothing
- * past out[size - 1] was written and the result is not usable. */
-int CityPackEncode(CityPack *cp, const unsigned short *words,
+ * past out[size - 1] was written and the result is not usable.
+ * Writes each word back as it was, so words must be writable. */
+int CityPackEncode(CityPack *cp, unsigned short *words,
                    unsigned char *out, int size);
 
 /* Reads at most size packed bytes. Never reads or writes out of bounds,

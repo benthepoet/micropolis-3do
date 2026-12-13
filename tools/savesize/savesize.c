@@ -60,7 +60,7 @@ main(int argc, char **argv)
 		for (hash = 2166136261U, k = 0; k < size; k++)
 			hash = (hash ^ packed[k]) * 16777619U;
 		hashes[i - first] = hash;
-		printf("static const unsigned short city%d[] = {", i - first);
+		printf("static unsigned short city%d[] = {", i - first);
 		for (k = 0; k < CITYPACK_WORDS; k++)
 			printf("%s%u,", k % 12 ? "" : "\n", words[k]);
 		printf("\n};\n");

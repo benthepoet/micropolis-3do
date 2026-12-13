@@ -433,12 +433,12 @@ pass(CityPack *cp, unsigned short *words)
 }
 
 int
-CityPackEncode(CityPack *cp, const unsigned short *words,
+CityPackEncode(CityPack *cp, unsigned short *words,
                unsigned char *out, int size)
 {
 	start(cp, out, size, 0);
-	/* Encoding writes back each word it is given, unchanged. */
-	pass(cp, (unsigned short *)words);
+	/* This writes back each word it is given, unchanged. */
+	pass(cp, words);
 	finish(cp);
 	return cp->pos;
 }
