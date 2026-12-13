@@ -74,6 +74,8 @@ jobs:
         run: sh tests/harness/golden.sh verify
       - name: Dump tool finds a planted difference
         run: sh tests/harness/plant.sh
+      - name: Bundled cities pack under 8 KB and come back exactly
+        run: container/run.sh make -s -C tools/savesize check
 
   isos:
     name: 3DO builds
@@ -116,6 +118,8 @@ jobs:
         run: container/run.sh make -s -C spike/hudblend check
       - name: Test-mode disc, every script equal to the PC reference, crash display
         run: container/run.sh make -s -C tools/emu scriptcheck
+      - name: City packer, same bytes on the 3DO as on the PC
+        run: container/run.sh make -s -C tools/savesize time
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
