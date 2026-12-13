@@ -70,7 +70,8 @@ static u32 ready;
 
 /* The city task writes these and the display task reads them. The
  * display can interrupt the city anywhere, so it ignores them while
- * writing is 1. */
+ * writing is 1. That is enough only because the display has the higher
+ * priority: the city never runs while the display is reading. */
 static volatile int writing;
 static CityFacts facts;
 static unsigned long step_us;
@@ -354,6 +355,9 @@ int main(int argc, char **argv)
             began = now_us(timer);
             continue;
         }
+        /* Frames are counted, never timed, but they aren't spaced out
+         * as docs/TIMEBASE.md says: this runs them one after another.
+         * M2's main loop brings the spacing. */
         city_step();
         if (++done % 16 == 0) {
             unsigned long t = now_us(timer);

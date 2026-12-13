@@ -6,6 +6,13 @@
 #include <stdlib.h>
 #include "city.h"
 
+#ifdef ORIGINAL
+/* Linked with the original's functions in place of the port's: the same
+ * seed as SeedValue gives the port. */
+extern int sim_rand(void), SeedRand(int seed);
+int __wrap_RandomlySeedRand(void) { return SeedRand(1 ^ sim_rand()); }
+#endif
+
 int SeedValue(void) { return 1; }
 void *MemAllocZero(int size) { return calloc(1, (size_t)size); }
 void *MemAlloc(int size) { return malloc((size_t)size); }

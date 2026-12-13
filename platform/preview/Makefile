@@ -80,10 +80,26 @@ $(OUT)/pc: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.[c
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) $(HERE)/pc.c $(HERE)/city.c $(UP)/core/*.c -o $@
 
+# The same program on the original's functions instead of the port's.
+R := $(UP)/build/ref-gcc-O0
+.PHONY: FORCE
+$(R)/refsim: FORCE
+	$(MAKE) -C $(UP)/ref/build CC=gcc OPT=-O0
+
+$(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(R)/refsim
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -fno-pie -DORIGINAL -c $(HERE)/pc.c -o $(OUT)/pc-original.o
+	gcc $(PCFLAGS) -fno-pie -c $(HERE)/city.c -o $(OUT)/city-original.o
+	# muldefs: pc.c's main and seed come first, before the reference driver's.
+	gcc -m32 -no-pie -z muldefs -Wl,--wrap=gettimeofday \
+	  -Wl,--wrap=RandomlySeedRand -o $@ $(OUT)/pc-original.o \
+	  $(OUT)/city-original.o $(R)/sim/*.o $(R)/tcl/libtcl.o $(R)/hl/*.o \
+	  $(R)/hn/*.o -lm
+
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(OUT)/stop$(STOP).iso $(OUT)/pc
+check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original
 	$(MAKE) -C $(UP)/tools/emu
-	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP)
+	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
 
 clean:
 	rm -rf $(OUT)
