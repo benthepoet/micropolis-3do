@@ -346,7 +346,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `GetBoatDis` | s_sim.c:898 | core |  |  |
 | [ ] | `DoFire` | s_sim.c:921 | core |  |  |
 | [ ] | `FireZone` | s_sim.c:958 | core |  |  |
-| [ ] | `RepairZone` | s_sim.c:988 | core |  |  |
+| [x] | `RepairZone` | s_sim.c:988 | core |  |  |
 | [ ] | `DoSPZone` | s_sim.c:1014 | core |  |  |
 | [ ] | `DrawStadium` | s_sim.c:1120 | core |  |  |
 | [ ] | `DoAirport` | s_sim.c:1133 | core |  |  |
@@ -358,34 +358,34 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | `DoZone` | s_zone.c:68 | core |  |  |
-| [ ] | `DoHospChur` | s_zone.c:97 | core |  |  |
-| [ ] | `SetSmoke` | s_zone.c:121 | core |  |  |
-| [ ] | `DoIndustrial` | s_zone.c:161 | core |  |  |
-| [ ] | `DoCommercial` | s_zone.c:192 | core |  |  |
-| [ ] | `DoResidential` | s_zone.c:230 | core |  |  |
-| [ ] | `MakeHosp` | s_zone.c:272 | core |  |  |
-| [ ] | `GetCRVal` | s_zone.c:287 | core |  |  |
-| [ ] | `DoResIn` | s_zone.c:300 | core |  |  |
-| [ ] | `DoComIn` | s_zone.c:327 | core |  |  |
-| [ ] | `DoIndIn` | s_zone.c:342 | core |  |  |
-| [ ] | `IncROG` | s_zone.c:351 | core |  |  |
-| [ ] | `DoResOut` | s_zone.c:357 | core |  |  |
-| [ ] | `DoComOut` | s_zone.c:400 | core |  |  |
-| [ ] | `DoIndOut` | s_zone.c:414 | core |  |  |
+| [x] | `DoHospChur` | s_zone.c:97 | core |  |  |
+| [x] | `SetSmoke` | s_zone.c:121 | core |  |  |
+| [x] | `DoIndustrial` | s_zone.c:161 | core |  |  |
+| [x] | `DoCommercial` | s_zone.c:192 | core |  |  |
+| [x] | `DoResidential` | s_zone.c:230 | core |  |  |
+| [x] | `MakeHosp` | s_zone.c:272 | core |  |  |
+| [x] | `GetCRVal` | s_zone.c:287 | core |  |  |
+| [x] | `DoResIn` | s_zone.c:300 | core |  |  |
+| [x] | `DoComIn` | s_zone.c:327 | core |  |  |
+| [x] | `DoIndIn` | s_zone.c:342 | core |  |  |
+| [x] | `IncROG` | s_zone.c:351 | core |  |  |
+| [x] | `DoResOut` | s_zone.c:357 | core |  |  |
+| [x] | `DoComOut` | s_zone.c:400 | core |  |  |
+| [x] | `DoIndOut` | s_zone.c:414 | core |  |  |
 | [x] | `RZPop` | s_zone.c:428 | core |  |  |
 | [x] | `CZPop` | s_zone.c:437 | core |  |  |
 | [x] | `IZPop` | s_zone.c:447 | core |  |  |
-| [ ] | `BuildHouse` | s_zone.c:457 | core |  |  |
-| [ ] | `ResPlop` | s_zone.c:490 | core |  |  |
-| [ ] | `ComPlop` | s_zone.c:499 | core |  |  |
-| [ ] | `IndPlop` | s_zone.c:508 | core |  |  |
-| [ ] | `EvalLot` | s_zone.c:517 | core |  |  |
-| [ ] | `ZonePlop` | s_zone.c:541 | core |  |  |
-| [ ] | `EvalRes` | s_zone.c:569 | core |  |  |
-| [ ] | `EvalCom` | s_zone.c:588 | core |  |  |
-| [ ] | `EvalInd` | s_zone.c:598 | core |  |  |
+| [x] | `BuildHouse` | s_zone.c:457 | core |  |  |
+| [x] | `ResPlop` | s_zone.c:490 | core |  |  |
+| [x] | `ComPlop` | s_zone.c:499 | core |  |  |
+| [x] | `IndPlop` | s_zone.c:508 | core |  |  |
+| [x] | `EvalLot` | s_zone.c:517 | core |  |  |
+| [x] | `ZonePlop` | s_zone.c:541 | core |  |  |
+| [x] | `EvalRes` | s_zone.c:569 | core |  |  |
+| [x] | `EvalCom` | s_zone.c:588 | core |  |  |
+| [x] | `EvalInd` | s_zone.c:598 | core |  |  |
 | [x] | `DoFreePop` | s_zone.c:605 | core |  |  |
-| [ ] | `SetZPower` | s_zone.c:624 | core |  |  |
+| [x] | `SetZPower` | s_zone.c:624 | core |  |  |
 
 ### Traffic
 
