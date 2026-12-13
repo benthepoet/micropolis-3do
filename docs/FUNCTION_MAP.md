@@ -407,11 +407,11 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `MoveMapSim` | s_power.c:74 | core |  |  |
-| [ ] | `TestForCond` | s_power.c:149 | core |  |  |
-| [ ] | `DoPowerScan` | s_power.c:186 | core |  |  |
-| [ ] | `PushPowerStack` | s_power.c:233 | core |  |  |
-| [ ] | `PullPowerStack` | s_power.c:244 | core |  |  |
+| [x] | `MoveMapSim` | s_power.c:74 | core |  |  |
+| [x] | `TestForCond` | s_power.c:149 | core |  |  |
+| [x] | `DoPowerScan` | s_power.c:186 | core |  |  |
+| [x] | `PushPowerStack` | s_power.c:233 | core |  |  |
+| [x] | `PullPowerStack` | s_power.c:244 | core |  |  |
 
 ### Overlay scans
 
@@ -615,9 +615,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `SendMessages` | s_msg.c:75 | core |  |  |
 | [ ] | `CheckGrowth` | s_msg.c:189 | core |  |  |
 | [ ] | `DoScenarioScore` | s_msg.c:215 | core |  |  |
-| [ ] | `ClearMes` | s_msg.c:254 | core |  |  |
-| [ ] | `SendMes` | s_msg.c:265 | core |  |  |
-| [ ] | `SendMesAt` | s_msg.c:288 | core |  |  |
+| [x] | `ClearMes` | s_msg.c:254 | core |  |  |
+| [x] | `SendMes` | s_msg.c:265 | core |  |  |
+| [x] | `SendMesAt` | s_msg.c:288 | core |  |  |
 | [ ] | `doMessage` | s_msg.c:297 | core |  |  |
 | [ ] | `DoAutoGoto` | s_msg.c:404 | split | `UIAutoGoto` |  |
 | [ ] | `SetMessageField` | s_msg.c:414 | split | `UISetMessage` |  |
