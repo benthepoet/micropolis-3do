@@ -6,6 +6,8 @@
 extern int ref_initMapArrays(void);
 extern void initMapArrays(void);
 extern char *ref_NewPtr(int), *NewPtr(int);
+extern unsigned short *ref_mapPtr, *mapPtr;
+extern long ref_CityTime;
 
 /* Twice: the second call keeps the map and allocates the rest again. */
 static void
@@ -21,6 +23,14 @@ run_initMapArrays(void)
     }
 }
 
+/* A case starts without the last one's memory, on both sides. */
+static void
+run_fresh(void)
+{
+    cmp_result("no map yet", 0, 0, ref_mapPtr == 0, mapPtr == 0);
+    run_initMapArrays();
+}
+
 static void
 run_NewPtr(void)
 {
@@ -34,11 +44,14 @@ run_NewPtr(void)
         b = NewPtr(size);
         cmp_pointer("size", size, 0, a, b);
         cmp_check("size", size, 0);
+        /* From now on, a number that looks like an address. */
+        ref_CityTime = (long)a;
     }
 }
 
 const CmpCase cases_alloc[] = {
     { "NewPtr", run_NewPtr },
     { "initMapArrays", run_initMapArrays },
+    { "initMapArrays", run_fresh },
     { 0, 0 }
 };

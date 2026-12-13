@@ -48,10 +48,11 @@ order for this to hold.
 A global that holds addresses, such as `Map`, is listed in `pointers.txt`.
 Its values are compared by the place they point to: the same offset in the
 two areas, or in the same global. `cmp_sync` translates them for the port,
-and `cmp_pointer` compares two returned addresses. A global that holds an
-address into the original's area and isn't listed fails its case.
+and `cmp_pointer` compares two returned addresses. If both sides hold the same place in
+their own areas and the global isn't listed, the case fails. A number that
+only looks like an address doesn't.
 
-Each case starts with empty areas and the original's starting values, so it
+Each case starts with empty areas and both sides' starting values, so it
 gives the same result alone as in a full run. A port file that calls another
 allocator, such as `realloc`, stops the build.
 

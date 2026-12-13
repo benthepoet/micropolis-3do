@@ -48,6 +48,7 @@ static double port_memory[AREA / sizeof(double)];
 static Heap ref_heap, port_heap;
 
 static unsigned char **initial; /* the original's globals at the start */
+static unsigned char **port_initial;
 static unsigned char **before;  /* the original's globals at cmp_sync */
 static const char *current;
 static int synced;
@@ -155,6 +156,32 @@ cmp_pointer(const char *what, long a, long b, const void *ref,
     fail();
 }
 
+/* An address in a global that pointers.txt doesn't list: each side holds
+ * the same place in its own area. A number that only looks like an address
+ * is the same number on both sides, so it isn't taken for one. cmp_sync
+ * would give the port the original's address, and it would then work on
+ * the original's memory unnoticed. */
+static int
+unlisted(const char *what, long a, long b)
+{
+    const CmpGlobal *g;
+    unsigned long k, p, q;
+
+    for (g = cmp_globals; g->name; g++)
+        for (k = 0; g->port && !g->pointers && k + 4 <= g->size; k += 4) {
+            memcpy(&p, g->ref + k, 4);
+            memcpy(&q, g->port + k, 4);
+            p -= (unsigned long)ref_heap.memory;
+            q -= (unsigned long)port_heap.memory;
+            if (p == q && p < ref_heap.used) {
+                printf("%s, %s (%ld, %ld): %s holds an address. Add it to "
+                       "pointers.txt\n", current, what, a, b, g->name);
+                return 1;
+            }
+        }
+    return 0;
+}
+
 /* Both sides allocated and freed the same. */
 static int
 compare_blocks(const char *what, long a, long b)
@@ -181,7 +208,6 @@ compare_blocks(const char *what, long a, long b)
 static int
 compare_heaps(const char *what, long a, long b)
 {
-    const CmpGlobal *g;
     unsigned long k;
     int i;
 
@@ -198,19 +224,6 @@ compare_heaps(const char *what, long a, long b)
                    port_heap.memory[k]);
             return 1;
         }
-    /* An address in a global that pointers.txt doesn't list. */
-    for (g = cmp_globals; g->name; g++)
-        for (k = 0; g->port && !g->pointers && k + 4 <= g->size; k += 4) {
-            unsigned long p;
-
-            memcpy(&p, g->ref + k, 4);
-            if (p >= (unsigned long)ref_heap.memory &&
-                p < (unsigned long)ref_heap.memory + ref_heap.used) {
-                printf("%s, %s (%ld, %ld): %s holds an address. Add it to "
-                       "pointers.txt\n", current, what, a, b, g->name);
-                return 1;
-            }
-        }
     return 0;
 }
 
@@ -220,6 +233,8 @@ cmp_sync(void)
     const CmpGlobal *g;
     int i;
 
+    if (compare_blocks("cmp_sync", 0, 0) || unlisted("cmp_sync", 0, 0))
+        fail();
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         memcpy(before[i], g->ref, g->size);
         if (g->port && !g->pointers)
@@ -235,8 +250,6 @@ cmp_sync(void)
             }
         }
     }
-    if (compare_blocks("cmp_sync", 0, 0))
-        fail();
     memcpy(port_heap.memory, ref_heap.memory, ref_heap.used);
     synced = 1;
 }
@@ -250,6 +263,8 @@ compare_globals(const char *what, long a, long b, int watch)
     unsigned long k;
     int i, bad = 0;
 
+    if (unlisted(what, a, b))
+        fail();
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         const unsigned char *want = g->ref;
         const unsigned char *got = g->port ? g->port : before[i];
@@ -312,7 +327,7 @@ cmp_result(const char *what, long a, long b, long ref, long port)
     fail();
 }
 
-/* Every case starts with empty memory areas and the original's starting
+/* Every case starts with empty memory areas and both sides' starting
  * values, so it gives the same result alone as in a full run. */
 static void
 restart(Heap *h)
@@ -338,10 +353,14 @@ main(int argc, char **argv)
         ;
     before = malloc((n + 1) * sizeof *before);
     initial = malloc((n + 1) * sizeof *initial);
+    port_initial = malloc((n + 1) * sizeof *port_initial);
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         before[i] = malloc(g->size);
         initial[i] = malloc(g->size);
         memcpy(initial[i], g->ref, g->size);
+        port_initial[i] = malloc(g->size);
+        if (g->port)
+            memcpy(port_initial[i], g->port, g->size);
         if (g->port)
             shared++;
     }
@@ -385,8 +404,11 @@ main(int argc, char **argv)
             *cmp_functions[f].port = *cmp_functions[f].ref = 0;
             restart(&ref_heap);
             restart(&port_heap);
-            for (g = cmp_globals, n = 0; g->name; g++, n++)
+            for (g = cmp_globals, n = 0; g->name; g++, n++) {
                 memcpy(g->ref, initial[n], g->size);
+                if (g->port)
+                    memcpy(g->port, port_initial[n], g->size);
+            }
             synced = 0;
             current = c->function;
             c->run();
@@ -409,7 +431,7 @@ main(int argc, char **argv)
         printf("no case ran\n");
         fail();
     }
-    printf("compare: OK, %d functions; %d globals compared, %d more watched\n",
+    printf("compare: OK, %d cases; %d globals compared, %d more watched\n",
            ran, shared, n - shared);
     return 0;
 }
