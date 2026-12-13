@@ -1,0 +1,78 @@
+# Function-level comparison
+
+The original's functions and the port's, linked into one PC program. Each
+ported function is called with the same state as the original's, then every
+global is compared (PORT_PLAN, "Function-level comparison").
+
+The engine here is a protected path, like the rest of `tests/harness`. The
+cases are in `tests/compare/`, one file for each part of the port. They are
+ordinary files: each `core/` PR adds its own.
+
+## What it checks
+
+- **Starting values.** Before anything runs, every global and table in the
+  port equals the original's.
+- **Results and globals.** After each case, what the functions returned and
+  every global the port has.
+- **Globals the port lacks.** If the original's function changes one, the
+  case fails. A write can't be lost because its variable isn't ported yet.
+- **The port's own functions and globals.** A function the original doesn't
+  have stops the build. So does a global the original doesn't have, one of
+  another size, or a `const` one: the original has none, and it couldn't be
+  compared.
+- **Coverage.** Every function in the port's files has a case. Its case
+  must check something, and call both the original's function and the
+  port's, equally often. The engine counts the calls.
+
+## How it works
+
+`build.py` takes the finished reference build (gcc `-O0`) and gives all its
+symbols the prefix `ref_`. The machine code isn't changed. The seed and the
+clock are replaced in the same way as in `refsim` (`ref/patches/README.md`).
+
+Static variables become visible as `file__name`, so `next` in `rand.c` is
+`rand__next` in the port and `ref_rand__next` in the original. The port's
+file must have the original's name. A second static of the same name in one
+file is `file__name_2`.
+
+## Writing a case
+
+```c
+ref_rand__next = cmp_random();  /* set up the original's state */
+cmp_sync();                     /* copy it to the port */
+a = ref_Rand(range);
+b = Rand(range);
+cmp_result("range", range, 0, a, b);
+cmp_check("range", range, 0);   /* every global agrees */
+```
+
+`tests/compare/<name>.c` ends with a `cases_<name>` table that gives each
+function its case. `compare Rand` runs the cases of one function.
+
+## Not yet
+
+- **Pointers.** Globals are compared as bytes, so a pointer would always
+  differ. `Map` and the sprite list need this first. It comes with the first
+  group that uses them.
+- **The call log.** The port's UI calls must match the original's. It comes
+  with the first split function that makes one.
+- **Results that aren't integers.** `cmp_result` takes a `long`. The first
+  group with a function that returns a `float` adds a comparison of its bits.
+- **Recorded states** from scenario runs, beside the made-up ones.
+
+## Known limits
+
+- **Types aren't compared, only sizes.** Two `short`s in the port would pass
+  for an `int` in the original, if their bytes matched. Review checks the
+  declarations.
+- **Structs are compared with their padding.** That could report a
+  difference that isn't one, but never hide one.
+- **`file__name_2` relies on the compiler's order.** If the two sides were
+  ordered differently, unequal tables would fail the starting-value check.
+  Equal ones could be swapped unnoticed. Both sides use the pinned gcc.
+
+## Its own test
+
+`container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
+random-number functions, compiled again by clang `-O2`, as the port. They
+must match, and twelve planted mistakes must each be caught. Tier 1 runs it.
