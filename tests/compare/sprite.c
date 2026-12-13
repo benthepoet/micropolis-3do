@@ -4,32 +4,8 @@
 #include "compare.h"
 #include "state.h"
 
-#define TYPES 8                 /* 1 to 8 */
-#define SPRITES 12
 #define LOMASK 1023
 #define ZONEBIT 1024
-#define TRA 1
-
-/* As in view.h, with CAM not defined. */
-typedef struct {
-    int editors;
-    unsigned char *editor;
-    int maps;
-    void *map;
-    int graphs;
-    void *graph;
-    int dates;
-    void *date;
-    int sprites;
-    Sprite *sprite;
-    void *overlay;
-} Sim;
-
-extern Sim *ref_sim, *sim;
-extern Sprite *ref_GlobalSprites[TYPES + 1];
-extern short ref_Cycle, ref_TotalPop, ref_PolMaxX, ref_PolMaxY;
-extern short ref_MessagePort, ref_LastPicNum;
-extern int ref_DoAnimation;
 
 extern Sim *ref_MakeNewSim(void), *MakeNewSim(void);
 extern Sprite *ref_NewSprite(char *, int, int, int);
@@ -67,76 +43,6 @@ NOARGS(MakeTornado)
 AT(Destroy) AT(StartFire) AT(GenerateTrain) AT(GenerateBus) AT(MonsterHere)
 AT(GenerateCopter) AT(GeneratePlane) AT(MakeExplosion) AT(MakeExplosionAt)
 
-static Sprite *ref_made[SPRITES], *made[SPRITES];
-
-/* The map and an empty sprite list. Once a case. */
-static void
-start(void)
-{
-    state_start();
-    ref_sim = ref_MakeNewSim();
-    sim = MakeNewSim();
-}
-
-/* And some sprites, of every type at least once. A named one isn't
- * destroyed when its frame is 0. */
-static void
-start_sprites(void)
-{
-    int i;
-
-    start();
-    for (i = 0; i < SPRITES; i++) {
-        char *name = i % 3 ? "" : "named";
-
-        ref_made[i] = ref_NewSprite(name, i % TYPES + 1, 0, 0);
-        made[i] = NewSprite(name, i % TYPES + 1, 0, 0);
-    }
-}
-
-/* New values for a sprite, on the map or a little off it. */
-static void
-random_sprite(Sprite *s)
-{
-    s->frame = state_random(0, 3) ? state_random(1, 8) : 0;
-    s->x = state_random(-100, WORLD_X * 16 + 50);
-    s->y = state_random(-100, WORLD_Y * 16 + 50);
-    s->x_hot = state_random(0, 48);
-    s->y_hot = state_random(-8, 40);
-    s->dest_x = state_random(0, WORLD_X * 16);
-    s->dest_y = state_random(0, WORLD_Y * 16);
-    s->count = state_random(0, 300);
-    s->sound_count = state_random(0, 3);
-    s->dir = state_random(0, 4);
-    s->control = state_random(-2, 3);
-}
-
-/* What a generator or a message can depend on. Each type's sprite is
- * missing, or there but with no frame, or there. */
-static void
-next_world(int i)
-{
-    int type;
-
-    for (type = 1; type <= TYPES; type++) {
-        ref_GlobalSprites[type] = ref_made[type - 1];
-        random_sprite(ref_made[type - 1]);
-        if (state_random(0, 2) == 0)
-            ref_made[type - 1]->frame = 0;
-    }
-    /* Few, because making one takes memory. */
-    if (i % 4 == 0)
-        ref_GlobalSprites[i / 4 % TYPES + 1] = 0;
-    ref_TotalPop = (short)state_random(0, 60);
-    ref_PolMaxX = (short)state_random(0, WORLD_X - 1);
-    ref_PolMaxY = (short)state_random(0, WORLD_Y - 1);
-    ref_MessagePort = (short)state_random(-1, 1);
-    ref_LastPicNum = (short)state_random(-23, -20);
-    ref_Cycle = (short)state_random(0, 32767);
-    ref_DoAnimation = state_random(0, 1);
-    ref_rand__next = cmp_random();
-}
-
 static void
 run_MakeNewSim(void)
 {
@@ -152,7 +58,7 @@ run_NewSprite(void)
 {
     int i;
 
-    start();
+    sim_start();
     for (i = 0; i < 400; i++) {
         char *name = i % 3 ? "" : "named";
         int type = state_random(1, TYPES);
@@ -170,7 +76,7 @@ run_InitSprite(void)
 {
     int i, k;
 
-    start_sprites();
+    sprites_start();
     for (k = 0; k < 300; k++)
         for (i = 0; i < SPRITES; i++) {
             int x = state_random(-100, 2000), y = state_random(-100, 1700);
@@ -186,7 +92,7 @@ run_InitSprite(void)
                 x = (state_random(0, 1) ? 960 : 1600) + state_random(0, 1);
                 y = 800 + state_random(0, 1);
             }
-            random_sprite(ref_made[i]);
+            sprite_random(ref_made[i]);
             if (k % 5 == 0)
                 ref_GlobalSprites[i % TYPES + 1] = 0;
             ref_rand__next = cmp_random();
@@ -202,9 +108,9 @@ run_DestroyAllSprites(void)
 {
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < 50; i++) {
-        next_world(i);
+        world_random(i);
         cmp_sync();
         ref_DestroyAllSprites();
         DestroyAllSprites();
@@ -218,7 +124,7 @@ run_DestroySprite(void)
 {
     int round, i;
 
-    start_sprites();
+    sprites_start();
     for (round = 0; round < 20; round++) {
         for (i = 0; i < SPRITES; i++) {
             int n = (5 * i + round) % SPRITES;
@@ -246,7 +152,7 @@ run_DestroySprite_followed(void)
     static void *ref_view[2][360 / 4], *view[2][2];
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < SPRITES; i++) {
         int other = (i + 1) % SPRITES;
 
@@ -276,12 +182,12 @@ run_MakeSprite(void)
 {
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < 1000; i++) {
         int type = state_random(1, TYPES);
         int x = state_random(-100, 2000), y = state_random(-100, 1700);
 
-        next_world(i);
+        world_random(i);
         cmp_sync();
         cmp_pointer("try, type", i, type, ref_MakeSprite(type, x, y),
                     MakeSprite(type, x, y));
@@ -294,12 +200,12 @@ run_MakeNewSprite(void)
 {
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < 400; i++) {
         int type = state_random(1, TYPES);
         int x = state_random(-100, 2000), y = state_random(-100, 1700);
 
-        next_world(i);
+        world_random(i);
         cmp_sync();
         cmp_pointer("try, type", i, type, ref_MakeNewSprite(type, x, y),
                     MakeNewSprite(type, x, y));
@@ -312,7 +218,7 @@ run_GetChar(void)
 {
     int k, i;
 
-    start();
+    sim_start();
     for (k = 0; k < STATES; k += 8) {
         state_set(k);
         cmp_sync();
@@ -358,11 +264,11 @@ run_SpriteNotInBounds(void)
 {
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < 4000; i++) {
         Sprite *s = ref_made[0];
 
-        random_sprite(s);
+        sprite_random(s);
         if (i % 3 == 1)
             s->x = state_random(-1, 0) + state_random(0, 1) * 1920 - s->x_hot;
         if (i % 3 == 2)
@@ -420,12 +326,12 @@ run_CheckSpriteCollision(void)
 {
     int i;
 
-    start_sprites();
+    sprites_start();
     for (i = 0; i < 4000; i++) {
         Sprite *s = ref_made[0], *t = ref_made[1];
 
-        random_sprite(s);
-        random_sprite(t);
+        sprite_random(s);
+        sprite_random(t);
         t->x = s->x + s->x_hot - t->x_hot + state_random(-31, 31);
         t->y = s->y + s->y_hot - t->y_hot +
                (i % 2 ? 0 : state_random(-31, 31));
@@ -442,13 +348,13 @@ run_DoTrainSprite(void)
 {
     int k, i, j;
 
-    start_sprites();
+    sprites_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (i = 0; i < 200; i++) {
             Sprite *s = ref_made[0];
 
-            next_world(1);
+            world_random(1);
             s->frame = state_random(1, 5);
             for (j = 0; j < 400 && i % 8; j++) {
                 int x = state_random(0, WORLD_X - 1);
@@ -476,7 +382,7 @@ run_CanDriveOn(void)
 {
     int k, i, tile;
 
-    start();
+    sim_start();
     for (k = 0; k < STATES; k += 8) {
         state_set(k);
         cmp_sync();
@@ -551,7 +457,7 @@ run_OFireZone(void)
 {
     int k, i;
 
-    start();
+    sim_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (i = 0; i < 200; i++) {
@@ -578,7 +484,7 @@ run_OFireZone_edge(void)
     static const short tiles[] = { 716, 750, 765, 774, 784, 816 };
     int k, i, x;
 
-    start();
+    sim_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (x = 114; x < WORLD_X; x++)
@@ -601,7 +507,7 @@ run_Destroy(void)
 {
     int k, i;
 
-    start_sprites();
+    sprites_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (i = 0; i < 150; i++) {
@@ -609,7 +515,7 @@ run_Destroy(void)
             int y = state_random(-20, WORLD_Y * 16 + 20);
             int tx = x >> 4, ty = y >> 4;
 
-            next_world(1);
+            world_random(1);
             if (tx >= 0 && tx < WORLD_X && ty >= 0 && ty < WORLD_Y) {
                 int tile = ref_Map[tx][ty];
 
@@ -636,7 +542,7 @@ run_StartFire(void)
 {
     int k, i;
 
-    start();
+    sim_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (i = 0; i < 200; i++) {
@@ -654,7 +560,7 @@ run_StartFire(void)
 /* Functions that may make a sprite, from 8 maps. */
 #define EACH_WORLD \
     int k, i; \
-    start_sprites(); \
+    sprites_start(); \
     for (k = 0; k < 8; k++) \
         for (state_set(k * 8), i = 0; i < 100; i++)
 
@@ -663,7 +569,7 @@ static void \
 run_##name(void) \
 { \
     EACH_WORLD { \
-        next_world(i); \
+        world_random(i); \
         cmp_sync(); \
         ref_##name(); \
         name(); \
@@ -678,7 +584,7 @@ run_##name(void) \
     EACH_WORLD { \
         int x = state_random(-2, width + 1); \
         int y = state_random(-2, height + 1); \
-        next_world(i); \
+        world_random(i); \
         cmp_sync(); \
         ref_##name(x, y); \
         name(x, y); \
@@ -704,7 +610,7 @@ run_MakeShipHere(void)
         int x = state_random(0, WORLD_X - 1);
         int y = state_random(0, WORLD_Y - 1);
 
-        next_world(i);
+        world_random(i);
         cmp_sync();
         ref_MakeShipHere(x, y, 0);
         MakeShipHere(x, y);
@@ -732,7 +638,7 @@ run_GenerateShip(void)
 
             ref_Map[x][y] = 4;
         }
-        next_world(i);
+        world_random(i);
         cmp_sync();
         ref_GenerateShip();
         GenerateShip();

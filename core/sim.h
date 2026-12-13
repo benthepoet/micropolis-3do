@@ -592,6 +592,11 @@ extern short Spdcycle;
 extern short DoInitialEval;
 extern short MeltX, MeltY;
 
+/* Globals: s_disast.c */
+extern short ShakeNow;
+extern short FloodCnt;
+extern short FloodX, FloodY;
+
 /* rand.c */
 int sim_rand(void);
 void sim_srand(unsigned int seed);
@@ -599,7 +604,21 @@ void sim_srand(unsigned int seed);
 /* s_sim.c */
 void DecTrafficMem(void);
 void DecROGMem(void);
+void MapScan(int x1, int x2);
+void DoRail(void);
+void DoRadTile(void);
+void DoRoad(void);
+int DoBridge(void);
+int GetBoatDis(void);
+void DoFire(void);
+void FireZone(int Xloc, int Yloc, int ch);
 void RepairZone(short ZCent, short zsize);
+void DoSPZone(short PwrOn);
+void DrawStadium(int z);
+void DoAirport(void);
+void CoalSmoke(int mx, int my);
+void DoMeltdown(int SX, int SY);
+void DoNilPower(void);
 short Rand(short range);
 int Rand16(void);
 int Rand16Signed(void);
@@ -628,7 +647,11 @@ void SmoothFSMap(void);
 void SmoothPSMap(void);
 void DistIntMarket(void);
 
+/* s_disast.c */
+void DoFlood(void);
+
 /* s_zone.c */
+void DoZone(void);
 void DoHospChur(void);
 void SetSmoke(int ZonePower);
 void DoIndustrial(int ZonePwrFlg);

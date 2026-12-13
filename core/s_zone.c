@@ -68,6 +68,37 @@
 /* Zone Stuff */
 
 
+/* from s_zone.c: DoZone */
+void
+DoZone(void)
+{
+  short ZonePwrFlg;
+
+  ZonePwrFlg = SetZPower();	/* Set Power Bit in Map from PowerMap */
+  if (ZonePwrFlg) PwrdZCnt++;
+  else unPwrdZCnt++;
+
+  if (CChr9 > PORTBASE) {	/* do Special Zones  */
+    DoSPZone(ZonePwrFlg);
+    return;
+  }
+  if (CChr9 < HOSPITAL) {	
+    DoResidential(ZonePwrFlg);
+    return;
+  }
+  if (CChr9 < COMBASE) {
+    DoHospChur();
+    return;
+  }
+  if (CChr9 < INDBASE)  {
+    DoCommercial(ZonePwrFlg);
+    return;
+  }
+  DoIndustrial(ZonePwrFlg);
+  return;
+}
+
+
 /* from s_zone.c: DoHospChur */
 void
 DoHospChur(void)

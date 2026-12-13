@@ -90,6 +90,26 @@ short DoInitialEval = 0;
 short MeltX, MeltY;
 
 
+/* comefrom: SimLoadInit */
+/* from s_sim.c: DoNilPower */
+void
+DoNilPower(void)
+{
+  register short x, y, z;
+
+  for (x = 0; x < WORLD_X; x++)
+    for (y = 0; y < WORLD_Y; y++) {
+      z = Map[x][y];
+      if (z & ZONEBIT) {
+	SMapX = x;
+	SMapY = y;
+	CChr = z;
+	SetZPower();
+      }
+    }
+}
+
+
 /* from s_sim.c: DecTrafficMem */
 /* tends to empty TrfDensity   */
 void
@@ -133,6 +153,314 @@ DecROGMem(void)
 }
 
 
+/* comefrom: Simulate DoSimInit */
+/* from s_sim.c: MapScan */
+void
+MapScan(int x1, int x2)
+{
+  register short x, y;
+
+  for (x = x1; x < x2; x++)  {
+    for (y = 0; y < WORLD_Y; y++) {
+      if ((CChr = Map[x][y])) {
+	CChr9 = CChr & LOMASK;	/* Mask off status bits  */
+	if (CChr9 >= FLOOD) {
+	  SMapX = x;
+	  SMapY = y;
+	  if (CChr9 < ROADBASE) {
+	    if (CChr9 >= FIREBASE) {
+	      FirePop++;
+	      if (!(Rand16() & 3)) DoFire();	/* 1 in 4 times */
+	      continue;
+	    }
+	    if (CChr9 < RADTILE)  DoFlood();
+	    else DoRadTile();
+	    continue;
+	  }
+
+	  if (NewPower && (CChr & CONDBIT))
+	    SetZPower();
+
+	  if ((CChr9 >= ROADBASE) &&
+	      (CChr9 < POWERBASE)) {
+	    DoRoad();
+	    continue;
+	  }
+
+	  if (CChr & ZONEBIT) {	/* process Zones */
+	    DoZone();
+	    continue;
+	  }
+
+	  if ((CChr9 >= RAILBASE) &&
+	      (CChr9 < RESBASE)) {
+	    DoRail();
+	    continue;
+	  }
+	  if ((CChr9 >= SOMETINYEXP) &&
+	      (CChr9 <= LASTTINYEXP))  /* clear AniRubble */
+	    Map[x][y] = RUBBLE + (Rand16() & 3) + BULLBIT;
+	}
+      }
+    }
+  }
+}
+
+
+/* comefrom: MapScan */
+/* from s_sim.c: DoRail */
+void
+DoRail(void)
+{
+  RailTotal++;
+  GenerateTrain(SMapX, SMapY);
+  if (RoadEffect < 30) /* Deteriorating  Rail  */
+    if (!(Rand16() & 511))
+      if (!(CChr & CONDBIT))
+	if (RoadEffect < (Rand16() & 31)) {
+	  if (CChr9 < (RAILBASE + 2))
+	    Map[SMapX][SMapY] = RIVER;
+	  else
+	    Map[SMapX][SMapY] = RUBBLE + (Rand16() & 3) + BULLBIT;
+	  return;
+	}
+}
+
+
+/* comefrom: MapScan */
+/* from s_sim.c: DoRadTile */
+void
+DoRadTile(void)
+{
+  if (!(Rand16() & 4095)) Map[SMapX][SMapY] = 0; /* Radioactive decay */
+}
+
+
+/* comefrom: MapScan */
+/* from s_sim.c: DoRoad */
+void
+DoRoad(void)
+{
+  register short Density, tden, z;
+  static short DenTab[3] = { ROADBASE, LTRFBASE, HTRFBASE };
+
+  RoadTotal++;
+/*  GenerateBus(SMapX, SMapY); */
+  if (RoadEffect < 30) /* Deteriorating Roads */
+    if (!(Rand16() & 511))
+      if (!(CChr & CONDBIT))
+	if (RoadEffect < (Rand16() & 31)) {
+	  if (((CChr9 & 15) < 2) || ((CChr9 & 15) == 15))
+	    Map[SMapX][SMapY] = RIVER;
+	  else
+	    Map[SMapX][SMapY] = RUBBLE + (Rand16() & 3) + BULLBIT;
+	  return;
+	}
+
+  if (!(CChr & BURNBIT)) { /* If Bridge */
+    RoadTotal += 4;			
+    if (DoBridge())  return;
+  }
+  if (CChr9 < LTRFBASE) tden = 0;
+  else if (CChr9 < HTRFBASE) tden = 1;
+  else {
+    RoadTotal++;
+    tden = 2;
+  }
+
+  Density = (TrfDensity[SMapX >>1][SMapY >>1]) >>6;  /* Set Traf Density  */
+  if (Density > 1) Density--;
+  if (tden != Density) { /* tden 0..2   */
+    z = ((CChr9 - ROADBASE) & 15) + DenTab[Density];
+    z += CChr & (ALLBITS - ANIMBIT);
+    if (Density) z += ANIMBIT;
+    Map[SMapX][SMapY] = z;
+  }
+}
+
+
+/* comefrom: MapScan */
+/* from s_sim.c: DoBridge */
+int
+DoBridge(void)
+{
+  static short HDx[7] = { -2,  2, -2, -1,  0,  1,  2 };
+  static short HDy[7] = { -1, -1,  0,  0,  0,  0,  0 };
+  static short HBRTAB[7] = {
+    HBRDG1 | BULLBIT, HBRDG3 | BULLBIT, HBRDG0 | BULLBIT,
+    RIVER, BRWH | BULLBIT, RIVER, HBRDG2 | BULLBIT };
+  static short HBRTAB2[7] = {
+    RIVER, RIVER, HBRIDGE | BULLBIT, HBRIDGE | BULLBIT, HBRIDGE | BULLBIT,
+    HBRIDGE | BULLBIT, HBRIDGE | BULLBIT };
+  static short VDx[7] = {  0,  1,  0,  0,  0,  0,  1 };
+  static short VDy[7] = { -2, -2, -1,  0,  1,  2,  2 };
+  static short VBRTAB[7] = {
+    VBRDG0 | BULLBIT, VBRDG1 | BULLBIT, RIVER, BRWV | BULLBIT,
+    RIVER, VBRDG2 | BULLBIT, VBRDG3 | BULLBIT };
+  static short VBRTAB2[7] = {
+    VBRIDGE | BULLBIT, RIVER, VBRIDGE | BULLBIT, VBRIDGE | BULLBIT,
+    VBRIDGE | BULLBIT, VBRIDGE | BULLBIT, RIVER };
+  register int z, x, y, MPtem;
+
+  if (CChr9 == BRWV) { /*  Vertical bridge close */
+    if ((!(Rand16() & 3)) &&
+	(GetBoatDis() > 340))
+      for (z = 0; z < 7; z++) { /* Close  */
+	x = SMapX + VDx[z];
+	y = SMapY + VDy[z];
+	if (TestBounds(x, y))
+	  if ((Map[x][y] & LOMASK) == (VBRTAB[z] & LOMASK))
+	    Map[x][y] = VBRTAB2[z];
+      }
+    return (TRUE);
+  }
+  if (CChr9 == BRWH) { /*  Horizontal bridge close  */
+    if ((!(Rand16() & 3)) &&
+	(GetBoatDis() > 340))
+      for (z = 0; z < 7; z++) { /* Close  */
+	x = SMapX + HDx[z];
+	y = SMapY + HDy[z];
+	if (TestBounds(x, y))
+	  if ((Map[x][y] & LOMASK) == (HBRTAB[z] & LOMASK))
+	    Map[x][y] = HBRTAB2[z];
+      }
+    return (TRUE);
+  }
+
+  if ((GetBoatDis() < 300) || (!(Rand16() & 7))) {
+    if (CChr9 & 1) {
+      if (SMapX < (WORLD_X - 1))
+	if (Map[SMapX + 1][SMapY] == CHANNEL) { /* Vertical open */
+	  for (z = 0; z < 7; z++) {
+	    x = SMapX + VDx[z];
+	    y = SMapY + VDy[z];
+	    if (TestBounds(x, y))  {
+	      MPtem = Map[x][y];
+	      if ((MPtem == CHANNEL) ||
+		  ((MPtem & 15) == (VBRTAB2[z] & 15)))
+		Map[x][y] = VBRTAB[z];
+	    }
+	  }
+	  return (TRUE);
+	}
+      return (FALSE);
+    } else {
+      if (SMapY > 0)
+	if (Map[SMapX][SMapY - 1] == CHANNEL) { /* Horizontal open  */
+	  for (z = 0; z < 7; z++) {
+	    x = SMapX + HDx[z];
+	    y = SMapY + HDy[z];
+	    if (TestBounds(x, y)) {
+	      MPtem = Map[x][y];
+	      if (((MPtem & 15) == (HBRTAB2[z] & 15)) ||
+		  (MPtem == CHANNEL))
+		Map[x][y] = HBRTAB[z];
+	    }
+	  }
+	  return (TRUE);
+	}
+      return (FALSE);
+    }
+  }
+  return (FALSE);
+}
+
+
+/* from s_sim.c: GetBoatDis */
+int
+GetBoatDis(void)
+{
+  register int dist, mx, my, dx, dy;
+  SimSprite *sprite;
+
+  dist = 99999;
+  mx = (SMapX <<4) + 8;
+  my = (SMapY <<4) + 8;
+
+  for (sprite = sim->sprite; sprite != NULL; sprite = sprite->next) {
+    if ((sprite->type == SHI) &&
+	(sprite->frame != 0)) {
+      if ((dx = sprite->x + sprite->x_hot - mx) < 0) dx = -dx;
+      if ((dy = sprite->y + sprite->y_hot - my) < 0) dy = -dy;
+      dx += dy;
+      if (dx < dist) dist = dx;
+    }
+  }
+  return (dist);
+}
+
+
+/* comefrom: MapScan */
+/* from s_sim.c: DoFire */
+void
+DoFire(void)
+{
+  static short DX[4] = { -1,  0,  1,  0 };
+  static short DY[4] = {  0, -1,  0,  1 };
+  register short z, Xtem, Ytem, Rate, c;
+
+  for (z = 0; z < 4; z++) {
+    if (!(Rand16() & 7)) {
+      Xtem = SMapX + DX[z];
+      Ytem = SMapY + DY[z];
+      if (TestBounds(Xtem, Ytem)) {
+	c = Map[Xtem][Ytem];
+	if (c & BURNBIT) {
+	  if (c & ZONEBIT) {
+	    FireZone(Xtem, Ytem, c);
+	    if ((c & LOMASK) > IZB)  { /*  Explode  */
+	      MakeExplosionAt((Xtem <<4) + 8, (Ytem <<4) + 8);
+	    }
+	  }
+	  Map[Xtem][Ytem] = FIRE + (Rand16() & 3) + ANIMBIT;
+	}
+      }
+    }
+  }
+  z = FireRate[SMapX >>3][SMapY >>3];
+  Rate = 10;
+  if (z) {
+    Rate = 3;
+    if (z > 20) Rate = 2;
+    if (z > 100) Rate = 1;
+  }
+  if (!Rand(Rate))
+    Map[SMapX][SMapY] = RUBBLE + (Rand16() & 3) + BULLBIT;
+}
+
+
+/* comefrom: DoFire MakeFlood */
+/* from s_sim.c: FireZone */
+void
+FireZone(int Xloc, int Yloc, int ch)
+{
+  register short Xtem, Ytem;
+  short x, y, XYmax;
+
+  RateOGMem[Xloc >>3][Yloc >>3] -= 20;
+
+  ch = ch & LOMASK;
+  if (ch < PORTBASE)
+    XYmax = 2;
+  else
+    if (ch == AIRPORT)
+      XYmax = 5;
+    else
+      XYmax = 4;
+
+  for (x = -1; x < XYmax; x++)
+    for (y = -1; y < XYmax; y++) {
+      Xtem = Xloc + x;
+      Ytem = Yloc + y;
+      if ((Xtem < 0) || (Xtem > (WORLD_X - 1)) ||
+	  (Ytem < 0) || (Ytem > (WORLD_Y - 1)))
+	continue;
+      if ((short)(Map[Xtem][Ytem] & LOMASK) >= ROADBASE) /* post release */
+	Map[Xtem][Ytem] |= BULLBIT;
+    }
+}
+
+
 /* comefrom: DoSPZone DoHospChur */
 /* from s_sim.c: RepairZone */
 void
@@ -158,6 +486,195 @@ RepairZone(short ZCent, short zsize)
 	}
       }
     }
+}
+
+
+/* comefrom: DoZone */
+/* from s_sim.c: DoSPZone */
+void
+DoSPZone(short PwrOn)
+{
+  static short MltdwnTab[3] = { 30000, 20000, 10000 };  /* simadj */
+  register int z;
+
+  switch (CChr9) {
+
+  case POWERPLANT:
+    CoalPop++;
+    if (!(CityTime & 7))
+      RepairZone(POWERPLANT, 4); /* post */
+    PushPowerStack();
+    CoalSmoke(SMapX, SMapY);
+    return;
+
+  case NUCLEAR:
+    if (!NoDisasters && !Rand(MltdwnTab[GameLevel])) {
+      DoMeltdown(SMapX, SMapY);
+      return;
+    }
+    NuclearPop++;
+    if (!(CityTime & 7))
+      RepairZone(NUCLEAR, 4); /* post */
+    PushPowerStack();
+    return;
+
+  case FIRESTATION:
+    FireStPop++;
+    if (!(CityTime & 7))
+      RepairZone(FIRESTATION, 3); /* post */
+
+    if (PwrOn)
+      z = FireEffect;			/* if powered get effect  */
+    else
+      z = FireEffect >>1;		/* from the funding ratio  */
+
+    if (!FindPRoad())
+      z = z >>1;			/* post FD's need roads  */
+
+    FireStMap[SMapX >>3][SMapY >>3] += z;
+    return;
+
+  case POLICESTATION:
+    PolicePop++;
+    if (!(CityTime & 7))
+      RepairZone(POLICESTATION, 3); /* post */
+
+    if (PwrOn)
+      z = PoliceEffect;
+    else
+      z = PoliceEffect >>1;
+
+    if (!FindPRoad())
+      z = z >>1; /* post PD's need roads */
+
+    PoliceMap[SMapX >>3][SMapY >>3] += z;
+    return;
+
+  case STADIUM:
+    StadiumPop++;
+    if (!(CityTime & 15))
+      RepairZone(STADIUM, 4);
+    if (PwrOn)
+      if (!((CityTime + SMapX + SMapY) & 31)) {	/* post release */
+	DrawStadium(FULLSTADIUM);
+	Map[SMapX + 1][SMapY] = FOOTBALLGAME1 + ANIMBIT;
+	Map[SMapX + 1][SMapY + 1] = FOOTBALLGAME2 + ANIMBIT;
+      }
+    return;
+
+ case FULLSTADIUM:
+    StadiumPop++;
+    if (!((CityTime + SMapX + SMapY) & 7))	/* post release */
+      DrawStadium(STADIUM);
+    return;
+
+ case AIRPORT:
+    APortPop++;
+    if (!(CityTime & 7))
+      RepairZone(AIRPORT, 6);
+
+    if (PwrOn) { /* post */
+      if ((Map[SMapX + 1][SMapY - 1] & LOMASK) == RADAR)
+	Map[SMapX + 1][SMapY - 1] = RADAR + ANIMBIT + CONDBIT + BURNBIT;
+    } else
+      Map[SMapX + 1][SMapY - 1] = RADAR + CONDBIT + BURNBIT;
+
+    if (PwrOn)
+      DoAirport();
+    return;
+
+ case PORT:
+    PortPop++;
+    if ((CityTime & 15) == 0) {
+      RepairZone(PORT, 4);
+    }
+    if (PwrOn &&
+	(GetSprite(SHI) == NULL)) {
+      GenerateShip();
+    }
+    return;
+  }
+}
+
+
+/* comefrom: DoSPZone */
+/* from s_sim.c: DrawStadium */
+void
+DrawStadium(int z)
+{
+  register int x, y;
+
+  z = z - 5;
+  for (y = (SMapY - 1); y < (SMapY + 3); y++)
+    for (x = (SMapX - 1); x < (SMapX + 3); x++)
+      Map[x][y] = (z++) | BNCNBIT;
+  Map[SMapX][SMapY] |= ZONEBIT | PWRBIT;
+}
+
+
+/* comefrom: DoSPZone */
+/* from s_sim.c: DoAirport */
+void
+DoAirport(void)
+{
+  if (!(Rand(5))) {
+    GeneratePlane(SMapX, SMapY);
+    return;
+  }
+  if (!(Rand(12)))
+    GenerateCopter(SMapX, SMapY);
+}
+
+
+/* comefrom: DoSPZone */
+/* from s_sim.c: CoalSmoke */
+void
+CoalSmoke(int mx, int my)
+{
+  static short SmTb[4] = { COALSMOKE1, COALSMOKE2, COALSMOKE3, COALSMOKE4 };
+  static short dx[4] = {  1,  2,  1,  2 };
+  static short dy[4] = { -1, -1,  0,  0 };
+  register short x;
+
+  for (x = 0; x < 4; x++)
+    Map[mx + dx[x]][my + dy[x]] =
+      SmTb[x] | ANIMBIT | CONDBIT | PWRBIT | BURNBIT;
+}
+
+
+/* comefrom: DoSPZone MakeMeltdown */
+/* from s_sim.c: DoMeltdown */
+void
+DoMeltdown(int SX, int SY)
+{
+  register int x, y, z, t;
+
+  MeltX = SX; MeltY = SY;
+
+  MakeExplosion(SX - 1, SY - 1);
+  MakeExplosion(SX - 1, SY + 2);
+  MakeExplosion(SX + 2, SY - 1);
+  MakeExplosion(SX + 2, SY + 2);
+
+  for (x = (SX - 1); x < (SX + 3); x++)
+    for (y = (SY - 1); y < (SY + 3); y++)
+      Map[x][y] = FIRE + (Rand16() & 3) + ANIMBIT;
+
+  for (z = 0; z < 200; z++)  {
+    x = SX - 20 + Rand(40);
+    y = SY - 15 + Rand(30);
+    if ((x < 0) || (x >= WORLD_X) ||
+	(y < 0) || (y >= WORLD_Y))
+      continue;
+    t = Map[x][y];
+    if (t & ZONEBIT)
+      continue;
+    if ((t & BURNBIT) || (t == 0))
+      Map[x][y] = RADTILE;
+  }
+
+  ClearMes();
+  SendMesAt(-43, SX, SY);
 }
 
 

@@ -138,3 +138,77 @@ state_set(int k)
     ref_SMapY = (short)state_random(0, WORLD_Y - 1);
     ref_rand__next = cmp_random();
 }
+
+extern Sim *ref_MakeNewSim(void), *MakeNewSim(void);
+extern Sprite *ref_NewSprite(char *, int, int, int);
+extern Sprite *NewSprite(char *, int, int, int);
+
+Sprite *ref_made[SPRITES], *made[SPRITES];
+
+/* The map and an empty sprite list. Once a case. */
+void
+sim_start(void)
+{
+    state_start();
+    ref_sim = ref_MakeNewSim();
+    sim = MakeNewSim();
+}
+
+/* And some sprites, of every type at least once. A named one isn't
+ * destroyed when its frame is 0. */
+void
+sprites_start(void)
+{
+    int i;
+
+    sim_start();
+    for (i = 0; i < SPRITES; i++) {
+        char *name = i % 3 ? "" : "named";
+
+        ref_made[i] = ref_NewSprite(name, i % TYPES + 1, 0, 0);
+        made[i] = NewSprite(name, i % TYPES + 1, 0, 0);
+    }
+}
+
+/* New values for a sprite, on the map or a little off it. */
+void
+sprite_random(Sprite *s)
+{
+    s->frame = state_random(0, 3) ? state_random(1, 8) : 0;
+    s->x = state_random(-100, WORLD_X * 16 + 50);
+    s->y = state_random(-100, WORLD_Y * 16 + 50);
+    s->x_hot = state_random(0, 48);
+    s->y_hot = state_random(-8, 40);
+    s->dest_x = state_random(0, WORLD_X * 16);
+    s->dest_y = state_random(0, WORLD_Y * 16);
+    s->count = state_random(0, 300);
+    s->sound_count = state_random(0, 3);
+    s->dir = state_random(0, 4);
+    s->control = state_random(-2, 3);
+}
+
+/* What a generator or a message can depend on. Each type's sprite is
+ * missing, or there but with no frame, or there. */
+void
+world_random(int i)
+{
+    int type;
+
+    for (type = 1; type <= TYPES; type++) {
+        ref_GlobalSprites[type] = ref_made[type - 1];
+        sprite_random(ref_made[type - 1]);
+        if (state_random(0, 2) == 0)
+            ref_made[type - 1]->frame = 0;
+    }
+    /* Few, because making one takes memory. */
+    if (i % 4 == 0)
+        ref_GlobalSprites[i / 4 % TYPES + 1] = 0;
+    ref_TotalPop = (short)state_random(0, 60);
+    ref_PolMaxX = (short)state_random(0, WORLD_X - 1);
+    ref_PolMaxY = (short)state_random(0, WORLD_Y - 1);
+    ref_MessagePort = (short)state_random(-1, 1);
+    ref_LastPicNum = (short)state_random(-23, -20);
+    ref_Cycle = (short)state_random(0, 32767);
+    ref_DoAnimation = state_random(0, 1);
+    ref_rand__next = cmp_random();
+}
