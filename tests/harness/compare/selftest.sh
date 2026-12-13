@@ -106,6 +106,6 @@ caught unlisted-sync '/^Map$/d' pointers.txt \
 # Mistakes in the engine itself: the cases must notice them.
 caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.used)/' \
   compare.c 'CityTime holds an address' NewPtr
-caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/;/' \
+caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/memcpy(g->port, port_initial[n], 0);/' \
   compare.c 'no map yet (0, 0): original returns 1, port 0' initMapArrays
 echo "selftest: OK"
