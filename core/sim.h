@@ -539,6 +539,27 @@ extern short TrafMaxX, TrafMaxY;
 /* Globals: w_sprite.c */
 extern SimSprite *GlobalSprites[OBJN];
 
+/* Globals: s_sim.c */
+extern short ValveFlag;
+extern short CrimeRamp, PolluteRamp;
+extern short RValve, CValve, IValve;
+extern short ResCap, ComCap, IndCap;
+extern short CashFlow;
+extern float EMarket;
+extern short DisasterEvent;
+extern short DisasterWait;
+extern short ScoreType;
+extern short ScoreWait;
+extern short PwrdZCnt;
+extern short unPwrdZCnt;
+extern short NewPower; /* post */
+extern short AvCityTax;
+extern short Scycle;
+extern short Fcycle;
+extern short Spdcycle;
+extern short DoInitialEval;
+extern short MeltX, MeltY;
+
 /* rand.c */
 int sim_rand(void);
 void sim_srand(unsigned int seed);
@@ -546,6 +567,7 @@ void sim_srand(unsigned int seed);
 /* s_sim.c */
 void DecTrafficMem(void);
 void DecROGMem(void);
+void RepairZone(short ZCent, short zsize);
 short Rand(short range);
 int Rand16(void);
 int Rand16Signed(void);
@@ -575,10 +597,34 @@ void SmoothPSMap(void);
 void DistIntMarket(void);
 
 /* s_zone.c */
+void DoHospChur(void);
+void SetSmoke(int ZonePower);
+void DoIndustrial(int ZonePwrFlg);
+void DoCommercial(int ZonePwrFlg);
+void DoResidential(int ZonePwrFlg);
+void MakeHosp(void);
+int GetCRVal(void);
+void DoResIn(int pop, int value);
+void DoComIn(int pop, int value);
+void DoIndIn(int pop, int value);
+void IncROG(int amount);
+void DoResOut(int pop, int value);
+void DoComOut(int pop, int value);
+void DoIndOut(int pop, int value);
 int RZPop(int Ch9);
 int CZPop(int Ch9);
 int IZPop(int Ch9);
+void BuildHouse(int value);
+void ResPlop(int Den, int Value);
+void ComPlop(int Den, int Value);
+void IndPlop(int Den, int Value);
+int EvalLot(int x, int y);
+void ZonePlop(int base);
+int EvalRes(int traf);
+int EvalCom(int traf);
+int EvalInd(int traf);
 int DoFreePop(void);
+int SetZPower(void);
 
 /* s_power.c */
 int MoveMapSim(short MDir);

@@ -66,6 +66,30 @@
 #include "platform_api.h"
 
 
+/* Simulation */
+
+
+short ValveFlag;
+short CrimeRamp, PolluteRamp ;
+short RValve, CValve, IValve;
+short ResCap, ComCap, IndCap;
+short CashFlow;
+float EMarket = 4.0;
+short DisasterEvent;
+short DisasterWait;
+short ScoreType;
+short ScoreWait;
+short PwrdZCnt;
+short unPwrdZCnt;
+short NewPower; /* post */
+short AvCityTax;
+short Scycle = 0;
+short Fcycle = 0;
+short Spdcycle = 0;
+short DoInitialEval = 0;
+short MeltX, MeltY;
+
+
 /* from s_sim.c: DecTrafficMem */
 /* tends to empty TrfDensity   */
 void
@@ -104,6 +128,34 @@ DecROGMem(void)
       if (z < 0)  {
 	++RateOGMem[x][y];
 	if (z < -200) RateOGMem[x][y] = -200;
+      }
+    }
+}
+
+
+/* comefrom: DoSPZone DoHospChur */
+/* from s_sim.c: RepairZone */
+void
+RepairZone(short ZCent, short zsize)
+{
+  short cnt;
+  register short x, y, ThCh;
+
+  zsize--;
+  cnt = 0;
+  for (y = -1; y < zsize; y++)
+    for (x = -1; x < zsize; x++) {
+      int xx = SMapX + x;
+      int yy = SMapY + y;
+      cnt++;
+      if (TestBounds(xx, yy)) {
+	ThCh = Map[xx][yy];
+	if (ThCh & ZONEBIT) continue;
+	if (ThCh & ANIMBIT) continue;
+	ThCh = ThCh & LOMASK;
+	if ((ThCh < RUBBLE) || (ThCh >= ROADBASE)) {
+	  Map[xx][yy] = ZCent - 3 - zsize + cnt + CONDBIT + BURNBIT;
+	}
       }
     }
 }
