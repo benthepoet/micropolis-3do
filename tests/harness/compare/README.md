@@ -100,5 +100,5 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number and map memory functions, compiled again by clang `-O2`, as
-the port. They must match, and twenty-one planted mistakes must each be
-caught. Tier 1 runs it.
+the port. They must match, and twenty-four planted mistakes, two of them in
+the engine itself, must each be caught. Tier 1 runs it.

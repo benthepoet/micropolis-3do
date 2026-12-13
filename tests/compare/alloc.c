@@ -49,8 +49,24 @@ run_NewPtr(void)
     }
 }
 
+/* The map is set up before the sync, as the map functions' cases do. */
+static void
+run_NewPtr_after_map(void)
+{
+    char *a, *b;
+
+    ref_initMapArrays();
+    initMapArrays();
+    cmp_sync();
+    a = ref_NewPtr(5);
+    b = NewPtr(5);
+    cmp_pointer("after the map", 5, 0, a, b);
+    cmp_check("after the map", 5, 0);
+}
+
 const CmpCase cases_alloc[] = {
     { "NewPtr", run_NewPtr },
+    { "NewPtr", run_NewPtr_after_map },
     { "initMapArrays", run_initMapArrays },
     { "initMapArrays", run_fresh },
     { 0, 0 }

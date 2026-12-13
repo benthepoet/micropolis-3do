@@ -5,7 +5,7 @@
 #
 # In place of a port it uses the original's random-number and map memory
 # functions, compiled a second time (clang -O2). They must match. Copies
-# with one planted mistake each must not.
+# with one planted mistake each must not, nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
 make -s -C ref/build CC=gcc OPT=-O0
@@ -15,7 +15,6 @@ rm -rf "$W"
 mkdir -p "$W"
 PIN="-m32 -fno-pie -msse2 -mfpmath=sse -fwrapv -fno-strict-aliasing -ffp-contract=off"
 C89="gcc $PIN -std=c89 -pedantic -Wall -Wextra -Werror -Itests/harness/compare"
-$C89 -c tests/harness/compare/compare.c -o "$W/compare.o"
 
 # try NAME [SED-EXPRESSION FILE [FUNCTION]]: build and run one "port".
 try() {
@@ -27,7 +26,7 @@ try() {
     sed -n '/^Ptr$/,/^}/p' $S/sim/w_stubs.c
   } > "$d/w_stubs.c"
   cp tests/compare/rand.c tests/compare/alloc.c "$d/cases/"
-  cp tests/harness/compare/pointers.txt "$d/pointers.txt"
+  cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
       sed '$d'
@@ -45,9 +44,10 @@ try() {
   for f in rand alloc; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
+  $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
     "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" -- \
-    "$d/cases/rand.o" "$d/cases/alloc.o" -- "$W/compare.o" \
+    "$d/cases/rand.o" "$d/cases/alloc.o" -- "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -100,5 +100,12 @@ caught unset-memory 's/calloc(size, sizeof(Byte))/malloc(size)/' w_stubs.c \
   'allocated memory differs.*port a5' NewPtr
 caught other-heap 's/calloc(size, sizeof(Byte))/strdup("made up")/' w_stubs.c \
   'uses strdup' NewPtr
-caught unlisted '/^Map$/d' pointers.txt 'Map holds an address' initMapArrays
+caught unlisted '/^Map$/d' pointers.txt 'call (0, 0): Map holds an address' initMapArrays
+caught unlisted-sync '/^Map$/d' pointers.txt \
+  'cmp_sync (0, 0): Map holds an address' NewPtr
+# Mistakes in the engine itself: the cases must notice them.
+caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.used)/' \
+  compare.c 'CityTime holds an address' NewPtr
+caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/;/' \
+  compare.c 'no map yet (0, 0): original returns 1, port 0' initMapArrays
 echo "selftest: OK"
