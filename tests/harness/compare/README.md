@@ -16,10 +16,13 @@ ordinary files: each `core/` PR adds its own.
   every global the port has.
 - **Globals the port lacks.** If the original's function changes one, the
   case fails. A write can't be lost because its variable isn't ported yet.
-- **The port's own globals.** One the original doesn't have, or one of
-  another size, stops the build.
-- **Coverage.** Every function in the port's files has a case, and every
-  case checks something.
+- **The port's own functions and globals.** A function the original doesn't
+  have stops the build. So does a global the original doesn't have, one of
+  another size, or a `const` one: the original has none, and it couldn't be
+  compared.
+- **Coverage.** Every function in the port's files has a case. Its case
+  must check something, and call both the original's function and the
+  port's, equally often. The engine counts the calls.
 
 ## How it works
 
@@ -53,10 +56,23 @@ function its case. `compare Rand` runs the cases of one function.
   group that uses them.
 - **The call log.** The port's UI calls must match the original's. It comes
   with the first split function that makes one.
+- **Results that aren't integers.** `cmp_result` takes a `long`. The first
+  group with a function that returns a `float` adds a comparison of its bits.
 - **Recorded states** from scenario runs, beside the made-up ones.
+
+## Known limits
+
+- **Types aren't compared, only sizes.** Two `short`s in the port would pass
+  for an `int` in the original, if their bytes matched. Review checks the
+  declarations.
+- **Structs are compared with their padding.** That could report a
+  difference that isn't one, but never hide one.
+- **`file__name_2` relies on the compiler's order.** If the two sides were
+  ordered differently, unequal tables would fail the starting-value check.
+  Equal ones could be swapped unnoticed. Both sides use the pinned gcc.
 
 ## Its own test
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number functions, compiled again by clang `-O2`, as the port. They
-must match, and eight planted mistakes must each be caught. Tier 1 runs it.
+must match, and twelve planted mistakes must each be caught. Tier 1 runs it.

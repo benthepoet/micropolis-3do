@@ -70,6 +70,12 @@ def convert(obj, new, rename, globalize):
             run('objcopy', f'{option}={new}.list', new)
 
 
+def convert_case(obj, work, counted):
+    new = f'{work}/case_{stem(obj)}.o'
+    convert(obj, new, counted, {})
+    return new
+
+
 def main():
     args = ' '.join(sys.argv[1:]).split(' -- ')
     refdir, out, *port = args[0].split()
@@ -118,12 +124,25 @@ def main():
                 port_globals[name] = size
             elif kind in 'Tt':
                 functions.append(name)
+            elif kind in 'Rr' and size:
+                sys.exit(f'compare: {name}: const in the port, so it would '
+                         'not be compared. The original has no const tables')
     for name, size in port_globals.items():
         if name not in ref_globals:
             sys.exit(f'compare: {name}: the original has no such global')
         if size != ref_globals[name]:
             sys.exit(f'compare: {name}: {size} bytes in the port, '
                      f'{ref_globals[name]} in the original')
+
+    # The cases call each ported function, and its original, through a
+    # counter, so the engine knows that a case really calls both.
+    counted = {}
+    for name in functions:
+        if name not in prefix:
+            sys.exit(f'compare: {name}: the original has no such function')
+        counted[name] = 'cmp_count_' + name
+        counted['ref_' + name] = 'cmp_count_ref_' + name
+    cases = [convert_case(obj, work, counted) for obj in cases]
 
     with open(work + '/tables.s', 'w') as f:
         text = []
@@ -138,13 +157,18 @@ def main():
             f.write(f'.long {string(name)}, {here}, ref_{name}, {size}\n')
         f.write('.long 0, 0, 0, 0\n.globl cmp_functions\ncmp_functions:\n')
         for name in functions:
-            f.write(f'.long {string(name)}\n')
-        f.write('.long 0\n.globl cmp_cases\ncmp_cases:\n')
+            f.write(f'.long {string(name)}, .Lport_{name}, .Lref_{name}\n')
+        f.write('.long 0, 0, 0\n.globl cmp_cases\ncmp_cases:\n')
         for obj in cases:
-            f.write(f'.long cases_{stem(obj)}\n')
+            f.write(f'.long cases_{stem(obj)[5:]}\n')
         f.write('.long 0\n')
         for i, s in enumerate(text):
             f.write(f'.Ls{i}: .string "{s}"\n')
+        for name in functions:
+            for side, target in (('port', name), ('ref', 'ref_' + name)):
+                f.write(f'.bss\n.align 4\n.L{side}_{name}: .skip 4\n.text\n'
+                        f'.globl {counted[target]}\n{counted[target]}:\n'
+                        f'incl .L{side}_{name}\njmp {target}\n')
         f.write('.section .note.GNU-stack,"",@progbits\n')
     run('gcc', '-m32', '-c', work + '/tables.s', '-o', work + '/tables.o')
     run('gcc', '-m32', '-no-pie', '-Wl,--wrap=gettimeofday',

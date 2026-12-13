@@ -12,8 +12,15 @@ typedef struct {
     unsigned long size;
 } CmpGlobal;
 
+/* How often the cases called a ported function and its original. */
+typedef struct {
+    const char *name;
+    unsigned long *port;
+    unsigned long *ref;
+} CmpFunction;
+
 extern const CmpGlobal cmp_globals[];
-extern const char *const cmp_functions[];
+extern const CmpFunction cmp_functions[];
 extern const CmpCase *const cmp_cases[];
 
 static unsigned char **before;  /* the original's globals at cmp_sync */
@@ -121,18 +128,19 @@ main(int argc, char **argv)
     current = "start";
     compare_globals("initial values", 0, 0, 0);
     /* Every ported function has a case. */
-    for (f = 0; cmp_functions[f]; f++) {
+    for (f = 0; cmp_functions[f].name; f++) {
         int found = 0;
 
         for (i = 0; cmp_cases[i]; i++) {
             const CmpCase *c;
 
             for (c = cmp_cases[i]; c->function; c++)
-                if (strcmp(c->function, cmp_functions[f]) == 0)
+                if (strcmp(c->function, cmp_functions[f].name) == 0)
                     found = 1;
         }
         if (!found) {
-            printf("%s: ported, but no case tests it\n", cmp_functions[f]);
+            printf("%s: ported, but no case tests it\n",
+                   cmp_functions[f].name);
             missing = 1;
         }
     }
@@ -146,8 +154,23 @@ main(int argc, char **argv)
 
             if (argc > 1 && strcmp(argv[1], c->function) != 0)
                 continue;
+            for (f = 0; cmp_functions[f].name; f++)
+                if (strcmp(cmp_functions[f].name, c->function) == 0)
+                    break;
+            if (!cmp_functions[f].name) {
+                printf("%s: has a case, but isn't ported\n", c->function);
+                fail();
+            }
+            *cmp_functions[f].port = *cmp_functions[f].ref = 0;
             current = c->function;
             c->run();
+            if (*cmp_functions[f].port == 0 ||
+                *cmp_functions[f].port != *cmp_functions[f].ref) {
+                printf("%s: its case calls the original %lu times and the "
+                       "port %lu times\n", current, *cmp_functions[f].ref,
+                       *cmp_functions[f].port);
+                fail();
+            }
             if (checks == start) {
                 printf("%s: its case checked nothing\n", current);
                 fail();

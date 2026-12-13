@@ -14,19 +14,15 @@ W=build/compare/selftest
 rm -rf "$W"
 mkdir -p "$W"
 PIN="-m32 -fno-pie -msse2 -mfpmath=sse -fwrapv -fno-strict-aliasing -ffp-contract=off"
-for f in tests/harness/compare/compare.c tests/compare/rand.c; do
-  gcc $PIN -std=c89 -pedantic -Wall -Wextra -Werror -Itests/harness/compare \
-    -c "$f" -o "$W/$(basename "$f" .c).o"
-done
-mv "$W/rand.o" "$W/cases.o.tmp"
-mkdir "$W/cases"
-mv "$W/cases.o.tmp" "$W/cases/rand.o"
+C89="gcc $PIN -std=c89 -pedantic -Wall -Wextra -Werror -Itests/harness/compare"
+$C89 -c tests/harness/compare/compare.c -o "$W/compare.o"
 
 # try NAME [SED-EXPRESSION FILE [FUNCTION]]: build and run one "port".
 try() {
   d=$W/$1
-  mkdir -p "$d"
+  mkdir -p "$d/cases"
   cp $S/sim/rand.c "$d/rand.c"
+  cp tests/compare/rand.c "$d/cases/rand.c"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
       sed '$d'
@@ -41,8 +37,9 @@ try() {
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
+  $C89 -Wno-unused-function -c "$d/cases/rand.c" -o "$d/cases/rand.o"
   python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
-    "$d/rand.o" "$d/s_sim.o" -- "$W/cases/rand.o" -- "$W/compare.o" \
+    "$d/rand.o" "$d/s_sim.o" -- "$d/cases/rand.o" -- "$W/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -69,5 +66,13 @@ caught new-global '$a int made_up;' rand.c 'the original has no such global'
 # The port without the generator's state: it uses a C library variable.
 caught no-global 's/^static unsigned QUAD next = 1;/extern int optind;\n#define next (*(unsigned *)\&optind)/' \
   rand.c 'rand__next differs.*no such global' SeedRand
-caught no-case '$a int untested(void) { return 0; }' s_sim.c 'no case tests it'
+caught new-function '$a int made_up(void) { return 0; }' s_sim.c \
+  'the original has no such function'
+caught no-case '/"SeedRand", run_SeedRand/d' cases/rand.c \
+  'SeedRand: ported, but no case tests it'
+caught const-table '$a const int made_up = 1;' rand.c 'const in the port'
+caught wrong-case 's/"SeedRand", run_SeedRand/"SeedRand", run_sim_srand/' \
+  cases/rand.c 'SeedRand: its case calls the original 0 times'
+caught one-sided 's/short b = Rand(/short b = ref_Rand(/' cases/rand.c \
+  '^Rand'
 echo "selftest: OK"
