@@ -391,17 +391,17 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `MakeTraf` | s_traf.c:77 | core |  |  |
-| [ ] | `SetTrafMem` | s_traf.c:109 | core |  |  |
-| [ ] | `PushPos` | s_traf.c:142 | core |  |  |
-| [ ] | `PullPos` | s_traf.c:151 | core |  |  |
-| [ ] | `FindPRoad` | s_traf.c:160 | core |  |  |
-| [ ] | `FindPTele` | s_traf.c:181 | core |  | never called |
-| [ ] | `TryDrive` | s_traf.c:202 | core |  |  |
-| [ ] | `TryGo` | s_traf.c:224 | core |  |  |
-| [ ] | `GetFromMap` | s_traf.c:249 | core |  |  |
-| [ ] | `DriveDone` | s_traf.c:275 | core |  |  |
-| [ ] | `RoadTest` | s_traf.c:319 | core |  |  |
+| [x] | `MakeTraf` | s_traf.c:77 | core |  |  |
+| [x] | `SetTrafMem` | s_traf.c:109 | core |  |  |
+| [x] | `PushPos` | s_traf.c:142 | core |  |  |
+| [x] | `PullPos` | s_traf.c:151 | core |  |  |
+| [x] | `FindPRoad` | s_traf.c:160 | core |  |  |
+| [x] | `FindPTele` | s_traf.c:181 | core |  | never called |
+| [x] | `TryDrive` | s_traf.c:202 | core |  |  |
+| [x] | `TryGo` | s_traf.c:224 | core |  |  |
+| [x] | `GetFromMap` | s_traf.c:249 | core |  |  |
+| [x] | `DriveDone` | s_traf.c:275 | core |  |  |
+| [x] | `RoadTest` | s_traf.c:319 | core |  |  |
 
 ### Power
 
@@ -501,7 +501,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `InitSprite` | w_sprite.c:272 | core |  |  |
 | [ ] | `DestroyAllSprites` | w_sprite.c:384 | core |  |  |
 | [ ] | `DestroySprite` | w_sprite.c:394 | split | `MemFree` |  |
-| [ ] | `GetSprite` | w_sprite.c:425 | core |  |  |
+| [x] | `GetSprite` | w_sprite.c:425 | core |  |  |
 | [ ] | `MakeSprite` | w_sprite.c:438 | core |  |  |
 | [ ] | `MakeNewSprite` | w_sprite.c:452 | core |  |  |
 | [ ] | `GetChar` | w_sprite.c:510 | core |  |  |
