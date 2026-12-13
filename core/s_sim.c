@@ -154,6 +154,43 @@ DecROGMem(void)
 
 
 /* comefrom: Simulate DoSimInit */
+/* from s_sim.c: ClearCensus */
+void
+ClearCensus(void)
+{
+  register short x, y, z;
+
+  z = 0;
+  PwrdZCnt = z;
+  unPwrdZCnt = z;
+  FirePop = z;
+  RoadTotal = z;
+  RailTotal = z;
+  ResPop = z;
+  ComPop = z;
+  IndPop = z;
+  ResZPop = z;
+  ComZPop = z;
+  IndZPop = z;
+  HospPop = z;
+  ChurchPop = z;
+  PolicePop = z;
+  FireStPop = z;
+  StadiumPop = z;
+  CoalPop = z;
+  NuclearPop = z;
+  PortPop = z;
+  APortPop = z;
+  PowerStackNum = z;		/* Reset before Mapscan */
+  for (x = 0; x < SmX; x++)
+    for (y = 0; y < SmY; y++) {
+      FireStMap[x][y] = z;
+      PoliceMap[x][y] = z;
+    }
+}
+
+
+/* comefrom: Simulate DoSimInit */
 /* from s_sim.c: MapScan */
 void
 MapScan(int x1, int x2)

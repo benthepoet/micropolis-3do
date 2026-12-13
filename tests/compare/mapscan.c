@@ -49,12 +49,16 @@ is_special(int tile)
     return 0;
 }
 
-/* Where the tools can put a 4 x 4 building's centre. Nearer the edge the
- * original would draw off the map. */
+/* Where the tools can put a building's centre: the stations (765, 774) are 3 x 3 and
+ * the rest 4 x 4 (or 6 x 6). Nearer the edge than that, the original
+ * would draw off the map (BUG-010). */
 static int
-has_room(int x, int y)
+has_room(int tile, int x, int y)
 {
-    return x >= 1 && x <= WORLD_X - 3 && y >= 1 && y <= WORLD_Y - 3;
+    int far = (tile & LOMASK) == 765 ||
+              (tile & LOMASK) == 774 ? 2 : 3;
+
+    return x >= 1 && x <= WORLD_X - far && y >= 1 && y <= WORLD_Y - far;
 }
 
 /* A generator state whose next number has none of these bits: the rare
@@ -81,7 +85,7 @@ next_map(int k)
         ref_PowerMap[i] = (short)(cmp_random() >> 16);
     for (x = 0; x < WORLD_X; x++)
         for (y = 0; y < WORLD_Y; y++)
-            if (is_special(ref_Map[x][y]) && !has_room(x, y))
+            if (is_special(ref_Map[x][y]) && !has_room(ref_Map[x][y], x, y))
                 ref_Map[x][y] &= ~ZONEBIT;
 }
 

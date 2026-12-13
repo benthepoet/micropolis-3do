@@ -612,6 +612,7 @@ int DoBridge(void);
 int GetBoatDis(void);
 void DoFire(void);
 void FireZone(int Xloc, int Yloc, int ch);
+void ClearCensus(void);
 void RepairZone(short ZCent, short zsize);
 void DoSPZone(short PwrOn);
 void DrawStadium(int z);
@@ -646,6 +647,9 @@ void ClrTemArray(void);
 void SmoothFSMap(void);
 void SmoothPSMap(void);
 void DistIntMarket(void);
+
+/* g_ani.c */
+void animateTiles(void);
 
 /* s_disast.c */
 void DoFlood(void);

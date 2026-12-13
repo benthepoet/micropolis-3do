@@ -288,7 +288,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `SimLoadInit` | s_sim.c:333 | core |  |  |
 | [ ] | `SetCommonInits` | s_sim.c:398 | core |  |  |
 | [ ] | `SetValves` | s_sim.c:414 | core |  |  |
-| [ ] | `ClearCensus` | s_sim.c:524 | core |  |  |
+| [x] | `ClearCensus` | s_sim.c:524 | core |  |  |
 | [ ] | `TakeCensus` | s_sim.c:559 | core |  |  |
 | [ ] | `Take2Census` | s_sim.c:611 | core |  |  |
 | [ ] | `sim_init` | sim.c:167 | split | `ClockNow`, `PlatformInit` | tkMustExit and signal_init are the process's business; the seam replaces initGraphs, setUpMapProcs, signal_init |
@@ -543,7 +543,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `animateTiles` | g_ani.c:67 | core |  |  |
+| [x] | `animateTiles` | g_ani.c:67 | core |  |  |
 
 ### Tools
 
