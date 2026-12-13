@@ -38,4 +38,13 @@ void state_set(int k);
 /* A random whole number from low to high. */
 int state_random(int low, int high);
 
+/* A SimSprite, as in view.h. */
+typedef struct Sprite {
+    struct Sprite *next;
+    char *name;
+    int type, frame, x, y, width, height, x_offset, y_offset, x_hot, y_hot;
+    int orig_x, orig_y, dest_x, dest_y, count, sound_count, dir, new_dir;
+    int step, flag, control, turn, accel, speed;
+} Sprite;
+
 #endif
