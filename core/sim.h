@@ -65,6 +65,8 @@
 #ifndef CORE_SIM_H
 #define CORE_SIM_H
 
+#include <stddef.h>	/* NULL */
+
 #define QUAD long
 
 typedef unsigned char Byte;
@@ -401,6 +403,28 @@ typedef char check_long_is_32_bits[sizeof(long) == 4 ? 1 : -1];
 #define STATE_OVERLAYS 2
 #define STATE_GRAPHS 3
 
+#define TestBounds(x, y) \
+	(((x) >= 0) && ((x) < WORLD_X) && ((y) >= 0) && ((y) < WORLD_Y))
+
+typedef struct SimSprite {
+  struct SimSprite *next;
+  char *name;
+  int type;
+  int frame;
+  int x, y;
+  int width, height;
+  int x_offset, y_offset;
+  int x_hot, y_hot;
+  int orig_x, orig_y;
+  int dest_x, dest_y;
+  int count, sound_count;
+  int dir, new_dir;
+  int step, flag, control;
+  int turn;
+  int accel;
+  int speed;
+} SimSprite;
+
 /* Globals: s_alloc.c */
 extern short SMapX, SMapY;
 extern short CChr, CChr9;
@@ -506,6 +530,15 @@ extern short autoGo;
 extern short HaveLastMessage;
 extern char LastMessage[256];
 
+/* Globals: s_traf.c */
+extern short PosStackN, SMapXStack[], SMapYStack[];
+extern short LDir;
+extern short Zsource;
+extern short TrafMaxX, TrafMaxY;
+
+/* Globals: w_sprite.c */
+extern SimSprite *GlobalSprites[OBJN];
+
 /* rand.c */
 int sim_rand(void);
 void sim_srand(unsigned int seed);
@@ -558,5 +591,21 @@ void PullPowerStack(void);
 void ClearMes(void);
 int SendMes(int Mnum);
 void SendMesAt(short Mnum, short x, short y);
+
+/* s_traf.c */
+int MakeTraf(int Zt);
+void SetTrafMem(void);
+void PushPos(void);
+void PullPos(void);
+int FindPRoad(void);
+int FindPTele(void);
+int TryDrive(void);
+int TryGo(int z);
+int GetFromMap(int x);
+int DriveDone(void);
+int RoadTest(int x);
+
+/* w_sprite.c */
+SimSprite *GetSprite(int type);
 
 #endif
