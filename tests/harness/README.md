@@ -10,6 +10,7 @@ path (CLAUDE.md), so changes go through a reference PR.
 | `golden.sh` | Golden traces: `verify` (Tier 1) and `generate` (CI only). See `tests/golden/CHANGELOG.md`. |
 | `firstdiff.py` | The dump tool. |
 | `dialogs.py` | Checks `refsim`'s budget, scenario end and auto-goto against `docs/STUB_SPEC.md` (Tier 1). |
+| `compare/` | The function-level comparison of the original and the port, with its own README. |
 | `plant.sh` | The dump tool's test, against a planted difference (Tier 1). |
 
 ## Runner flags

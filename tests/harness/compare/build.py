@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Links the original and the port into one comparison program.
+
+Usage: build.py REFDIR OUT PORT.o... -- CASES.o... -- EXTRA.o...
+
+REFDIR is a finished reference build (build/ref-gcc-O0). Every symbol the
+reference defines gets the prefix ref_; its machine code is untouched.
+EXTRA holds the engine and whatever the port needs to link.
+"""
+import glob
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+DATA = 'BbDdGgSsCVv'
+
+
+def run(*cmd):
+    subprocess.run(cmd, check=True)
+
+
+def symbols(obj):
+    """(name, type, size) of every symbol obj defines, by address."""
+    out = subprocess.run(['nm', '-n', '-S', '--defined-only', obj], check=True,
+                         capture_output=True, text=True).stdout
+    found = []
+    for line in out.splitlines():
+        part = line.split()
+        if len(part) == 4:
+            found.append((part[3], part[2], int(part[1], 16)))
+        elif len(part) == 3:
+            found.append((part[2], part[1], 0))
+    return found
+
+
+def stem(obj):
+    return os.path.splitext(os.path.basename(obj))[0]
+
+
+def statics(obj):
+    """File and function statics: {symbol: file__name}.
+
+    Functions of one file may have statics of the same name. The second is
+    file__name_2, and so on, in the order the compiler placed them."""
+    names = {}
+    for name, kind, size in symbols(obj):
+        if kind.islower() and kind in DATA and size:
+            base = new = stem(obj) + '__' + re.sub(r'\.\d+$', '', name)
+            count = 1
+            while new in names.values():
+                count += 1
+                new = f'{base}_{count}'
+            names[name] = new
+    return names
+
+
+def convert(obj, new, rename, globalize):
+    # Two steps: objcopy matches --globalize-symbols by the old name. It
+    # rejects an empty list file.
+    shutil.copy(obj, new)
+    for option, lines in (('--globalize-symbols', list(globalize)),
+                          ('--redefine-syms',
+                           [f'{a} {b}' for a, b in rename.items()])):
+        if lines:
+            with open(new + '.list', 'w') as f:
+                f.write('\n'.join(lines) + '\n')
+            run('objcopy', f'{option}={new}.list', new)
+
+
+def main():
+    args = ' '.join(sys.argv[1:]).split(' -- ')
+    refdir, out, *port = args[0].split()
+    cases, extra = args[1].split(), args[2].split()
+    work = out + '.d'
+    os.makedirs(work, exist_ok=True)
+
+    sim = sorted(glob.glob(refdir + '/sim/*.o'))
+    rest = [refdir + '/tcl/libtcl.o'] + sorted(
+        glob.glob(refdir + '/hl/*.o') + glob.glob(refdir + '/hn/*.o'))
+    if not sim:
+        sys.exit(f'{refdir}: no reference build')
+
+    prefix = {}
+    for obj in sim + rest:
+        for name, kind, size in symbols(obj):
+            if kind.isupper():
+                prefix[name] = 'ref_' + name
+    # ld finds these two by name (ref/patches/README.md).
+    prefix['__wrap_gettimeofday'] = '__wrap_gettimeofday'
+    prefix['__wrap_RandomlySeedRand'] = '__wrap_ref_RandomlySeedRand'
+    # The reference build already renamed rand.c's static `next`.
+    prefix['ref_rand_next'] = 'ref_rand__next'
+
+    ref_globals, linked = {}, []
+    for obj in sim + rest:
+        names = statics(obj) if obj != rest[0] else {}
+        rename = dict(prefix)
+        rename.update({a: 'ref_' + b for a, b in names.items()})
+        new = f'{work}/ref_{stem(obj)}.o'
+        convert(obj, new, rename, names)
+        linked.append(new)
+        if obj in sim:
+            for name, kind, size in symbols(new):
+                if kind in DATA and size:
+                    ref_globals[name[4:]] = size
+
+    port_globals, functions = {}, []
+    for obj in port:
+        names = statics(obj)
+        new = f'{work}/port_{stem(obj)}.o'
+        convert(obj, new, names, names)
+        linked.append(new)
+        for name, kind, size in symbols(new):
+            if kind in DATA and size:
+                port_globals[name] = size
+            elif kind in 'Tt':
+                functions.append(name)
+    for name, size in port_globals.items():
+        if name not in ref_globals:
+            sys.exit(f'compare: {name}: the original has no such global')
+        if size != ref_globals[name]:
+            sys.exit(f'compare: {name}: {size} bytes in the port, '
+                     f'{ref_globals[name]} in the original')
+
+    with open(work + '/tables.s', 'w') as f:
+        text = []
+
+        def string(s):
+            text.append(s)
+            return f'.Ls{len(text) - 1}'
+        f.write('.section .rodata\n.align 4\n.globl cmp_globals\n'
+                'cmp_globals:\n')
+        for name, size in sorted(ref_globals.items()):
+            here = name if name in port_globals else '0'
+            f.write(f'.long {string(name)}, {here}, ref_{name}, {size}\n')
+        f.write('.long 0, 0, 0, 0\n.globl cmp_functions\ncmp_functions:\n')
+        for name in functions:
+            f.write(f'.long {string(name)}\n')
+        f.write('.long 0\n.globl cmp_cases\ncmp_cases:\n')
+        for obj in cases:
+            f.write(f'.long cases_{stem(obj)}\n')
+        f.write('.long 0\n')
+        for i, s in enumerate(text):
+            f.write(f'.Ls{i}: .string "{s}"\n')
+        f.write('.section .note.GNU-stack,"",@progbits\n')
+    run('gcc', '-m32', '-c', work + '/tables.s', '-o', work + '/tables.o')
+    run('gcc', '-m32', '-no-pie', '-Wl,--wrap=gettimeofday',
+        '-Wl,--wrap=ref_RandomlySeedRand', '-o', out, work + '/tables.o',
+        *cases, *extra, *linked, '-lm')
+
+
+main()
