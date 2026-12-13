@@ -51,7 +51,11 @@ two areas, or in the same global. `cmp_sync` translates them for the port,
 and `cmp_pointer` compares two returned addresses. A global that holds an
 address into the original's area and isn't listed fails its case.
 
-Memory is never reused, and `malloc`'s starts with a pattern, so a use of
+Each case starts with empty areas and the original's starting values, so it
+gives the same result alone as in a full run. A port file that calls another
+allocator, such as `realloc`, stops the build.
+
+Within a case memory is never reused, and `malloc`'s starts with a pattern, so a use of
 freed or unset memory doesn't pass by luck.
 
 ## Writing a case
@@ -95,5 +99,5 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number and map memory functions, compiled again by clang `-O2`, as
-the port. They
-must match, and eighteen planted mistakes must each be caught. Tier 1 runs it.
+the port. They must match, and twenty-one planted mistakes must each be
+caught. Tier 1 runs it.

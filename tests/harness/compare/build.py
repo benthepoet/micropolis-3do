@@ -18,6 +18,7 @@ import sys
 DATA = 'BbDdGgSsCVv'
 # Both sides allocate from the engine's two areas, not the C library's.
 HEAP = ('malloc', 'calloc', 'free')
+OTHER_HEAP = ('realloc', 'strdup', 'memalign', 'valloc')
 POINTERS = os.environ.get('CMP_POINTERS') or \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pointers.txt')
 
@@ -121,6 +122,12 @@ def main():
 
     port_globals, functions = {}, []
     for obj in port:
+        used = subprocess.run(['nm', '-u', obj], check=True,
+                              capture_output=True, text=True).stdout.split()
+        for name in OTHER_HEAP:
+            if name in used:
+                sys.exit(f'compare: {stem(obj)}.c uses {name}, which the '
+                         'engine does not follow')
         names = statics(obj)
         new = f'{work}/port_{stem(obj)}.o'
         convert(obj, new, {**names, **{a: 'cmp_port_' + a for a in HEAP}},

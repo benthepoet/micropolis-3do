@@ -4,8 +4,8 @@
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
 # In place of a port it uses the original's random-number and map memory
-# functions, compiled a second time (clang -O2). They must match. Copies with one
-# planted mistake each must not.
+# functions, compiled a second time (clang -O2). They must match. Copies
+# with one planted mistake each must not.
 set -e
 cd "$(dirname "$0")/../../.."
 make -s -C ref/build CC=gcc OPT=-O0
@@ -94,5 +94,11 @@ caught map-write 's/^  brettPtr = /  Map[3][4] = 7; brettPtr = /' s_alloc.c \
   'allocated memory differs: allocation 0 (24000 bytes), byte 608' initMapArrays
 caught overrun 's/^  brettPtr = /  Map[119][100] = 7; brettPtr = /' s_alloc.c \
   'allocated memory differs: allocation 0 (24000 bytes), byte 24000' initMapArrays
+caught wrong-return 's/return ((Ptr)calloc(size, sizeof(Byte)));/return ((Ptr)calloc(size, sizeof(Byte)) + 1);/' \
+  w_stubs.c 'returned addresses are different places' NewPtr
+caught unset-memory 's/calloc(size, sizeof(Byte))/malloc(size)/' w_stubs.c \
+  'allocated memory differs.*port a5' NewPtr
+caught other-heap 's/calloc(size, sizeof(Byte))/strdup("made up")/' w_stubs.c \
+  'uses strdup' NewPtr
 caught unlisted '/^Map$/d' pointers.txt 'Map holds an address' initMapArrays
 echo "selftest: OK"

@@ -5,6 +5,10 @@
 #include <string.h>
 #include "compare.h"
 
+/* The program is built -m32: an address is four bytes. */
+typedef char check_address[sizeof(void *) == 4 &&
+                           sizeof(long) == 4 ? 1 : -1];
+
 typedef struct {
     const char *name;
     unsigned char *port;        /* null: the port has no such global */
@@ -43,6 +47,7 @@ static double ref_memory[AREA / sizeof(double)];
 static double port_memory[AREA / sizeof(double)];
 static Heap ref_heap, port_heap;
 
+static unsigned char **initial; /* the original's globals at the start */
 static unsigned char **before;  /* the original's globals at cmp_sync */
 static const char *current;
 static int synced;
@@ -307,6 +312,17 @@ cmp_result(const char *what, long a, long b, long ref, long port)
     fail();
 }
 
+/* Every case starts with empty memory areas and the original's starting
+ * values, so it gives the same result alone as in a full run. */
+static void
+restart(Heap *h)
+{
+    memset(h->memory, 0, h->used);
+    memset(h->freed, 0, sizeof h->freed);
+    h->used = 0;
+    h->blocks = 0;
+}
+
 /* Usage: compare [FUNCTION]: every case, or one function's. */
 int
 main(int argc, char **argv)
@@ -321,8 +337,11 @@ main(int argc, char **argv)
     for (n = 0; cmp_globals[n].name; n++)
         ;
     before = malloc((n + 1) * sizeof *before);
+    initial = malloc((n + 1) * sizeof *initial);
     for (g = cmp_globals, i = 0; g->name; g++, i++) {
         before[i] = malloc(g->size);
+        initial[i] = malloc(g->size);
+        memcpy(initial[i], g->ref, g->size);
         if (g->port)
             shared++;
     }
@@ -364,6 +383,11 @@ main(int argc, char **argv)
                 fail();
             }
             *cmp_functions[f].port = *cmp_functions[f].ref = 0;
+            restart(&ref_heap);
+            restart(&port_heap);
+            for (g = cmp_globals, n = 0; g->name; g++, n++)
+                memcpy(g->ref, initial[n], g->size);
+            synced = 0;
             current = c->function;
             c->run();
             if (*cmp_functions[f].port == 0 ||
