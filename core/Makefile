@@ -7,8 +7,8 @@ ROOT := $(abspath ..)
 OUT  := $(ROOT)/build/core
 CMP  := $(ROOT)/tests/harness/compare
 
-SRCS  := rand.c s_alloc.c s_sim.c w_stubs.c
-CASES := rand.c seed.c alloc.c
+SRCS  := rand.c s_alloc.c s_scan.c s_sim.c s_zone.c w_stubs.c
+CASES := rand.c seed.c alloc.c scan.c
 
 # The reference's code generation flags, in strict C89 (CLAUDE.md).
 PCFLAGS := -m32 -fno-pie -msse2 -mfpmath=sse -std=c89 -pedantic -fwrapv \
@@ -21,7 +21,8 @@ PC  := $(SRCS:%.c=$(OUT)/pc/%.o)
 ARM := $(SRCS:%.c=$(OUT)/arm/%.o)
 CASEOBJS := $(CASES:%.c=$(OUT)/cases/%.o)
 # The comparison engine, and its stand-in for the platform.
-EXTRA := $(OUT)/compare.o $(OUT)/cases/seams.o
+EXTRA := $(OUT)/compare.o $(OUT)/cases/seams.o $(OUT)/cases/state.o
+CITY_DIR := $(ROOT)/ref/micropolis-activity/cities
 
 .PHONY: all compare notices clean
 all: notices $(PC) $(ARM)
@@ -43,9 +44,9 @@ $(OUT)/arm/%.o: %.c sim.h platform_api.h
 	@mkdir -p $(@D)
 	armcc $(ARMCFLAGS) -c $< -o $@
 
-$(OUT)/cases/%.o: $(ROOT)/tests/compare/%.c $(CMP)/compare.h
+$(OUT)/cases/%.o: $(ROOT)/tests/compare/%.c $(CMP)/compare.h $(ROOT)/tests/compare/state.h
 	@mkdir -p $(@D)
-	gcc $(PCFLAGS) -I$(CMP) -c $< -o $@
+	gcc $(PCFLAGS) -I$(CMP) -DCITY_DIR='"$(CITY_DIR)"' -c $< -o $@
 
 $(OUT)/compare.o: $(CMP)/compare.c $(CMP)/compare.h
 	@mkdir -p $(@D)

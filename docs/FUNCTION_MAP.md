@@ -372,9 +372,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `DoResOut` | s_zone.c:357 | core |  |  |
 | [ ] | `DoComOut` | s_zone.c:400 | core |  |  |
 | [ ] | `DoIndOut` | s_zone.c:414 | core |  |  |
-| [ ] | `RZPop` | s_zone.c:428 | core |  |  |
-| [ ] | `CZPop` | s_zone.c:437 | core |  |  |
-| [ ] | `IZPop` | s_zone.c:447 | core |  |  |
+| [x] | `RZPop` | s_zone.c:428 | core |  |  |
+| [x] | `CZPop` | s_zone.c:437 | core |  |  |
+| [x] | `IZPop` | s_zone.c:447 | core |  |  |
 | [ ] | `BuildHouse` | s_zone.c:457 | core |  |  |
 | [ ] | `ResPlop` | s_zone.c:490 | core |  |  |
 | [ ] | `ComPlop` | s_zone.c:499 | core |  |  |
@@ -384,7 +384,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `EvalRes` | s_zone.c:569 | core |  |  |
 | [ ] | `EvalCom` | s_zone.c:588 | core |  |  |
 | [ ] | `EvalInd` | s_zone.c:598 | core |  |  |
-| [ ] | `DoFreePop` | s_zone.c:605 | core |  |  |
+| [x] | `DoFreePop` | s_zone.c:605 | core |  |  |
 | [ ] | `SetZPower` | s_zone.c:624 | core |  |  |
 
 ### Traffic
@@ -417,22 +417,22 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `FireAnalysis` | s_scan.c:77 | core |  |  |
-| [ ] | `PopDenScan` | s_scan.c:93 | core |  |  |
-| [ ] | `GetPDen` | s_scan.c:142 | core |  |  |
-| [ ] | `PTLScan` | s_scan.c:167 | core |  |  |
-| [ ] | `GetPValue` | s_scan.c:257 | core |  |  |
-| [ ] | `GetDisCC` | s_scan.c:277 | core |  |  |
-| [ ] | `CrimeScan` | s_scan.c:300 | core |  |  |
-| [ ] | `SmoothTerrain` | s_scan.c:347 | core |  |  |
-| [ ] | `DoSmooth` | s_scan.c:381 | core |  |  |
-| [ ] | `DoSmooth2` | s_scan.c:428 | core |  |  |
-| [ ] | `ClrTemArray` | s_scan.c:475 | core |  |  |
-| [ ] | `SmoothFSMap` | s_scan.c:487 | core |  |  |
-| [ ] | `SmoothPSMap` | s_scan.c:508 | core |  |  |
-| [ ] | `DistIntMarket` | s_scan.c:529 | core |  |  |
-| [ ] | `DecTrafficMem` | s_sim.c:256 | core |  |  |
-| [ ] | `DecROGMem` | s_sim.c:273 | core |  |  |
+| [x] | `FireAnalysis` | s_scan.c:77 | core |  |  |
+| [x] | `PopDenScan` | s_scan.c:93 | core |  |  |
+| [x] | `GetPDen` | s_scan.c:142 | core |  |  |
+| [x] | `PTLScan` | s_scan.c:167 | core |  |  |
+| [x] | `GetPValue` | s_scan.c:257 | core |  |  |
+| [x] | `GetDisCC` | s_scan.c:277 | core |  |  |
+| [x] | `CrimeScan` | s_scan.c:300 | core |  |  |
+| [x] | `SmoothTerrain` | s_scan.c:347 | core |  |  |
+| [x] | `DoSmooth` | s_scan.c:381 | core |  |  |
+| [x] | `DoSmooth2` | s_scan.c:428 | core |  |  |
+| [x] | `ClrTemArray` | s_scan.c:475 | core |  |  |
+| [x] | `SmoothFSMap` | s_scan.c:487 | core |  |  |
+| [x] | `SmoothPSMap` | s_scan.c:508 | core |  |  |
+| [x] | `DistIntMarket` | s_scan.c:529 | core |  |  |
+| [x] | `DecTrafficMem` | s_sim.c:256 | core |  |  |
+| [x] | `DecROGMem` | s_sim.c:273 | core |  |  |
 
 ### Budget and funding
 

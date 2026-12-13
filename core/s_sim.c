@@ -65,6 +65,50 @@
 #include "sim.h"
 #include "platform_api.h"
 
+
+/* from s_sim.c: DecTrafficMem */
+/* tends to empty TrfDensity   */
+void
+DecTrafficMem(void)
+{
+  register short x, y, z;
+
+  for (x = 0; x < HWLDX; x++)
+    for (y = 0; y < HWLDY; y++)
+      if ((z = TrfDensity[x][y])) {
+	if (z > 24) {
+	  if (z > 200) TrfDensity[x][y] = z - 34;
+	  else TrfDensity[x][y] = z - 24;
+	}
+	else TrfDensity[x][y] = 0;
+      }
+}
+
+
+/* from s_sim.c: DecROGMem */
+/* tends to empty RateOGMem   */
+void
+DecROGMem(void)
+{
+  register short x, y, z;
+
+  for (x = 0; x < SmX; x++)
+    for (y = 0; y < SmY; y++)	{
+      z = RateOGMem[x][y];
+      if (z == 0) continue;
+      if (z > 0)  {
+	--RateOGMem[x][y];
+	if (z > 200) RateOGMem[x][y] = 200;    /* prevent overflow */
+	continue;
+      }
+      if (z < 0)  {
+	++RateOGMem[x][y];
+	if (z < -200) RateOGMem[x][y] = -200;
+      }
+    }
+}
+
+
 #define RANDOM_RANGE 0xffff
 
 /* from s_sim.c: Rand */

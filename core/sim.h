@@ -485,11 +485,21 @@ extern short MesNum;
 extern short EvalChanged;
 extern short flagBlink;
 
+/* Globals: s_scan.c */
+extern short NewMap;
+extern short NewMapFlags[NMAPS];
+extern short CCx, CCy, CCx2, CCy2;
+extern short PolMaxX, PolMaxY;
+extern short CrimeMaxX, CrimeMaxY;
+extern QUAD DonDither;
+
 /* rand.c */
 int sim_rand(void);
 void sim_srand(unsigned int seed);
 
 /* s_sim.c */
+void DecTrafficMem(void);
+void DecROGMem(void);
 short Rand(short range);
 int Rand16(void);
 int Rand16Signed(void);
@@ -501,5 +511,27 @@ void initMapArrays(void);
 
 /* w_stubs.c */
 Ptr NewPtr(int size);
+
+/* s_scan.c */
+void FireAnalysis(void);
+void PopDenScan(void);
+int GetPDen(int Ch9);
+void PTLScan(void);
+int GetPValue(int loc);
+int GetDisCC(int x, int y);
+void CrimeScan(void);
+void SmoothTerrain(void);
+void DoSmooth(void);
+void DoSmooth2(void);
+void ClrTemArray(void);
+void SmoothFSMap(void);
+void SmoothPSMap(void);
+void DistIntMarket(void);
+
+/* s_zone.c */
+int RZPop(int Ch9);
+int CZPop(int Ch9);
+int IZPop(int Ch9);
+int DoFreePop(void);
 
 #endif

@@ -87,6 +87,9 @@ core random: Rand Rand16 Rand16Signed SeedRand
 split random: RandomlySeedRand
 draw RandomlySeedRand = SeedValue
 done initMapArrays NewPtr
+done FireAnalysis PopDenScan GetPDen PTLScan GetPValue GetDisCC CrimeScan SmoothTerrain
+done DoSmooth DoSmooth2 ClrTemArray SmoothFSMap SmoothPSMap DistIntMarket DecTrafficMem DecROGMem
+done DoFreePop RZPop CZPop IZPop
 done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
