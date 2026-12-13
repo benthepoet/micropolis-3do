@@ -23,7 +23,7 @@ The 3DO has enough CPU for the simulation, but screen size, the controller, memo
 | --- | --- | --- |
 | CPU | ARM60, 12.5 MHz, no FPU, big-endian | Floats are software-emulated and slow; every byte-level format needs byte-order care; scan passes over 12,000 tiles must be timed per phase from M2 |
 | Memory | 2 MB DRAM + 1 MB VRAM | A memory budget table (code, sim arrays, histories, tile sets, sprites, UI, audio, trace tables, stack, frame buffers) is an M0 deliverable, updated every milestone |
-| Tiles | 960 tiles at 16x16 | About 240 KB at 8-bit or 480 KB at 16-bit; a pre-scaled 8x8 zoom set adds about 60 KB. Coded cels may use small palettes (PLUTs, possibly 32 entries) **[verify in M0]**, which decides 8-bit vs 16-bit tiles |
+| Tiles | 960 tiles at 16x16 | The original's tiles use 14 colours, so 4-bit coded cels hold them: 120 KB, and 30 KB for a pre-scaled 8x8 zoom set. A coded cel can use up to 32 palette (PLUT) entries, measured in M0b (`docs/BUDGETS.md`) |
 | Display | 320x240, NTSC, 60 Hz | Only 20x15 tiles visible; HUD and cursor stay inside a defined safe area for CRT overscan |
 | Graphics | Cel engine (hardware sprite/quad blitter) | Draw the map as tile cels or one composited bitmap; sprites as cels |
 | Input | D-pad, A/B/C, L/R, P, X; optional 3DO mouse | Every tool and dialog must work with the controller alone; the mouse is optional. The input layer must reproduce the original's tool call sequence (see Input and tools) |
