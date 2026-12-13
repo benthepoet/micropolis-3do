@@ -3,9 +3,9 @@
 Version 1, for M0b. The plan has this table updated at every milestone.
 1 KB is 1,024 bytes.
 
-**Everything fits.** The game uses about 1,258 KB of the 1,472 KB of main
+**Everything fits.** The game uses about 1,226 KB of the 1,472 KB of main
 memory a program gets, with every sound it needs loaded. That leaves
-214 KB spare, and about 447 KB of video memory besides.
+246 KB spare, and about 447 KB of video memory besides.
 
 ## What there is
 
@@ -33,10 +33,10 @@ there.
 | Zoomed-out tiles, 960 at 8x8, 4-bit | 30 | Calculated |
 | Sprites, 61 pictures, 4-bit | 58 | Calculated from the original's pictures |
 | Interface art: font, tool icons, panels | 60 | Estimate |
-| Sounds | 592 | Calculated (below) |
-| **Total** | **1,250** | |
+| Sounds | 560 | Calculated (below) |
+| **Total** | **1,218** | |
 | Rounding and allocation overhead | 8 | Estimate |
-| **Spare** | **214** | |
+| **Spare** | **246** | |
 
 The harness, its traces and the test scripts aren't here, because test
 builds don't load sounds.
@@ -77,17 +77,23 @@ room to spare, that wasn't pursued.
 | Group | Sounds | KB |
 | --- | --- | --- |
 | City: 3 horns, siren, monster, 2 explosions, helicopter (`HeavyTraffic`) | 8 | 308 |
-| Using tools: `UhUh`, `Sorry`, `Rumble`, `O`, `A`, `E`, `Oop`, `Aaah` | 8 | 56 |
+| Using tools: `UhUh`, `Sorry`, `Rumble`, `O`, `A`, `E` | 6 | 28 |
 | Choosing a tool: one for each | 18 | 199 |
-| Interface: `Boing`, `Skid`, `Woosh` | 3 | 29 |
-| **Loaded** | **37** | **592** |
+| Interface: `Boing`, `Skid` | 2 | 24 |
+| **Loaded** (rows are rounded) | **34** | **560** |
 | Left out: `Computer`, `QuackQuack` | 2 | 79 |
-| Left out: `Zone`, `Build` | 2 | 18 |
+| Left out: `Zone`, `Build`, `Woosh` | 3 | 23 |
+| Left out: `Oop`, `Aaah` | 2 | 28 |
 | Left out: never played by the pinned game | 8 | |
 
-`Computer` and `QuackQuack` play only when the player clicks two of the
-three pictures on the original's notice window, and `Zone` and `Build` only
-in its pop-up tool menus. The port has neither.
+The sounds left out play only from parts of the original that the port
+doesn't have:
+
+- `Computer` and `QuackQuack`: two of the three clickable pictures on the
+  notice window.
+- `Zone`, `Build` and `Woosh`: the pop-up tool menus.
+- `Oop` and `Aaah`: the pop-up tool menus, and network voting on tools
+  (`docs/FUNCTION_MAP.md`).
 
 **Voices: 4 at once**, which leaves two to spare. The original starts a
 separate player for each sound and has no limit. When all four are busy,
