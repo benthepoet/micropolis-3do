@@ -98,6 +98,12 @@ done DoHospChur SetSmoke DoIndustrial DoCommercial DoResidential MakeHosp GetCRV
 done DoResIn DoComIn DoIndIn IncROG DoResOut DoComOut DoIndOut BuildHouse
 done ResPlop ComPlop IndPlop EvalLot ZonePlop EvalRes EvalCom EvalInd SetZPower
 done RepairZone
+done MakeNewSim NewSprite InitSprite DestroyAllSprites DestroySprite MakeSprite
+done MakeNewSprite GetChar TurnTo TryOther SpriteNotInBounds GetDir GetDis
+done CheckSpriteCollision DoTrainSprite MakeAirCrash CanDriveOn checkWet Destroy
+done OFireZone StartFire GenerateTrain GenerateBus GenerateShip MakeShipHere
+done MakeMonster MonsterHere GenerateCopter GeneratePlane MakeTornado
+done MakeExplosion MakeExplosionAt tally
 done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones

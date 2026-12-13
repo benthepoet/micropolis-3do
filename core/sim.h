@@ -67,6 +67,9 @@
 
 #include <stddef.h>	/* NULL */
 
+/* As the pinned build. */
+#define NO_AIRCRASH
+
 #define QUAD long
 
 typedef unsigned char Byte;
@@ -425,6 +428,27 @@ typedef struct SimSprite {
   int speed;
 } SimSprite;
 
+/* A view of the map: the fields the core reads. The rest is X11's. */
+typedef struct SimView {
+  struct SimView *next;
+  struct SimSprite *follow;
+} SimView;
+
+/* As the original's, with CAM not defined. */
+typedef struct Sim {
+  int editors;
+  SimView *editor;
+  int maps;
+  SimView *map;
+  int graphs;
+  struct SimGraph *graph;
+  int dates;
+  struct SimDate *date;
+  int sprites;
+  SimSprite *sprite;
+  struct Ink *overlay;
+} Sim;
+
 /* Globals: s_alloc.c */
 extern short SMapX, SMapY;
 extern short CChr, CChr9;
@@ -537,7 +561,15 @@ extern short Zsource;
 extern short TrafMaxX, TrafMaxY;
 
 /* Globals: w_sprite.c */
+extern short CrashX, CrashY;
+extern int absDist;
+extern short Cycle;
 extern SimSprite *GlobalSprites[OBJN];
+extern SimSprite *FreeSprites;
+
+/* Globals: sim.c */
+extern Sim *sim;
+extern int DoAnimation;
 
 /* Globals: s_sim.c */
 extern short ValveFlag;
@@ -652,6 +684,43 @@ int DriveDone(void);
 int RoadTest(int x);
 
 /* w_sprite.c */
+SimSprite *NewSprite(char *name, int type, int x, int y);
+void InitSprite(SimSprite *sprite, int x, int y);
+void DestroyAllSprites(void);
+void DestroySprite(SimSprite *sprite);
 SimSprite *GetSprite(int type);
+SimSprite *MakeSprite(int type, int x, int y);
+SimSprite *MakeNewSprite(int type, int x, int y);
+short GetChar(int x, int y);
+short TurnTo(int p, int d);
+int TryOther(int Tpoo, int Told, int Tnew);
+short SpriteNotInBounds(SimSprite *sprite);
+short GetDir(int orgX, int orgY, int desX, int desY);
+int GetDis(int x1, int y1, int x2, int y2);
+int CheckSpriteCollision(SimSprite *s1, SimSprite *s2);
+void DoTrainSprite(SimSprite *sprite);
+void MakeAirCrash(void);
+int CanDriveOn(int x, int y);
+int checkWet(int x);
+void Destroy(int ox, int oy);
+void OFireZone(int Xloc, int Yloc, int ch);
+void StartFire(int x, int y);
+void GenerateTrain(int x, int y);
+void GenerateBus(int x, int y);
+void GenerateShip(void);
+void MakeShipHere(int x, int y);
+void MakeMonster(void);
+void MonsterHere(int x, int y);
+void GenerateCopter(int x, int y);
+void GeneratePlane(int x, int y);
+void MakeTornado(void);
+void MakeExplosion(int x, int y);
+void MakeExplosionAt(int x, int y);
+
+/* w_tool.c */
+int tally(short tileValue);
+
+/* w_x.c */
+Sim *MakeNewSim(void);
 
 #endif

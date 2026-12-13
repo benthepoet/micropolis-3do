@@ -16,4 +16,8 @@ int SeedValue(void);
  * must stop with a message if there isn't enough. */
 void *MemAllocZero(int size);
 
+/* The same, but not cleared. MemFree takes back what MemAlloc gave. */
+void *MemAlloc(int size);
+void MemFree(void *p);
+
 #endif

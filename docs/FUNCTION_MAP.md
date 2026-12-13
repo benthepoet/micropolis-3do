@@ -259,7 +259,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | --- | --- | --- | --- | --- | --- |
 | [x] | `initMapArrays` | s_alloc.c:150 | core |  |  |
 | [x] | `NewPtr` | w_stubs.c:111 | split | `MemAllocZero` |  |
-| [ ] | `MakeNewSim` | w_x.c:254 | split | `MemAlloc` |  |
+| [x] | `MakeNewSim` | w_x.c:254 | split | `MemAlloc` |  |
 | [ ] | `InitNewView` | w_x.c:504 | split | `MemAlloc`, `ViewInit` | the core keeps the view fields it reads; the rest is X11; the seam replaces FindXDisplay, IncRefDisplay, GetPixmaps, DoResizeView |
 
 ### Random number generator
@@ -497,47 +497,47 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `NewSprite` | w_sprite.c:249 | split | `MemAlloc` |  |
-| [ ] | `InitSprite` | w_sprite.c:272 | core |  |  |
-| [ ] | `DestroyAllSprites` | w_sprite.c:384 | core |  |  |
-| [ ] | `DestroySprite` | w_sprite.c:394 | split | `MemFree` |  |
+| [x] | `NewSprite` | w_sprite.c:249 | split | `MemAlloc` |  |
+| [x] | `InitSprite` | w_sprite.c:272 | core |  |  |
+| [x] | `DestroyAllSprites` | w_sprite.c:384 | core |  |  |
+| [x] | `DestroySprite` | w_sprite.c:394 | split | `MemFree` |  |
 | [x] | `GetSprite` | w_sprite.c:425 | core |  |  |
-| [ ] | `MakeSprite` | w_sprite.c:438 | core |  |  |
-| [ ] | `MakeNewSprite` | w_sprite.c:452 | core |  |  |
-| [ ] | `GetChar` | w_sprite.c:510 | core |  |  |
-| [ ] | `TurnTo` | w_sprite.c:521 | core |  |  |
-| [ ] | `TryOther` | w_sprite.c:536 | core |  |  |
-| [ ] | `SpriteNotInBounds` | w_sprite.c:550 | core |  |  |
-| [ ] | `GetDir` | w_sprite.c:564 | core |  |  |
-| [ ] | `GetDis` | w_sprite.c:591 | core |  |  |
-| [ ] | `CheckSpriteCollision` | w_sprite.c:604 | core |  |  |
+| [x] | `MakeSprite` | w_sprite.c:438 | core |  |  |
+| [x] | `MakeNewSprite` | w_sprite.c:452 | core |  |  |
+| [x] | `GetChar` | w_sprite.c:510 | core |  |  |
+| [x] | `TurnTo` | w_sprite.c:521 | core |  |  |
+| [x] | `TryOther` | w_sprite.c:536 | core |  |  |
+| [x] | `SpriteNotInBounds` | w_sprite.c:550 | core |  |  |
+| [x] | `GetDir` | w_sprite.c:564 | core |  |  |
+| [x] | `GetDis` | w_sprite.c:591 | core |  |  |
+| [x] | `CheckSpriteCollision` | w_sprite.c:604 | core |  |  |
 | [ ] | `MoveObjects` | w_sprite.c:614 | core |  |  |
-| [ ] | `DoTrainSprite` | w_sprite.c:663 | core |  |  |
+| [x] | `DoTrainSprite` | w_sprite.c:663 | core |  |  |
 | [ ] | `DoCopterSprite` | w_sprite.c:713 | core |  |  |
 | [ ] | `DoAirplaneSprite` | w_sprite.c:785 | core |  |  |
 | [ ] | `DoShipSprite` | w_sprite.c:836 | core |  |  |
-| [ ] | `MakeAirCrash` | w_sprite.c:913 | core |  | compiled empty (the pinned build defines NO_AIRCRASH) |
+| [x] | `MakeAirCrash` | w_sprite.c:913 | core |  | compiled empty (the pinned build defines NO_AIRCRASH) |
 | [ ] | `DoMonsterSprite` | w_sprite.c:930 | core |  |  |
 | [ ] | `DoTornadoSprite` | w_sprite.c:1066 | core |  |  |
 | [ ] | `DoExplosionSprite` | w_sprite.c:1117 | core |  |  |
 | [ ] | `DoBusSprite` | w_sprite.c:1144 | core |  |  |
-| [ ] | `CanDriveOn` | w_sprite.c:1346 | core |  |  |
+| [x] | `CanDriveOn` | w_sprite.c:1346 | core |  |  |
 | [ ] | `ExplodeSprite` | w_sprite.c:1370 | core |  |  |
-| [ ] | `checkWet` | w_sprite.c:1415 | core |  |  |
-| [ ] | `Destroy` | w_sprite.c:1426 | core |  |  |
-| [ ] | `OFireZone` | w_sprite.c:1459 | core |  |  |
-| [ ] | `StartFire` | w_sprite.c:1483 | core |  |  |
-| [ ] | `GenerateTrain` | w_sprite.c:1501 | core |  |  |
-| [ ] | `GenerateBus` | w_sprite.c:1511 | core |  | never called |
-| [ ] | `GenerateShip` | w_sprite.c:1520 | core |  |  |
-| [ ] | `MakeShipHere` | w_sprite.c:1551 | core |  |  |
-| [ ] | `MakeMonster` | w_sprite.c:1557 | core |  |  |
-| [ ] | `MonsterHere` | w_sprite.c:1584 | core |  |  |
-| [ ] | `GenerateCopter` | w_sprite.c:1594 | core |  |  |
-| [ ] | `GeneratePlane` | w_sprite.c:1602 | core |  |  |
-| [ ] | `MakeTornado` | w_sprite.c:1610 | core |  |  |
-| [ ] | `MakeExplosion` | w_sprite.c:1628 | core |  |  |
-| [ ] | `MakeExplosionAt` | w_sprite.c:1637 | core |  |  |
+| [x] | `checkWet` | w_sprite.c:1415 | core |  |  |
+| [x] | `Destroy` | w_sprite.c:1426 | core |  |  |
+| [x] | `OFireZone` | w_sprite.c:1459 | core |  |  |
+| [x] | `StartFire` | w_sprite.c:1483 | core |  |  |
+| [x] | `GenerateTrain` | w_sprite.c:1501 | core |  |  |
+| [x] | `GenerateBus` | w_sprite.c:1511 | core |  | never called |
+| [x] | `GenerateShip` | w_sprite.c:1520 | core |  |  |
+| [x] | `MakeShipHere` | w_sprite.c:1551 | core |  |  |
+| [x] | `MakeMonster` | w_sprite.c:1557 | core |  |  |
+| [x] | `MonsterHere` | w_sprite.c:1584 | core |  |  |
+| [x] | `GenerateCopter` | w_sprite.c:1594 | core |  |  |
+| [x] | `GeneratePlane` | w_sprite.c:1602 | core |  |  |
+| [x] | `MakeTornado` | w_sprite.c:1610 | core |  |  |
+| [x] | `MakeExplosion` | w_sprite.c:1628 | core |  |  |
+| [x] | `MakeExplosionAt` | w_sprite.c:1637 | core |  |  |
 
 ### Tile animation
 
@@ -560,7 +560,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `putDownPark` | w_tool.c:151 | core |  |  |
 | [ ] | `putDownNetwork` | w_tool.c:176 | core |  |  |
 | [ ] | `checkBigZone` | w_tool.c:201 | core |  |  |
-| [ ] | `tally` | w_tool.c:279 | core |  |  |
+| [x] | `tally` | w_tool.c:279 | core |  |  |
 | [ ] | `checkSize` | w_tool.c:296 | core |  |  |
 | [ ] | `check3x3border` | w_tool.c:315 | core |  |  |
 | [ ] | `check3x3` | w_tool.c:351 | core |  |  |
