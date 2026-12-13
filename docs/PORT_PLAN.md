@@ -131,7 +131,7 @@ In the original, drawing tools act cell by cell as the pointer moves (`ToolDown`
 
 Saves are made as small as possible first; running out of space is a clear, recoverable message that never loses a save. There is no fixed per-save allowance: 8 KB is the target for real cities, not a hard limit.
 
-1. **Tile-aware lossless compression.** Tile numbers and flag bits are stored as separate streams. Flags are stored only where they differ from that tile type's usual flags; the powered flag is coded as connected regions. Tiles inside zones are predicted from the zone's centre tile and building pattern, and only the exceptions are stored. What remains is run-length coded. History graphs are stored as month-to-month changes.
+1. **Tile-aware lossless compression.** Each tile, with its flags and power, is guessed from its neighbours and its building's pattern, and only wrong guesses are spelled out. History graphs are stored as differences from one entry to the next. An arithmetic coder stores the result. The compressor is `platform/save/`, measured in `docs/SAVE_SIZES.md`.
 2. **Space checked at save time.** The city is compressed first, then its size is compared with the actual free NVRAM, and the size is shown before writing.
 3. **When it does not fit.** The player is told exactly what is needed ("This city needs 9 KB; 6 KB is free") and can delete older Micropolis saves from the save screen. Micropolis never deletes other games' saves; the message points the player to a storage manager for those.
 4. **Safe overwrite.** A new save is written and read back to verify it before the old one is deleted. If there is only room to overwrite in place, the player is warned that an interrupted write could lose the old save and chooses whether to continue.
