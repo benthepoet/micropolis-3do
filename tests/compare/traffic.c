@@ -34,37 +34,29 @@ extern int ref_GetFromMap(int), GetFromMap(int);
 extern int ref_DriveDone(void), DriveDone(void);
 extern int ref_RoadTest(int), RoadTest(int);
 extern Sprite *ref_GetSprite(int), *GetSprite(int);
+extern char *ref_NewPtr(int), *NewPtr(int);
 
-/* The one helicopter. It is this file's, not the engine's, so both sides
- * use it in turn: sprite_swap between them, sprite_check after. */
-static Sprite copter, copter_before, copter_ref;
+/* The one helicopter, in each side's memory. Once a case, before
+ * sprite_set. */
+static Sprite *copter;
+
+static void
+sprite_start(void)
+{
+    copter = (Sprite *)ref_NewPtr(sizeof *copter);
+    NewPtr(sizeof *copter);
+}
 
 static void
 sprite_set(int k)
 {
-    memset(&copter, 0, sizeof copter);
-    copter.type = COP;
-    copter.frame = k & 1 ? 5 : 0;
-    copter.control = k & 2 ? -1 : state_random(-2, 3);
-    copter.dest_x = state_random(0, 1919);
-    copter.dest_y = state_random(0, 1599);
-    copter_before = copter;
-    ref_GlobalSprites[COP] = k & 4 ? &copter : 0;
-}
-
-static void
-sprite_swap(void)
-{
-    copter_ref = copter;
-    copter = copter_before;
-}
-
-static void
-sprite_check(const char *what, long a, long b)
-{
-    cmp_result(what, a, b, copter_ref.dest_x, copter.dest_x);
-    cmp_result(what, a, b, copter_ref.dest_y, copter.dest_y);
-    cmp_result(what, a, b, 0, memcmp(&copter_ref, &copter, sizeof copter));
+    memset(copter, 0, sizeof *copter);
+    copter->type = COP;
+    copter->frame = k & 1 ? 5 : 0;
+    copter->control = k & 2 ? -1 : state_random(-2, 3);
+    copter->dest_x = state_random(0, 1919);
+    copter->dest_y = state_random(0, 1599);
+    ref_GlobalSprites[COP] = k & 4 ? copter : 0;
 }
 
 /* A third of the time on the edge of the map. */
@@ -109,6 +101,7 @@ run_MakeTraf(void)
     int k, x, y, n = 0;
 
     state_start();
+    sprite_start();
     for (k = 0; k < STATES; k++) {
         state_set(k);
         for (x = 0; x < WORLD_X; x++)
@@ -122,11 +115,9 @@ run_MakeTraf(void)
                 sprite_set(state_random(0, 7));
                 cmp_sync();
                 a = ref_MakeTraf((x + y) % 3);
-                sprite_swap();
                 b = MakeTraf((x + y) % 3);
                 cmp_result("x, y", x, y, a, b);
                 cmp_check("x, y", x, y);
-                sprite_check("helicopter, x, y", x, y);
             }
     }
 }
@@ -137,6 +128,7 @@ run_SetTrafMem(void)
     int k, i, j;
 
     state_start();
+    sprite_start();
     for (k = 0; k < STATES; k++)
         for (i = 0; i < 40; i++) {
             state_set(k);
@@ -155,10 +147,8 @@ run_SetTrafMem(void)
             sprite_set(state_random(0, 7));
             cmp_sync();
             ref_SetTrafMem();
-            sprite_swap();
             SetTrafMem();
             cmp_check("state, run", k, i);
-            sprite_check("helicopter, state, run", k, i);
         }
 }
 
@@ -367,6 +357,7 @@ run_GetSprite(void)
 {
     int k, type;
 
+    sprite_start();
     for (k = 0; k < 8; k++)
         for (type = 0; type < OBJN; type++) {
             Sprite *a, *b;
@@ -375,7 +366,7 @@ run_GetSprite(void)
             cmp_sync();
             a = ref_GetSprite(type);
             b = GetSprite(type);
-            cmp_result("sprite, type", k, type, (long)a, (long)b);
+            cmp_pointer("sprite, type", k, type, a, b);
             cmp_check("sprite, type", k, type);
         }
 }

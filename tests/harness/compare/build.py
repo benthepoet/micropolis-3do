@@ -149,7 +149,14 @@ def main():
                      f'{ref_globals[name]} in the original')
 
     with open(POINTERS) as f:
-        pointers = {line.strip() for line in f if line[:1] not in '#\n'}
+        lines = [line.split() for line in f if line[:1] not in '#\n']
+    pointers = {line[0] for line in lines if line[0] != 'block'}
+    blocks = [(line[1], *map(int, line[2:])) for line in lines
+              if line[0] == 'block']
+    for name, size, *places in blocks:
+        if not places or any(p % 4 or p + 4 > size for p in places):
+            sys.exit(f'compare: {name}: in pointers.txt, but its addresses '
+                     'are not whole words inside the block')
     for name in pointers:
         if ref_globals.get(name, 1) % 4:
             sys.exit(f'compare: {name}: in pointers.txt, but its size is not '
@@ -180,7 +187,12 @@ def main():
             here = name if name in port_globals else '0'
             f.write(f'.long {string(name)}, {here}, ref_{name}, {size}, '
                     f'{int(name in pointers)}\n')
-        f.write('.long 0, 0, 0, 0, 0\n.globl cmp_functions\ncmp_functions:\n')
+        f.write('.long 0, 0, 0, 0, 0\n.globl cmp_addresses\n'
+                'cmp_addresses:\n')
+        for name, size, *places in blocks:
+            for place in places:
+                f.write(f'.long {string(name)}, {size}, {place}\n')
+        f.write('.long 0, 0, 0\n.globl cmp_functions\ncmp_functions:\n')
         for name in functions:
             f.write(f'.long {string(name)}, .Lport_{name}, .Lref_{name}\n')
         f.write('.long 0, 0, 0\n.globl cmp_cases\ncmp_cases:\n')
