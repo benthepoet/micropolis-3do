@@ -67,11 +67,423 @@
 
 #define QUAD long
 
+typedef unsigned char Byte;
+typedef Byte * Ptr;
+
 /* The sizes the original's arithmetic relies on (docs/PORT_PLAN.md,
  * Portability hazards). A wrong one gives an array of -1 elements. */
 typedef char check_short_is_16_bits[sizeof(short) == 2 ? 1 : -1];
 typedef char check_int_is_32_bits[sizeof(int) == 4 ? 1 : -1];
 typedef char check_long_is_32_bits[sizeof(long) == 4 ? 1 : -1];
+
+/* Constants, as in the original */
+
+#define TRUE		 1
+#define FALSE		 0
+
+#ifdef MEGA
+#define SimWidth	(120 * MEGA)
+#define SimHeight	(100 * MEGA)
+#else
+#define SimWidth	120
+#define SimHeight	100
+#endif
+
+#define WORLD_X		SimWidth
+#define WORLD_Y		SimHeight
+#define HWLDX		(SimWidth >>1)
+#define HWLDY		(SimHeight >>1)
+#define QWX		(SimWidth >>2)
+#define QWY		(SimHeight >>2)
+#define SmX		(SimWidth >>3)
+#define SmY		((SimHeight + 7) >>3)
+
+#define EDITOR_W (WORLD_X * 16)
+#define EDITOR_H (WORLD_Y * 16)
+#define MAP_W (WORLD_X * 3)
+#define MAP_H (WORLD_Y * 3)
+
+#define NIL		0
+#define HORIZ		1
+#define VERT		0
+
+#define PROBNUM 10
+
+#define HISTLEN		480
+#define MISCHISTLEN	240
+
+#define POWERMAPROW		((WORLD_X + 15) / 16)
+
+#ifdef MEGA
+#define POWERMAPLEN		((QUAD)(2 * POWERMAPROW * WORLD_Y))
+#define POWERWORD(x, y)		((((QUAD)(x)) >>4) + (((QUAD)(y)) * POWERMAPROW))
+#else
+#define POWERMAPLEN		1700 /* ??? PWRMAPSIZE */
+#define POWERWORD(x, y)		(((x) >>4) + ((y) <<3))
+#endif
+
+#define SETPOWERBIT(x, y)	PowerMap[POWERWORD((x), (y))] |= 1 << ((x) & 15)
+#define PWRMAPSIZE		(POWERMAPROW * WORLD_Y)
+#define PWRSTKSIZE		((WORLD_X * WORLD_Y) / 4)
+
+#define ALMAP 0 /* all */
+#define REMAP 1 /* residential */
+#define COMAP 2 /* commercial */
+#define INMAP 3 /* industrial */
+
+#define PRMAP 4 /* power */
+#define RDMAP 5 /* road */
+
+#define PDMAP 6 /* population density */
+#define RGMAP 7 /* rate of growth */
+
+#define TDMAP 8 /* traffic density */
+#define PLMAP 9 /* pollution */
+#define CRMAP 10 /* crime */
+#define LVMAP 11 /* land value */
+
+#define FIMAP 12 /* fire radius */
+#define POMAP 13 /* police radius */
+#define DYMAP 14 /* dynamic */
+
+#define NMAPS 15
+
+/* These adjust frequency in Simulate() */
+
+#define VALVERATE 2
+#define CENSUSRATE 4
+#define TAXFREQ 48
+
+/* These are names of the 16 colors */
+#define COLOR_WHITE		0
+#define COLOR_YELLOW		1
+#define COLOR_ORANGE		2
+#define COLOR_RED		3
+#define COLOR_DARKRED		4
+#define COLOR_DARKBLUE		5
+#define COLOR_LIGHTBLUE		6
+#define COLOR_BROWN		7
+#define COLOR_LIGHTGREEN	8
+#define COLOR_DARKGREEN		9
+#define COLOR_OLIVE		10
+#define COLOR_LIGHTBROWN	11
+#define COLOR_LIGHTGRAY		12
+#define COLOR_MEDIUMGRAY	13
+#define COLOR_DARKGRAY		14
+#define COLOR_BLACK		15
+
+/* Status Bits */
+
+#define PWRBIT		32768	/*20	bit 15	*/
+#define CONDBIT		16384	/*10	bit 14	*/
+#define BURNBIT		8192	/*8	bit 13	*/
+#define BULLBIT		4096	/*4	bit 12	*/
+#define ANIMBIT		2048	/*2	bit 11	*/
+#define ZONEBIT		1024	/*1	bit 10	*/
+#define ALLBITS		64512	/*  mask for upper 6 bits	*/
+#define LOMASK		1023	/*	mask for low 10 bits	*/
+
+#define BLBNBIT		(BULLBIT+BURNBIT)
+#define BLBNCNBIT	(BULLBIT+BURNBIT+CONDBIT)
+#define BNCNBIT		(BURNBIT+CONDBIT)
+
+/* Object & Sound Numbers */
+
+#define TRA		1
+#define COP		2
+#define AIR		3
+#define SHI		4
+#define GOD		5
+#define TOR		6
+#define EXP		7
+#define BUS		8
+
+/* Max # of Objects */
+
+#define OBJN		9
+
+/* Graph Histories */
+#define RES_HIST	0
+#define COM_HIST	1
+#define IND_HIST	2
+#define MONEY_HIST	3
+#define CRIME_HIST	4
+#define POLLUTION_HIST	5
+#define HISTORIES	6
+#define ALL_HISTORIES	((1 <<HISTORIES) - 1)
+
+/* Character Mapping */
+
+#define DIRT		0
+#define RIVER		2
+#define REDGE		3
+#define CHANNEL		4
+#define FIRSTRIVEDGE	5
+#define LASTRIVEDGE	20
+#define TREEBASE	21
+#define LASTTREE	36
+#define WOODS		37
+#define UNUSED_TRASH1	38
+#define UNUSED_TRASH2	39
+#define WOODS2		40
+#define WOODS3		41
+#define WOODS4		42
+#define WOODS5		43
+#define RUBBLE		44
+#define LASTRUBBLE	47
+#define FLOOD		48
+#define LASTFLOOD	51
+#define RADTILE		52
+#define UNUSED_TRASH3	53
+#define UNUSED_TRASH4	54
+#define UNUSED_TRASH5	55
+#define FIRE		56
+#define FIREBASE	56
+#define LASTFIRE	63
+#define ROADBASE	64
+#define HBRIDGE		64
+#define VBRIDGE		65
+#define ROADS		66
+#define INTERSECTION	76
+#define HROADPOWER	77
+#define VROADPOWER	78
+#define BRWH		79
+#define LTRFBASE	80
+#define BRWV		95
+#define BRWXXX1		111
+#define BRWXXX2		127
+#define BRWXXX3		143
+#define HTRFBASE	144
+#define BRWXXX4		159
+#define BRWXXX5		175
+#define BRWXXX6		191
+#define LASTROAD	206
+#define BRWXXX7		207
+#define POWERBASE	208
+#define HPOWER		208
+#define VPOWER		209
+#define LHPOWER		210
+#define LVPOWER		211
+#define RAILHPOWERV	221
+#define RAILVPOWERH	222
+#define LASTPOWER	222
+#define UNUSED_TRASH6	223
+#define RAILBASE	224
+#define HRAIL		224
+#define VRAIL		225
+#define LHRAIL		226
+#define LVRAIL		227
+#define HRAILROAD	237
+#define VRAILROAD	238
+#define LASTRAIL	238
+#define ROADVPOWERH	239 /* bogus? */
+#define RESBASE		240
+#define FREEZ		244
+#define HOUSE		249
+#define LHTHR		249
+#define HHTHR		260
+#define RZB		265
+#define HOSPITAL	409
+#define CHURCH		418
+#define COMBASE		423
+#define COMCLR		427
+#define CZB		436
+#define INDBASE		612
+#define INDCLR		616
+#define LASTIND		620
+#define IND1		621
+#define IZB		625
+#define IND2		641
+#define IND3		644
+#define IND4		649
+#define IND5		650
+#define IND6		676
+#define IND7		677
+#define IND8		686
+#define IND9		689
+#define PORTBASE	693
+#define PORT		698
+#define LASTPORT	708
+#define AIRPORTBASE	709
+#define RADAR		711
+#define AIRPORT		716
+#define COALBASE	745
+#define POWERPLANT	750
+#define LASTPOWERPLANT	760
+#define FIRESTBASE	761
+#define FIRESTATION	765
+#define POLICESTBASE	770
+#define POLICESTATION	774
+#define STADIUMBASE	779
+#define STADIUM		784
+#define FULLSTADIUM	800
+#define NUCLEARBASE	811
+#define NUCLEAR		816
+#define LASTZONE	826
+#define LIGHTNINGBOLT	827
+#define HBRDG0		828
+#define HBRDG1		829
+#define HBRDG2		830
+#define HBRDG3		831
+#define RADAR0		832
+#define RADAR1		833
+#define RADAR2		834
+#define RADAR3		835
+#define RADAR4		836
+#define RADAR5		837
+#define RADAR6		838
+#define RADAR7		839
+#define FOUNTAIN	840
+#define INDBASE2	844
+#define TELEBASE	844
+#define TELELAST	851
+#define SMOKEBASE	852
+#define TINYEXP		860
+#define SOMETINYEXP	864
+#define LASTTINYEXP	867
+#define COALSMOKE1	916
+#define COALSMOKE2	920
+#define COALSMOKE3	924
+#define COALSMOKE4	928
+#define FOOTBALLGAME1	932
+#define FOOTBALLGAME2	940
+#define VBRDG0		948
+#define VBRDG1		949
+#define VBRDG2		950
+#define VBRDG3		951
+
+#define TILE_COUNT	960
+
+/* 
+ * These describe the wand values, the object dragged around on the screen.
+ */
+
+#define residentialState 0
+#define commercialState 1
+#define industrialState 2
+#define fireState 3
+#define queryState 4
+#define policeState 5
+#define wireState 6
+#define dozeState 7
+#define rrState 8
+#define roadState 9
+#define chalkState 10
+#define eraserState 11
+#define stadiumState 12
+#define parkState 13
+#define seaportState  14
+#define powerState 15
+#define nuclearState 16
+#define airportState 17
+#define networkState 18
+
+
+#define firstState residentialState
+#define lastState networkState
+
+#if 0
+#define specialState 16
+#define monsterGoalState 17
+#define helicopterGoalState 18
+#define blackState 19
+#define whiteState 20
+#define redState 21
+#define orangeState 23
+#define blueState 24
+#define greenState 25
+#define brownState 26
+#endif
+
+
+#define STATE_CMD 0
+#define STATE_TILES 1
+#define STATE_OVERLAYS 2
+#define STATE_GRAPHS 3
+
+/* Globals: s_alloc.c */
+extern short SMapX, SMapY;
+extern short CChr, CChr9;
+extern short RoadTotal, RailTotal, FirePop;
+extern short ResPop, ComPop, IndPop, TotalPop, LastTotalPop;
+extern short ResZPop, ComZPop, IndZPop, TotalZPop;
+extern short HospPop, ChurchPop, StadiumPop;
+extern short PolicePop, FireStPop;
+extern short CoalPop, NuclearPop, PortPop, APortPop;
+extern short NeedHosp, NeedChurch;
+extern short CrimeAverage, PolluteAverage, LVAverage;
+extern QUAD CityTime;
+extern short StartingYear;
+extern short *Map[WORLD_X];
+extern short ResHisMax, Res2HisMax;
+extern short ComHisMax, Com2HisMax;
+extern short IndHisMax, Ind2HisMax;
+extern short CensusChanged;
+extern short MessagePort;
+extern short MesX, MesY;
+extern QUAD RoadSpend, PoliceSpend, FireSpend;
+extern QUAD RoadFund, PoliceFund, FireFund;
+extern short RoadEffect, PoliceEffect, FireEffect;
+extern QUAD TaxFund;
+extern short CityTax, TaxFlag;
+extern unsigned char tileSynch;
+extern Byte *PopDensity[HWLDX];
+extern Byte *TrfDensity[HWLDX];
+extern Byte *PollutionMem[HWLDX];
+extern Byte *LandValueMem[HWLDX];
+extern Byte *CrimeMem[HWLDX];
+extern Byte *tem[HWLDX];
+extern Byte *tem2[HWLDX];
+extern Byte *TerrainMem[QWX];
+extern Byte *Qtem[QWX];
+extern short RateOGMem[SmX][SmY];
+extern short FireStMap[SmX][SmY];
+extern short PoliceMap[SmX][SmY];
+extern short PoliceMapEffect[SmX][SmY];
+extern short FireRate[SmX][SmY];
+extern short ComRate[SmX][SmY];
+extern short STem[SmX][SmY];
+extern Ptr terrainBase;
+extern Ptr qTemBase;
+extern Ptr tem1Base;
+extern Ptr tem2Base;
+extern Ptr popPtr;
+extern Ptr trfPtr;
+extern Ptr polPtr;
+extern Ptr landPtr;
+extern Ptr crimePtr;
+extern Ptr auxPopPtr;
+extern Ptr auxTrfPtr;
+extern Ptr auxPolPtr;
+extern Ptr auxLandPtr;
+extern Ptr auxCrimePtr;
+extern Ptr brettPtr;
+extern unsigned short *mapPtr;
+extern short *ResHis;
+extern short *ComHis;
+extern short *IndHis;
+extern short *MoneyHis;
+extern short *PollutionHis;
+extern short *CrimeHis;
+extern short *MiscHis;
+extern short *PowerMap;
+
+/* Globals: w_stubs.c */
+extern QUAD TotalFunds;
+extern short PunishCnt;
+extern short autoBulldoze, autoBudget;
+extern QUAD LastMesTime;
+extern short GameLevel;
+extern short InitSimLoad;
+extern short ScenarioID;
+extern short SimSpeed;
+extern short SimMetaSpeed;
+extern short UserSoundOn;
+extern char *CityName;
+extern short NoDisasters;
+extern short MesNum;
+extern short EvalChanged;
+extern short flagBlink;
 
 /* rand.c */
 int sim_rand(void);
@@ -83,5 +495,11 @@ int Rand16(void);
 int Rand16Signed(void);
 void RandomlySeedRand(void);
 void SeedRand(int seed);
+
+/* s_alloc.c */
+void initMapArrays(void);
+
+/* w_stubs.c */
+Ptr NewPtr(int size);
 
 #endif

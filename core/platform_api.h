@@ -11,4 +11,9 @@
  * the script's seed in a test, a varying number in play. */
 int SeedValue(void);
 
+/* Memory, cleared to zero. The core asks for the same blocks in the same
+ * order as the original, and never checks for failure, so the platform
+ * must stop with a message if there isn't enough. */
+void *MemAllocZero(int size);
+
 #endif
