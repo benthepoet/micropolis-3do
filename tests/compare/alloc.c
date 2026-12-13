@@ -3,7 +3,8 @@
  * and NewPtr in w_stubs.c. */
 #include "compare.h"
 
-extern int ref_initMapArrays(void), initMapArrays(void);
+extern int ref_initMapArrays(void);
+extern void initMapArrays(void);
 extern char *ref_NewPtr(int), *NewPtr(int);
 
 /* Twice: the second call keeps the map and allocates the rest again. */

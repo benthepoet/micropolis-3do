@@ -257,8 +257,8 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `initMapArrays` | s_alloc.c:150 | core |  |  |
-| [ ] | `NewPtr` | w_stubs.c:111 | split | `MemAllocZero` |  |
+| [x] | `initMapArrays` | s_alloc.c:150 | core |  |  |
+| [x] | `NewPtr` | w_stubs.c:111 | split | `MemAllocZero` |  |
 | [ ] | `MakeNewSim` | w_x.c:254 | split | `MemAlloc` |  |
 | [ ] | `InitNewView` | w_x.c:504 | split | `MemAlloc`, `ViewInit` | the core keeps the view fields it reads; the rest is X11; the seam replaces FindXDisplay, IncRefDisplay, GetPixmaps, DoResizeView |
 

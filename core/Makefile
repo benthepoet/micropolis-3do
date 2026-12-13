@@ -7,8 +7,8 @@ ROOT := $(abspath ..)
 OUT  := $(ROOT)/build/core
 CMP  := $(ROOT)/tests/harness/compare
 
-SRCS  := rand.c s_sim.c
-CASES := rand.c seed.c
+SRCS  := rand.c s_alloc.c s_sim.c w_stubs.c
+CASES := rand.c seed.c alloc.c
 
 # The reference's code generation flags, in strict C89 (CLAUDE.md).
 PCFLAGS := -m32 -fno-pie -msse2 -mfpmath=sse -std=c89 -pedantic -fwrapv \
@@ -20,6 +20,8 @@ ARMCFLAGS := -O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 \
 PC  := $(SRCS:%.c=$(OUT)/pc/%.o)
 ARM := $(SRCS:%.c=$(OUT)/arm/%.o)
 CASEOBJS := $(CASES:%.c=$(OUT)/cases/%.o)
+# The comparison engine, and its stand-in for the platform.
+EXTRA := $(OUT)/compare.o $(OUT)/cases/seams.o
 
 .PHONY: all compare notices clean
 all: notices $(PC) $(ARM)
@@ -27,10 +29,10 @@ all: notices $(PC) $(ARM)
 notices:
 	python3 $(ROOT)/tools/ci/notices.py
 
-compare: $(PC) $(CASEOBJS) $(OUT)/compare.o
+compare: $(PC) $(CASEOBJS) $(EXTRA)
 	$(MAKE) -s -C $(ROOT)/ref/build CC=gcc OPT=-O0
 	python3 $(CMP)/build.py $(ROOT)/build/ref-gcc-O0 $(OUT)/compare \
-	  $(PC) -- $(CASEOBJS) -- $(OUT)/compare.o
+	  $(PC) -- $(CASEOBJS) -- $(EXTRA)
 	$(OUT)/compare $(FUNCTION)
 
 $(OUT)/pc/%.o: %.c sim.h platform_api.h
