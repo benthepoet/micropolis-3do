@@ -47,4 +47,45 @@ typedef struct Sprite {
     int step, flag, control, turn, accel, speed;
 } Sprite;
 
+/* As in view.h, with CAM not defined. */
+typedef struct {
+    int editors;
+    unsigned char *editor;
+    int maps;
+    void *map;
+    int graphs;
+    void *graph;
+    int dates;
+    void *date;
+    int sprites;
+    Sprite *sprite;
+    void *overlay;
+} Sim;
+
+#define TYPES 8                 /* 1 to 8 */
+#define SPRITES 12
+
+extern Sim *ref_sim, *sim;
+extern Sprite *ref_GlobalSprites[TYPES + 1];
+extern short ref_Cycle, ref_TotalPop, ref_PolMaxX, ref_PolMaxY;
+extern short ref_MessagePort, ref_LastPicNum;
+extern int ref_DoAnimation;
+
+
+/* Each side's SPRITES sprites, of every type at least once. */
+extern Sprite *ref_made[SPRITES], *made[SPRITES];
+
+/* state_start, and an empty sprite list. */
+void sim_start(void);
+
+/* ... and the sprites. */
+void sprites_start(void);
+
+/* New values for a sprite, on the map or a little off it. */
+void sprite_random(Sprite *s);
+
+/* New values for the sprites, and for what a generator or a message can
+ * depend on. Every fourth i, one type's sprite is missing. */
+void world_random(int i);
+
 #endif

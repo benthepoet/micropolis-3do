@@ -337,27 +337,27 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `DoNilPower` | s_sim.c:238 | core |  |  |
-| [ ] | `MapScan` | s_sim.c:695 | core |  |  |
-| [ ] | `DoRail` | s_sim.c:747 | core |  |  |
-| [ ] | `DoRadTile` | s_sim.c:765 | core |  |  |
-| [ ] | `DoRoad` | s_sim.c:772 | core |  |  |
-| [ ] | `DoBridge` | s_sim.c:813 | core |  |  |
-| [ ] | `GetBoatDis` | s_sim.c:898 | core |  |  |
-| [ ] | `DoFire` | s_sim.c:921 | core |  |  |
-| [ ] | `FireZone` | s_sim.c:958 | core |  |  |
+| [x] | `DoNilPower` | s_sim.c:238 | core |  |  |
+| [x] | `MapScan` | s_sim.c:695 | core |  |  |
+| [x] | `DoRail` | s_sim.c:747 | core |  |  |
+| [x] | `DoRadTile` | s_sim.c:765 | core |  |  |
+| [x] | `DoRoad` | s_sim.c:772 | core |  |  |
+| [x] | `DoBridge` | s_sim.c:813 | core |  |  |
+| [x] | `GetBoatDis` | s_sim.c:898 | core |  |  |
+| [x] | `DoFire` | s_sim.c:921 | core |  |  |
+| [x] | `FireZone` | s_sim.c:958 | core |  |  |
 | [x] | `RepairZone` | s_sim.c:988 | core |  |  |
-| [ ] | `DoSPZone` | s_sim.c:1014 | core |  |  |
-| [ ] | `DrawStadium` | s_sim.c:1120 | core |  |  |
-| [ ] | `DoAirport` | s_sim.c:1133 | core |  |  |
-| [ ] | `CoalSmoke` | s_sim.c:1145 | core |  |  |
-| [ ] | `DoMeltdown` | s_sim.c:1159 | core |  |  |
+| [x] | `DoSPZone` | s_sim.c:1014 | core |  |  |
+| [x] | `DrawStadium` | s_sim.c:1120 | core |  |  |
+| [x] | `DoAirport` | s_sim.c:1133 | core |  |  |
+| [x] | `CoalSmoke` | s_sim.c:1145 | core |  |  |
+| [x] | `DoMeltdown` | s_sim.c:1159 | core |  |  |
 
 ### Zones
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `DoZone` | s_zone.c:68 | core |  |  |
+| [x] | `DoZone` | s_zone.c:68 | core |  |  |
 | [x] | `DoHospChur` | s_zone.c:97 | core |  |  |
 | [x] | `SetSmoke` | s_zone.c:121 | core |  |  |
 | [x] | `DoIndustrial` | s_zone.c:161 | core |  |  |
@@ -490,7 +490,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `MakeFire` | s_disast.c:225 | core |  |  |
 | [ ] | `Vunerable` | s_disast.c:246 | core |  |  |
 | [ ] | `MakeFlood` | s_disast.c:260 | core |  |  |
-| [ ] | `DoFlood` | s_disast.c:293 | core |  |  |
+| [x] | `DoFlood` | s_disast.c:293 | core |  |  |
 | [ ] | `DropFireBombs` | w_stubs.c:180 | split | `DropFireBombs` | the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3) |
 
 ### Sprites
