@@ -7,8 +7,8 @@ ROOT := $(abspath ..)
 OUT  := $(ROOT)/build/core
 CMP  := $(ROOT)/tests/harness/compare
 
-SRCS  := rand.c s_alloc.c s_scan.c s_sim.c s_zone.c w_stubs.c
-CASES := rand.c seed.c alloc.c scan.c
+SRCS  := rand.c s_alloc.c s_msg.c s_power.c s_scan.c s_sim.c s_zone.c w_stubs.c
+CASES := rand.c seed.c alloc.c scan.c power.c
 
 # The reference's code generation flags, in strict C89 (CLAUDE.md).
 PCFLAGS := -m32 -fno-pie -msse2 -mfpmath=sse -std=c89 -pedantic -fwrapv \

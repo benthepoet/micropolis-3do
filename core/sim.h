@@ -493,6 +493,19 @@ extern short PolMaxX, PolMaxY;
 extern short CrimeMaxX, CrimeMaxY;
 extern QUAD DonDither;
 
+/* Globals: s_power.c */
+extern int PowerStackNum;
+extern signed char PowerStackX[PWRSTKSIZE], PowerStackY[PWRSTKSIZE];
+extern QUAD MaxPower, NumPower;
+
+/* Globals: s_msg.c */
+extern QUAD LastCityPop;
+extern short LastCategory;
+extern short LastPicNum;
+extern short autoGo;
+extern short HaveLastMessage;
+extern char LastMessage[256];
+
 /* rand.c */
 int sim_rand(void);
 void sim_srand(unsigned int seed);
@@ -533,5 +546,17 @@ int RZPop(int Ch9);
 int CZPop(int Ch9);
 int IZPop(int Ch9);
 int DoFreePop(void);
+
+/* s_power.c */
+int MoveMapSim(short MDir);
+short TestForCond(short TFDir);
+void DoPowerScan(void);
+void PushPowerStack(void);
+void PullPowerStack(void);
+
+/* s_msg.c */
+void ClearMes(void);
+int SendMes(int Mnum);
+void SendMesAt(short Mnum, short x, short y);
 
 #endif
