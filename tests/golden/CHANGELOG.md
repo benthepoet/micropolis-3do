@@ -47,3 +47,11 @@ order: merge it, tag a `main` commit that has it, and regenerate.
 - Scripts: 3
 - Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49031247075
 - Reason: The reference writes checksum format 1, as tests/STATE_MANIFEST defines it (PR #33)
+
+## 2026-12-12 ref-4
+
+- Commit: `c1517e74f6e894887e5ec8ce1047bf5a18997bb1`
+- Checksum format: 1
+- Scripts: 3
+- Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49038190354
+- Reason: Auto-goto now updates the maps, as the original does; smoke-city runs with it on (PR #36)
