@@ -74,5 +74,5 @@ caught const-table '$a const int made_up = 1;' rand.c 'const in the port'
 caught wrong-case 's/"SeedRand", run_SeedRand/"SeedRand", run_sim_srand/' \
   cases/rand.c 'SeedRand: its case calls the original 0 times'
 caught one-sided 's/short b = Rand(/short b = ref_Rand(/' cases/rand.c \
-  '^Rand'
+  '^Rand, .*original returns\|Rand: its case calls'
 echo "selftest: OK"
