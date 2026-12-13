@@ -1,12 +1,79 @@
 # Licenses
 
-Every component in the repo, its license and where it came from. M0b
-completes this file: it adds the full list of obligations from EA's
-additional terms, fonts, art, audio and devkit parts.
+What the licences ask of this port, then every component in the repo, its
+license and where it came from. This is our reading, not legal advice.
+
+## What we must do
+
+EA's additional terms are in `ref/micropolis-activity/README`, under
+"ADDITIONAL TERMS per GNU GPL Section 7". They apply to the whole game.
+
+### EA's additional terms
+
+| # | Term | What it means here | Where it's met |
+| --- | --- | --- | --- |
+| E1 | No rights to the SimCity trademark or any other EA trademark | The game, disc, box, icons and web pages use only "Micropolis" | Every release: search the disc's files and our text (see below) |
+| E2 | Don't claim affiliation or association with EA or its employees | Say that the port is independent. Credits name people as authors of the original, never as backers of the port | `README.md` now; legal screen (M10) |
+| E3 | Every copy includes EA's copyright notice and these terms | The notice and the full terms go on the disc and with every download. Ported files keep them in their header | Each `core/` file from M2; disc (M11) |
+| E4 | If we promise users anything by contract, such as a warranty or support, we cover EA's resulting liability | Offer no warranty or support contract | Release text (M11) |
+| E5 | Don't misrepresent the origin. Mark modified versions as modified, not as the original program | Call it a modified version, ported to the 3DO, on the legal screen and in the release text | Legal screen (M10), release text (M11) |
+| E6 | EA's disclaimer of warranty | Goes with the terms in E3 | As E3 |
+
+### GPLv3
+
+| # | Section | What it means here | Where it's met |
+| --- | --- | --- | --- |
+| G1 | 4 | Keep all notices and give every user a copy of the GPL | Disc: `COPYING` (M11) |
+| G2 | 5a | Say prominently that we changed the work, with a date | Each `core/` file's header from M2; legal screen (M10) |
+| G3 | 5b, 5c | The whole game is under GPLv3 with EA's terms. Nothing in it may have a licence that conflicts | This file: a row for each part |
+| G4 | 5d | The program shows its legal notices: copyright, no warranty, that it may be passed on under the GPL, and how to read the licence | Legal screen (M10) |
+| G5 | 6 | Give the complete source, with build scripts and asset converters, to everyone who gets the game | Source on the disc and with downloads, plus a written offer (M11) |
+| G6 | 7 | State the additional terms, or where to find them, in each source file they apply to | Each `core/` file's header from M2 |
+
+### Other notices the game must carry
+
+| # | Part | What to do |
+| --- | --- | --- |
+| N1 | `rand.c`, the simulation's random numbers (University of California, 1990) | Keep its notice in the ported file, and put the notice in the disc's documentation (its condition 2). Never use the University's name to promote the game (condition 4). Condition 3, the credit in advertising, conflicts with the GPL, but the University withdrew it for all its BSD code on 22 July 1999. Micropolis's `README` also gives this file under a plain permissive notice |
+| N2 | Berkeley SoftFloat, in `platform/softfp/` | Put `SOFTFLOAT-NOTICES` in the disc's documentation. Its open question is in the table below |
+
+### Not settled
+
+- **The 3DO system software.** Every disc needs Portfolio files, the boot
+  code and linked SDK libraries, which are proprietary. Whether they may be
+  passed on, and whether they may be combined with GPL code, needs legal
+  advice before any public release (`docs/PORT_PLAN.md`, "Licensing and
+  release"). Until then, no ISO is published.
+- **SoftFloat Release 2's indemnity clause** beside the GPL (N2).
+
+### Trademark search
+
+Done 2026-12-13 on the pinned source, ignoring the licence text itself:
+
+- The text the game shows (`res/stri.*`, `res/micropolis.tcl`) never says
+  SimCity.
+- `sim.c:621` prints "Copyright (C) 2002 by Electronic Arts, Maxis". It is
+  start-up text for a terminal, and the 3DO doesn't show it.
+- `cities/neatmap.cty` holds the word at byte 551, inside the numbers for
+  its history graphs. It looks like leftover memory from the Mac that saved
+  it. The game never shows it as text. If the disc carries this city, the
+  release check will find it there.
+- The other uses are source comments and `Micropolis.desktop`, which the
+  game doesn't ship.
+
+Not searched: words drawn inside pictures. The release check (M11) repeats
+the search on the final disc and looks at each picture.
+
+## Components
 
 | Component | Path | License | Source | Ships on the 3DO disc |
 | --- | --- | --- | --- | --- |
 | Micropolis (micropolis-activity) | `ref/micropolis-activity/` | GPLv3 with EA's additional terms under GPL section 7 (`README` lines 53 onward: no SimCity trademark, keep the notice and terms, liability indemnity) | https://github.com/SimHacker/micropolis at `71419f5` | As source (GPL); the port in `core/` is derived from it |
+| Random number generator (bundled with Micropolis) | `ref/micropolis-activity/src/sim/rand.c` | BSD, copyright 1990 Regents of the University of California (N1 above) | Same | Yes, ported to `core/` in M2. `random.c`, under the same terms (1983), isn't used |
+| Sounds | `ref/micropolis-activity/res/sounds/` | GPLv3 with EA's additional terms: the `README` names them as part of Micropolis | Same | Yes, 34 of them, converted (`docs/BUDGETS.md`) |
+| Cities, scenarios, text and pictures | `cities/`, `res/snro.*`, `res/stri.*`, `res/hexa.*` and `images/` in `ref/micropolis-activity/` | GPLv3 with EA's additional terms, as the sounds | Same | Yes, those the game uses, converted |
+| DejaVu LGC fonts (bundled with Micropolis) | `ref/micropolis-activity/res/dejavu-lgc/` | Bitstream Vera licence; DejaVu's changes are public domain; Arev glyphs copyright Tavmjong Bah | Same; http://dejavu.sourceforge.net | No. The port has its own font (`tools/ui/`) |
+| Pie menus (bundled with Micropolis) | `ref/micropolis-activity/src/sim/w_piem.c` | Permissive notice, copyright 1992 Don Hopkins | Same | No. The 3DO has its own menus |
 | Tcl 6.4 (bundled with Micropolis) | `ref/micropolis-activity/src/tcl/` | UC Berkeley permissive notice (copyright 1987-1992 Regents of the University of California) | Same | No. Reference build only |
 | Tk (bundled with Micropolis) | `ref/micropolis-activity/src/tk/` | UC Berkeley permissive notice | Same | No. Headers only, for the reference build |
 | TclX (bundled with Micropolis) | `ref/micropolis-activity/src/tclx/` | Permissive notice (copyright 1992 Karl Lehenbauer and Mark Diekhans) | Same | No. Headers only, for the reference build |
