@@ -28,9 +28,12 @@
 #include "city.h"
 
 /* For check.sh: stop after this many frames, print the checksum, and
- * show only the map. 0 plays. */
+ * show only the map, from CHECK_SX, CHECK_SY. 0 plays. */
 #ifndef STOP_AFTER
 #define STOP_AFTER 0
+#endif
+#if STOP_AFTER
+#include "animsum.h"
 #endif
 
 static const struct {
@@ -212,7 +215,7 @@ static void status(char rows[ST_ROWS][64], int city, unsigned long draw_us,
     if (!writing) {
         sprintf(rows[1], "%s %d", months[facts.month], facts.year);
         sprintf(rows[2], "People %ld", facts.people);
-        sprintf(rows[3], "Step %lu ms, draw %lu.%lu, B: %s", step_us / 1000UL,
+        sprintf(rows[3], "Step %lu ms, worst %lu.%lu ms, B %s", step_us / 1000UL,
                 draw_us / 1000UL, draw_us % 1000UL / 100UL, clocks[clock].name);
     }
 }
@@ -232,6 +235,10 @@ static void display(void)
     int clock = STOP_AFTER == 0 ? 0 : BY_CITY, blanks = 0, wait;
     u32 held = 0;
 
+#if STOP_AFTER
+    sx = CHECK_SX;
+    sy = CHECK_SY;
+#endif
     /* A task can draw only on screens it made itself. */
     if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) {
         kprintf("preview: no display\n");
@@ -308,6 +315,7 @@ static void display(void)
             since = now_us(timer);
         }
         wait = sx != ox || sy != oy ? 2 : 3;
+        /* Pausing the city holds its animation too. */
         if (!paused)
             blanks = (blanks + wait) % (6 * ANIM_FRAMES);
         WaitVBL(vbl, wait);
@@ -392,6 +400,9 @@ int main(int argc, char **argv)
         }
         if (STOP_AFTER != 0 && done == STOP_AFTER) {
             kprintf("preview: checksum %lx\n", city_checksum());
+#if STOP_AFTER
+            kprintf("preview: shown %lx\n", anim_sum(city_map()));
+#endif
             idle();
         }
     }

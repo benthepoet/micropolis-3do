@@ -8,13 +8,14 @@
 # 2. The disc in Opera, with the display task interrupting the city all
 #    the time, must reach the state the PC reaches in STOP frames, show
 #    that map exactly as tools/m1/render.py draws it, with the tiles as the
-#    map has them and as the display's own clock does, and show the status
+#    map has them and as the display's own clock does, get the PC's number
+#    for what all tiles show at every frame (animsum.h), and show the status
 #    lines over it properly (tools/m1/statuscheck.py).
-# Usage: check.sh ROOT OUT CORE STOP CITIES (platform/preview/Makefile)
+# Usage: check.sh ROOT OUT CORE STOP CITIES SX=n SY=n (platform/preview/Makefile)
 set -e
 UP=$1 OUT=$2 CORE=$3 STOP=$4 CITIES=$5
 FRAMES=8000
-VIEW="1600 1200"     # where main.c's first city opens
+VIEW="${6#SX=} ${7#SY=}"
 DATA=$UP/ref/micropolis-activity/cities
 
 for c in $CITIES; do
@@ -25,7 +26,8 @@ for c in $CITIES; do
 done
 
 mkdir -p "$OUT/sys"
-want=$("$OUT/pc" "$DATA/deadwood.cty" "$STOP" "$OUT/pc.cty" "$OUT/pc_anim.cty" 2> "$OUT/pc.log")
+pc=$("$OUT/pc" "$DATA/deadwood.cty" "$STOP" "$OUT/pc.cty" "$OUT/pc_anim.cty" 2> "$OUT/pc.log")
+want=${pc%%[!0-9a-f]*} wantshown=${pc##*[!0-9a-f]}
 # The city stops by about frame 3,400. B then animates the tiles on the
 # display's own clock, held at one frame, and C shows the status lines.
 "$UP/build/emu/oprun" --core "$CORE" --system "$OUT/sys" --iso "$OUT/stop$STOP.iso" \
@@ -35,6 +37,9 @@ want=$("$OUT/pc" "$DATA/deadwood.cty" "$STOP" "$OUT/pc.cty" "$OUT/pc_anim.cty" 2
 got=$(sed -n 's/.*preview: checksum \([0-9a-f]*\).*/\1/p' "$OUT/check.log")
 echo "deadwood, $STOP frames: PC $want, 3DO $got"
 test "$(printf '%8s' "$got" | tr ' ' 0)" = "$want"
+shown=$(sed -n 's/.*preview: shown \([0-9a-f]*\).*/\1/p' "$OUT/check.log")
+echo "all tiles at every frame: PC $wantshown, 3DO $shown"
+test "$(printf '%8s' "$shown" | tr ' ' 0)" = "$wantshown"
 # shellcheck disable=SC2086
 python3 "$UP/tools/m1/render.py" "$OUT/gen" "$OUT/pc.cty" $VIEW "$OUT/pc_view"
 cmp "$OUT/opera.rgb555" "$OUT/pc_view.rgb555"

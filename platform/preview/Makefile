@@ -13,6 +13,8 @@ VIDEO := $(UP)/platform/video
 ISO  := $(OUT)/micropolis-preview.iso
 # The frame at which the check's disc stops.
 STOP := 640
+# Where its view is: two of the factories in anim.c are in it.
+VIEW := SX=1552 SY=992
 
 DK      := $(TDO_DEVKIT_PATH)
 LIBPATH := $(DK)/lib
@@ -60,9 +62,9 @@ $(OUT)/anim.o: $(VIDEO)/anim.c $(VIDEO)/anim.h
 	@mkdir -p $(@D)
 	armcc $(CFLAGS) -c $< -o $@
 
-$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/city.h $(VIDEO)/mapview.h $(VIDEO)/anim.h
+$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/animsum.h $(HERE)/city.h $(VIDEO)/mapview.h $(VIDEO)/anim.h
 	@mkdir -p $(@D)
-	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) $(MAINFLAGS) -DSTOP_AFTER=$* -c $< -o $@
+	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) -DSTOP_AFTER=$* $(VIEW:%=-DCHECK_%) -c $< -o $@
 
 .SECONDARY:
 # One disc for play (0), one that stops for the check.
@@ -81,7 +83,7 @@ $(OUT)/stop%.iso: $(OUT)/main-%.o $(OBJS) $(GEN)/tiles.4bpp $(GEN)/tiles.plut
 $(ISO): $(OUT)/stop0.iso
 	cp $< $@
 
-$(OUT)/pc: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
+$(OUT)/pc: $(HERE)/pc.c $(HERE)/animsum.h $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) $(HERE)/pc.c $(HERE)/city.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
 
@@ -91,7 +93,7 @@ R := $(UP)/build/ref-gcc-O0
 $(R)/refsim: FORCE
 	$(MAKE) -C $(UP)/ref/build CC=gcc OPT=-O0
 
-$(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(R)/refsim
+$(OUT)/original: $(HERE)/pc.c $(HERE)/animsum.h $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(R)/refsim
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -fno-pie -DORIGINAL -c $(HERE)/pc.c -o $(OUT)/pc-original.o
 	gcc $(PCFLAGS) -fno-pie -c $(HERE)/city.c -o $(OUT)/city-original.o
@@ -115,7 +117,7 @@ check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest $(OUT)/l
 	$(OUT)/animtest
 	$(OUT)/layout 20000 $(REF)/cities/*.cty $(REF)/res/snro.*
 	$(MAKE) -C $(UP)/tools/emu
-	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
+	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)" $(VIEW)
 
 # The core's speed, with nothing drawn (bench.c).
 $(OUT)/bench.o: $(HERE)/bench.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)

@@ -13,7 +13,7 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
 | L, R | Previous or next of six cities, starting again from the file |
 | P (Play/Pause) | Pauses the city |
 | B | What moves the animated tiles: the display's clock at 10 or 20 frames a second, or the city |
-| C | Hides or shows the status lines |
+| C | Hides or shows the status lines. "Worst" is the slowest picture of the last second |
 
 **Runs:** zones growing and emptying, traffic, power, pollution, crime,
 land value, fires, smoke and the other animated tiles.
@@ -40,7 +40,9 @@ C89 and runs on the PC too. `make check` does three things:
   city and scenario, 20,000 frames each, with power cuts and fires. It lists
   what the original gets wrong, and fails if our display shows any of it.
 - In Opera it runs Deadwood for 640 frames. The state and the picture must be
-  the PC's, and the status lines must be drawn properly over the map.
+  the PC's, with two of the four factories in view. So must what every tile
+  shows at all 8 animation frames, also with the power the other way round and
+  fires added. The status lines must be drawn properly over the map.
 
 Nothing compares `city.c`'s own steps (loading, and the order of a frame)
 with the original. They were checked by reading.

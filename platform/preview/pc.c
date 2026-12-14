@@ -3,11 +3,12 @@
  * frames, which the disc must reproduce (check.sh), and saves the map.
  *   pc CITY FRAMES [MAPFILE [ANIMATED]]
  * ANIMATED is the map as the display's own clock shows it (anim.h), at
- * CHECK_FRAME. */
+ * CHECK_FRAME. With it, a second line gives animsum.h's number. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "city.h"
 #include "../video/anim.h"
+#include "animsum.h"
 
 #ifdef ORIGINAL
 /* Linked with the original's functions in place of the port's: the same
@@ -77,5 +78,7 @@ main(int argc, char **argv)
     if (argc > 4 && !save(argv[4], data, 1))
         return 1;
     printf("%08lx\n", city_checksum());
+    if (argc > 4)
+        printf("%08lx\n", anim_sum(city_map()));
     return 0;
 }
