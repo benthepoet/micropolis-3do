@@ -73,6 +73,28 @@ Items 1 to 5 come first. Together they act on nearly all of the 49 ms.
 Kobe needs to lose about half of it to reach normal speed before drawing,
 and that isn't certain.
 
+### To try: two tiles per load
+
+Not measured yet, so the gain is unknown. Measure it before adopting it.
+
+**The idea:** where a loop goes through the map in order, load a 32-bit word
+from an address divisible by 4 and split it into two tiles in C. The compiler
+makes that one load with or without `-za0`. `animateTiles` already does it.
+
+**Where it could fit:**
+- `MapScan` (items 2 and 3). Most of its time may go on the work for each
+  tile, not on loading it. `DoZone`, `DoFire` and others also change tiles
+  ahead of the scan, so the second tile of a pair must be loaded again after
+  any call that can write the map.
+- `PopDenScan`'s search for zones. It only reads the map, so it's the simpler
+  one to try first.
+- Not the traffic or power scans, which jump around the map.
+
+**How to judge it:** use the `bench` target, and compare three builds: `-za0`
+alone, two tiles per load alone, and both. `-za0` already removes half of the
+loads' cost, so the gain on top of it may be small. Keep it only if it is
+clearly faster with the build option the port ends up using.
+
 ## Tried and not used
 
 - **`animateTiles`, two tiles to a load with no other change** (the
