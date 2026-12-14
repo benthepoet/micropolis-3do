@@ -207,20 +207,23 @@ ClearCensus(void)
 	  CChr = c; \
 	  CChr9 = n; \
 	  SMapX = x; \
-	  SMapY = p - Map[x]; \
+	  SMapY = YOF(p); \
 	  function; \
 	  c = CChr;	/* it may have changed them */ \
 	  n = CChr9; \
 	  at = 0; \
 	}
+#define YOF(p)	((unsigned int)((char *)(p) - (char *)column) >>1)
 
 void
 MapScan(int x1, int x2)
 {
   register short *p, *end;
   register int c, n;
+  register short *column;
+  register unsigned int y;
   short *at;		/* the last tile SMapX and SMapY were set for */
-  int x, atx, y, z, roads, power, bit;
+  int x, atx, z, roads, power, worn, bit;
   short *pow;
   Byte *trf;
 
@@ -230,13 +233,15 @@ MapScan(int x1, int x2)
   atx = 0;
   roads = 0;
   power = NewPower;
+  worn = RoadEffect < 30;
 
   for (x = x1; x < x2; x++)  {
     pow = &PowerMap[POWERWORD(x, 0)];
     bit = 1 << (x & 15);
     trf = TrfDensity[x >>1];
-    end = Map[x] + WORLD_Y;
-    for (p = Map[x]; p < end; p++) {
+    column = Map[x];
+    end = column + WORLD_Y;
+    for (p = column; p < end; p++) {
       if ((c = *p)) {
 	n = c & LOMASK;	/* Mask off status bits  */
 	if (n >= FLOOD) {
@@ -254,8 +259,8 @@ MapScan(int x1, int x2)
 	  at = p;
 	  atx = x;
 
-	  if (power && (c & CONDBIT)) {		/* SetZPower */
-	    y = p - Map[x];
+	  y = YOF(p);
+	  if ((c & CONDBIT) && power) {		/* SetZPower */
 	    if ((pow[POWERWORD(0, y)] & bit) ||
 		(n == NUCLEAR) || (n == POWERPLANT)) {
 	      if (!(c & PWRBIT)) *p = c | PWRBIT;
@@ -265,8 +270,8 @@ MapScan(int x1, int x2)
 	  }
 
 	  if (n < POWERBASE) {
-	    if ((c & BURNBIT) && (RoadEffect >= 30)) {
-	      z = trf[(p - Map[x]) >>1] >>6;
+	    if ((c & BURNBIT) && !worn) {
+	      z = trf[y >>1] >>6;
 	      if (z > 1) z--;
 	      if (z == ((n < LTRFBASE) ? 0 : (n < HTRFBASE) ? 1 : 2)) {
 		roads += (z == 2) ? 2 : 1;	/* DoRoad only counts it */
@@ -305,6 +310,7 @@ MapScan(int x1, int x2)
 }
 
 #undef CALL
+#undef YOF
 
 
 /* comefrom: MapScan */
