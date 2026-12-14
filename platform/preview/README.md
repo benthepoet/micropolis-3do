@@ -51,5 +51,5 @@ built as the port is now. Each runs three cities for 1,280 steps and compares
 them with the PC. They start by themselves, draw only their results, and take
 about 3 minutes.
 
-- [ ] `loadtest-one` on the FZ-1: ALL MATCH, and the times
-- [ ] `loadtest-now` on the FZ-1: the same
+**Shelved (owner, 2026-12-14):** `loadtest-one` didn't load on the FZ-1. The
+cause isn't known. `loadtest-now` has no result recorded.

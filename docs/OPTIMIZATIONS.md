@@ -56,7 +56,7 @@ part takes now, which is the most there is to gain.
 
 | # | What | Gain | Risk and notes |
 | --- | --- | --- | --- |
-| 1 | **Let the compiler load 16-bit values in one instruction** (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured: 5% of every step (Kobe 49.2 to 46.7 ms) | One build option, no code. It relies on how the ARM60 loads from an address that isn't a multiple of 4. Opera gives the same results. Needs an FZ-1 run before it is used. |
+| 1 | **Shelved (owner, 2026-12-14): let the compiler load 16-bit values in one instruction** (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1. The cause isn't known: it may be the option or the disc itself. The port keeps `-za1`. If it's taken up again, first see whether `loadtest-now`, the same disc without the option, loads. |
 | 2 | **`MapScan`: power flags.** The original never clears `NewPower`, so `SetZPower` runs for every wired tile in every round, over 4,000 calls. Put it inline, and write the tile only if the flag changes. | Part of 27 ms | Low. The flag must still be worked out each time, because other code rewrites tiles. |
 | 3 | **`MapScan`: roads.** `DoRoad` runs 2,600 to 4,300 times a round, and most calls change nothing. Keep the tile and its position in local variables, and walk each column with a pointer. | Part of 27 ms | Low. `SMapX`, `SMapY`, `CChr` and `CChr9` are state, so they must hold the same values afterwards. |
 | 4 | **Traffic.** In Kobe each round makes about 3,000 road steps (`TryGo`), each through `GetFromMap`, `RoadTest` and `MoveMapSim`. Join them into one function. | Part of Kobe's 27 ms | Medium. Every random number must be drawn at the same point. |
@@ -69,7 +69,7 @@ part takes now, which is the most there is to gain.
 | 11 | **`animateTiles`: keep a list of the tiles that change.** | Part of 4.8 to 13.5 ms | High. Every write to the map would have to keep the list right. |
 | 12 | **Write the hottest loops in ARM assembly.** | Not known | The owner's decision: `core/` is C89 only. The C version would stay, for the PC and as the thing to compare with. |
 
-Items 1 to 5 come first. Together they act on nearly all of the 49 ms.
+Items 2 to 5 come first. Together they act on nearly all of the 49 ms.
 Kobe needs to lose about half of it to reach normal speed before drawing,
 and that isn't certain.
 
