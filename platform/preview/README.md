@@ -63,6 +63,8 @@ In Opera, over 500 pictures, the view still, one animated tile watched:
 | Display, 10 a second | 100 ms, always | 13.5, 14.1 ms |
 | Display, 20 a second | 50 ms, always | 13.5, 14.2 ms |
 
+- [x] In Opera, the owner, 2026-12-14: the pausing is gone, and 10 a second
+  looks good
 - [ ] On the FZ-1: how 10 and 20 look against the city's, and the drawing
   times (the owner)
 
