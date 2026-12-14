@@ -152,5 +152,8 @@ minutes for `rate0-0`, 7 for `rate3-0` and 8.5 for `rate2-0`.
   and `MoveObjects` 223,065 ms, `animateTiles` 242,675 ms
 - [ ] How the scrolling looks in `rate3-0` and `rate2-0` (the owner)
 
+In the photos of `rate0-0` and `rate3-0` the TV's input label covers part of
+the word MATCH. Enough shows to tell it from DIFFERENT, the only other result.
+
 With drawing on, the two parts' times include the drawing that interrupted
 them.
