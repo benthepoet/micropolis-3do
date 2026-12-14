@@ -20,4 +20,16 @@ void *MemAllocZero(int size);
 void *MemAlloc(int size);
 void MemFree(void *p);
 
+/* The interface's commands (docs/STUB_SPEC.md). Each is logged with the
+ * original's text, given here. */
+
+/* UIInitializeSound */
+void UIInitializeSound(void);
+
+/* UIMakeSound "channel" "id"
+ * An id may end in options, such as "HonkHonk-Low -speed 80". In
+ * "Monster -speed [MonsterSpeed]" the speed is Rand(40) + 70, and the
+ * platform must call Rand for it even if it plays nothing (section 9). */
+void UIMakeSound(const char *channel, const char *id);
+
 #endif

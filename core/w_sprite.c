@@ -475,6 +475,212 @@ DoTrainSprite(SimSprite *sprite)
 }
 
 
+/* from w_sprite.c: DoCopterSprite */
+void
+DoCopterSprite(SimSprite *sprite)
+{
+  static short CDx[9] = { 0,  0,  3,  5,  3,  0, -3, -5, -3 };
+  static short CDy[9] = { 0, -5, -3,  0,  3,  5,  3,  0, -3 };
+  register short z, d, x, y;
+
+  if (sprite->sound_count > 0) sprite->sound_count--;
+
+  if (sprite->control < 0) {
+
+    if (sprite->count > 0) sprite->count--;
+
+    if (!sprite->count) {
+      /* Attract copter to monster and tornado so it blows up more often */
+      SimSprite *s = GetSprite(GOD);
+      if (s != NULL) {
+	sprite->dest_x = s->x;
+	sprite->dest_y = s->y;
+      } else {
+	s = GetSprite(TOR);
+	if (s != NULL) {
+	  sprite->dest_x = s->x;
+	  sprite->dest_y = s->y;
+	} else {
+	  sprite->dest_x = sprite->orig_x;
+	  sprite->dest_y = sprite->orig_y;
+	}
+      }
+    }
+    if (!sprite->count) { /* land */
+      GetDir(sprite->x, sprite->y, sprite->orig_x, sprite->orig_y);
+      if (absDist < 30) {
+	sprite->frame = 0;
+	return;
+      }
+    }
+  } else {
+    GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+    if (absDist < 16) {
+      sprite->dest_x = sprite->orig_x;
+      sprite->dest_y = sprite->orig_y;
+      sprite->control = -1;
+    }
+  }
+
+  if (!sprite->sound_count) { /* send report  */
+    x = (sprite->x + 48) >>5;
+    y = sprite->y >>5;
+    if ((x >= 0) &&
+	(x < (WORLD_X >>1)) &&
+	(y >= 0) &&
+	(y < (WORLD_Y >>1))) {
+      /* Don changed from 160 to 170 to shut the #$%#$% thing up! */
+      if ((TrfDensity[x][y] > 170) && ((Rand16() & 7) == 0)) {
+	SendMesAt(-41, (x <<1) + 1, (y <<1) + 1);
+	MakeSound("city", "HeavyTraffic"); /* chopper */
+	sprite->sound_count = 200;
+      }
+    }
+  }
+  z = sprite->frame;
+  if (!(Cycle & 3)) {
+    d = GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+    z = TurnTo(z, d);
+    sprite->frame = z;
+  }
+
+  sprite->x += CDx[z];
+  sprite->y += CDy[z];
+}
+
+
+/* from w_sprite.c: DoAirplaneSprite */
+void
+DoAirplaneSprite(SimSprite *sprite)
+{
+  static short CDx[12] = { 0,  0,  6,  8,  6,  0, -6, -8, -6,  8,  8,  8 };
+  static short CDy[12] = { 0, -8, -6,  0,  6,  8,  6,  0, -6,  0,  0,  0 };
+
+  register short z, d;
+
+  z = sprite->frame;
+	
+  if (!(Cycle % 5)) {
+    if (z > 8) { /* TakeOff  */
+      z--;
+      if (z < 9) z = 3;
+      sprite->frame = z;
+    } else { /* goto destination */
+      d = GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+      z = TurnTo(z, d);
+      sprite->frame = z;
+    }
+  }	
+
+  if (absDist < 50) { /* at destination  */	/* BUG-011 */
+    sprite->dest_x = Rand((WORLD_X * 16) + 100) - 50;
+    sprite->dest_y = Rand((WORLD_Y * 16) + 100) - 50;
+  }
+
+  /* deh added test for !Disasters */
+  if (!NoDisasters) {
+    SimSprite *s;
+    int explode = 0;
+
+    for (s = sim->sprite; s != NULL; s = s->next) {
+      if ((s->frame != 0) &&
+	  ((s->type == COP) ||
+	   ((sprite != s) &&
+	    (s->type == AIR))) &&
+	  CheckSpriteCollision(sprite, s)) {
+	ExplodeSprite(s);
+	explode = 1;
+      }
+    }
+    if (explode)
+      ExplodeSprite(sprite);
+  }
+
+  sprite->x += CDx[z];
+  sprite->y += CDy[z];
+  if (SpriteNotInBounds(sprite)) sprite->frame = 0;
+}
+
+
+/* from w_sprite.c: DoShipSprite */
+void
+DoShipSprite(SimSprite *sprite)
+{
+  static short BDx[9] = { 0,  0,  1,  1,  1,  0, -1, -1, -1 };
+  static short BDy[9] = { 0, -1, -1,  0,  1,  1,  1,  0, -1 };
+  static short BPx[9] = { 0,  0,  2,  2,  2,  0, -2, -2, -2 };
+  static short BPy[9] = { 0, -2, -2,  0,  2,  2,  2,  0, -2 };
+  static short BtClrTab[8] = { RIVER, CHANNEL, POWERBASE, POWERBASE + 1,
+			       RAILBASE, RAILBASE + 1, BRWH, BRWV };
+  register short x, y, z, t = RIVER;
+  short tem, pem;
+
+  if (sprite->sound_count > 0) sprite->sound_count--;
+  if (!sprite->sound_count) {
+    if ((Rand16() & 3) == 1) {
+      if ((ScenarioID == 2) && /* San Francisco */
+	  (Rand(10) < 5)) {
+	MakeSound("city", "HonkHonk-Low -speed 80");
+      } else {
+	MakeSound("city", "HonkHonk-Low");
+      }
+    }
+    sprite->sound_count = 200;
+  }
+
+  if (sprite->count > 0) sprite->count--;
+  if (!sprite->count) {
+    sprite->count = 9;
+    if (sprite->frame != sprite->new_dir) {
+      sprite->frame = TurnTo(sprite->frame, sprite->new_dir);
+      return;
+    }
+    tem = Rand16() & 7;
+    for (pem = tem; pem < (tem + 8); pem++) {
+      z = (pem & 7) + 1;
+
+      if (z == sprite->dir) continue;
+      x = ((sprite->x + (48 - 1)) >>4) + BDx[z];
+      y = (sprite->y >>4) + BDy[z];
+      if (TestBounds(x, y)) {
+	t = Map[x][y] & LOMASK;
+	if ((t == CHANNEL) || (t == BRWH) || (t == BRWV) ||
+	    TryOther(t, sprite->dir, z)) {
+	  sprite->new_dir = z;
+	  sprite->frame = TurnTo(sprite->frame, sprite->new_dir);
+	  sprite->dir = z + 4;
+	  if (sprite->dir > 8) sprite->dir -= 8;
+	  break;
+	}
+      }
+    }
+    if (pem == (tem + 8)) {
+      sprite->dir = 10;
+      sprite->new_dir = (Rand16() & 7) + 1;
+    }
+  } else {
+    z = sprite->frame;
+    if (z == sprite->new_dir)  {
+      sprite->x += BPx[z];
+      sprite->y += BPy[z];
+    }
+  }
+  if (SpriteNotInBounds(sprite)) {
+    sprite->frame = 0;
+    return;
+  }
+  if (!NoDisasters) {
+    for (z = 0; z < 8; z++) {
+      if (t == BtClrTab[z]) break;
+      if (z == 7) {
+	ExplodeSprite(sprite);
+	Destroy(sprite->x + 48, sprite->y);
+      }
+    }
+  }
+}
+
+
 /* from w_sprite.c: MakeAirCrash */
 void
 MakeAirCrash(void)
@@ -491,6 +697,226 @@ MakeAirCrash(void)
 
   ExplodeSprite(GetSprite(AIR));
 #endif
+}
+
+
+/* from w_sprite.c: DoMonsterSprite */
+void
+DoMonsterSprite(SimSprite *sprite)
+{
+  static short Gx[5] = {  2,  2, -2, -2,  0 };
+  static short Gy[5] = { -2,  2,  2, -2,  0 };
+  static short ND1[4] = {  0,  1,  2,  3 };
+  static short ND2[4] = {  1,  2,  3,  0 };
+  static short nn1[4] = {  2,  5,  8, 11 };
+  static short nn2[4] = { 11,  2,  5,  8 };
+  register short d, z, c;
+
+  if (sprite->sound_count > 0) sprite->sound_count--;
+
+  if (sprite->control < 0) {
+    /* business as usual */
+
+    if (sprite->control == -2) {
+      d = (sprite->frame - 1) / 3;
+      z = (sprite->frame - 1) % 3;
+      if (z == 2) sprite->step = 0;
+      if (z == 0) sprite->step = 1;
+      if (sprite->step) z++;
+      else z--;
+      c = GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+      if (absDist < 18) {
+	sprite->control = -1;
+	sprite->count = 1000;
+	sprite->flag = 1;
+	sprite->dest_x = sprite->orig_x;
+	sprite->dest_y = sprite->orig_y;
+      } else {
+	c = (c - 1) / 2;
+	if (((c != d) && (!Rand(5))) ||
+	    (!Rand(20))) {
+	  int diff = (c - d) & 3;
+	  if ((diff == 1) || (diff == 3)) {
+	    d = c;
+	  } else {
+	    if (Rand16() & 1) d++; else d--;
+	    d &= 3;
+	  }
+	} else {
+	  if (!Rand(20)) {
+	    if (Rand16() & 1) d++; else d--;
+	    d &= 3;
+	  }
+	}
+      }
+    } else {
+
+      d = (sprite->frame - 1) / 3;
+
+      if (d < 4) { /* turn n s e w */
+	z = (sprite->frame - 1) % 3;
+	if (z == 2) sprite->step = 0;
+	if (z == 0) sprite->step = 1;
+	if (sprite->step) z++;
+	else z--;
+	GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+	if (absDist < 60) {
+	  if (sprite->flag == 0) {
+	    sprite->flag = 1;
+	    sprite->dest_x = sprite->orig_x;
+	    sprite->dest_y = sprite->orig_y;
+	  } else {
+	    sprite->frame = 0;
+	    return;
+	  }
+	}
+	c = GetDir(sprite->x, sprite->y, sprite->dest_x, sprite->dest_y);
+	c = (c - 1) / 2;
+	if ((c != d) && (!Rand(10))) {
+	  if (Rand16() & 1) z = ND1[d];
+	  else z = ND2[d];
+	  d = 4;
+	  if (!sprite->sound_count) {
+	    MakeSound("city", "Monster -speed [MonsterSpeed]"); /* monster */
+	    sprite->sound_count = 50 + Rand(100);
+	  }
+	}
+      } else {
+	d = 4;
+	c = sprite->frame;
+	z = (c - 13) & 3;
+	if (!(Rand16() & 3)) {
+	  if (Rand16() & 1) z = nn1[z];
+	  else z = nn2[z];
+	  d = (z - 1) / 3;
+	  z = (z - 1) % 3;
+	}
+      }
+    }
+  } else {
+    /* somebody's taken control of the monster */
+
+    d = sprite->control;
+    z = (sprite->frame - 1) % 3;
+
+    if (z == 2) sprite->step = 0;
+    if (z == 0) sprite->step = 1;
+    if (sprite->step) z++;
+    else z--;
+  }
+
+  z = (((d * 3) + z) + 1);
+  if (z > 16) z = 16;
+  sprite->frame = z;
+
+  sprite->x += Gx[d];
+  sprite->y += Gy[d];
+
+  if (sprite->count > 0) sprite->count--;
+  c = GetChar(sprite->x + sprite->x_hot, sprite->y + sprite->y_hot);
+  if ((c == -1) ||
+      ((c == RIVER) &&
+       (sprite->count != 0) &&
+       (sprite->control == -1))) {
+    sprite->frame = 0; /* kill zilla */
+  }
+
+  { SimSprite *s;
+    for (s = sim->sprite; s != NULL; s = s->next) {
+      if ((s->frame != 0) &&
+	  ((s->type == AIR) ||
+	   (s->type == COP) ||
+	   (s->type == SHI) ||
+	   (s->type == TRA)) &&
+	  CheckSpriteCollision(sprite, s)) {
+	  ExplodeSprite(s);
+	}
+      }
+    }
+
+  Destroy(sprite->x + 48, sprite->y + 16);
+}
+
+
+/* from w_sprite.c: DoTornadoSprite */
+void
+DoTornadoSprite(SimSprite *sprite)
+{
+  static short CDx[9] = {  2,  3,  2,  0, -2, -3 };
+  static short CDy[9] = { -2,  0,  2,  3,  2,  0 };
+  register short z;
+
+  z = sprite->frame;
+
+  if (z == 2) /* cycle animation... post Rel */
+    if (sprite->flag)
+      z = 3;
+    else
+      z = 1;
+  else {
+    if (z == 1)
+      sprite->flag = 1;
+    else
+      sprite->flag = 0;
+    z = 2;
+  }
+
+  if (sprite->count > 0) sprite->count--;
+
+  sprite->frame = z;
+
+  { SimSprite *s;
+    for (s = sim->sprite; s != NULL; s = s->next) {
+      if ((s->frame != 0) &&
+	  ((s->type == AIR) ||
+	   (s->type == COP) ||
+	   (s->type == SHI) ||
+	   (s->type == TRA)) &&
+	  CheckSpriteCollision(sprite, s)) {
+	  ExplodeSprite(s);
+	}
+      }
+    }
+
+  z = Rand(5);
+  sprite->x += CDx[z];
+  sprite->y += CDy[z];
+  if (SpriteNotInBounds(sprite)) sprite->frame = 0;
+
+  if ((sprite->count != 0) &&	/* BUG-012 */
+      (!Rand(500)))
+    sprite->frame = 0;
+
+  Destroy(sprite->x + 48, sprite->y + 40);
+}
+
+
+/* from w_sprite.c: DoExplosionSprite */
+void
+DoExplosionSprite(SimSprite *sprite)
+{
+  short x, y;
+
+  if (!(Cycle & 1)) {
+    if (sprite->frame == 1) {
+      MakeSound("city", "Explosion-High"); /* explosion */
+      x = (sprite->x >>4) + 3;
+      y = (sprite->y >>4);
+      SendMesAt(32, x, y);
+    }
+    sprite->frame++;
+  }
+
+  if (sprite->frame > 6) {
+    sprite->frame = 0;
+
+    StartFire(sprite->x + 48 - 8, sprite->y + 16);
+    StartFire(sprite->x + 48 - 24, sprite->y);
+    StartFire(sprite->x + 48 + 8, sprite->y);
+    StartFire(sprite->x + 48 - 24, sprite->y + 32);
+    StartFire(sprite->x + 48 + 8, sprite->y + 32);
+    return;
+  }
 }
 
 
@@ -517,6 +943,53 @@ CanDriveOn(int x, int y)
     return -1;
 
   return 0;
+}
+
+
+/* from w_sprite.c: ExplodeSprite */
+void
+ExplodeSprite(SimSprite *sprite)
+{
+  int x, y;
+
+  sprite->frame = 0;
+
+  x = sprite->x + sprite->x_hot;
+  y = sprite->y + sprite->y_hot;
+  MakeExplosionAt(x, y);
+
+  x = (x >>4);
+  y = (y >>4);
+
+  switch (sprite->type) {
+  case AIR:
+    CrashX = x;
+    CrashY = y;
+    SendMesAt(-24, x, y);
+    break;
+  case SHI:
+    CrashX = x;
+    CrashY = y;
+    SendMesAt(-25, x, y);
+    break;
+  case TRA:
+    CrashX = x;
+    CrashY = y;
+    SendMesAt(-26, x, y);
+    break;
+  case COP:
+    CrashX = x;
+    CrashY = y;
+    SendMesAt(-27, x, y);
+    break;
+  case BUS:
+    CrashX = x;
+    CrashY = y;
+    SendMesAt(-26, x, y); /* XXX for now */
+    break;
+  }
+  MakeSound("city", "Explosion-High"); /* explosion */
+  return;
 }
 
 

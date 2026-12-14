@@ -107,6 +107,8 @@ done MakeExplosion MakeExplosionAt tally
 done MapScan DoNilPower DoRail DoRadTile DoRoad DoBridge GetBoatDis DoFire
 done FireZone DoSPZone DrawStadium DoAirport CoalSmoke DoMeltdown DoZone DoFlood
 done ClearCensus animateTiles
+done InitializeSound MakeSound DoCopterSprite DoAirplaneSprite DoShipSprite
+done DoMonsterSprite DoTornadoSprite DoExplosionSprite ExplodeSprite
 done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
