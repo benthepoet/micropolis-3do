@@ -168,6 +168,39 @@ run_MapScan(void)
     }
 }
 
+/* A few columns with nothing, or at most three tiles, so that what the scan
+ * leaves in SMapX, SMapY, CChr and CChr9 comes from any kind of tile, from
+ * any column, or from before. */
+static void
+run_MapScan_bare(void)
+{
+    static const short low[] = { 1, 48, 52, 56, 64, 208, 224, 240, 860 };
+    static const short high[] = { 47, 51, 55, 63, 207, 223, 239, 248, 867 };
+    EACH(60) {
+        int x, y, j, kind, from = state_random(0, WORLD_X - 4);
+
+        next_globals();
+        for (x = from; x < from + 4; x++)
+            for (y = 0; y < WORLD_Y; y++)
+                ref_Map[x][y] = 0;
+        for (j = state_random(0, 3); j > 0; j--) {
+            kind = state_random(0, 8);
+            ref_Map[state_random(from, from + 3)][state_random(0, WORLD_Y - 1)] =
+                (short)(state_random(low[kind], high[kind]) |
+                        (state_random(0, 63) << 10 & ~ZONEBIT));
+        }
+        ref_SMapX = (short)state_random(0, WORLD_X - 1);
+        ref_SMapY = (short)state_random(0, WORLD_Y - 1);
+        ref_CChr = (short)(cmp_random() >> 16);
+        ref_CChr9 = (short)(ref_CChr & LOMASK);
+        j = state_random(0, 4);
+        cmp_sync();
+        ref_MapScan(from, from + j);
+        MapScan(from, from + j);
+        cmp_check("from, columns", from, j);
+    }
+}
+
 static void
 run_DoNilPower(void)
 {
@@ -469,7 +502,7 @@ run_DoMeltdown(void)
 #define CASE(name) { #name, run_##name }
 
 const CmpCase cases_mapscan[] = {
-    CASE(MapScan), CASE(DoNilPower), CASE(DoRail), CASE(DoRadTile),
+    CASE(MapScan), { "MapScan", run_MapScan_bare }, CASE(DoNilPower), CASE(DoRail), CASE(DoRadTile),
     CASE(DoRoad), CASE(DoBridge), CASE(GetBoatDis), CASE(DoFire),
     CASE(FireZone), CASE(DoSPZone), CASE(DrawStadium), CASE(DoAirport),
     CASE(CoalSmoke), CASE(DoMeltdown), CASE(DoZone), CASE(DoFlood),
