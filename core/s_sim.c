@@ -192,56 +192,119 @@ ClearCensus(void)
 
 /* comefrom: Simulate DoSimInit */
 /* from s_sim.c: MapScan */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). The original sets
+ * CChr, CChr9, SMapX and SMapY for every tile and calls SetZPower and DoRoad
+ * for every wire and road. Nearly all of those calls change nothing. Here the
+ * four are kept in c, n and at, and stored before any function that may read
+ * them is called (CALL) and at the end, so that they always hold what they
+ * would in the original. A road is passed to DoRoad only if DoRoad would do
+ * more than count it, and a power bit is written only if it changes.
+ *
+ * It relies on this: no function called from here changes NewPower or
+ * RoadEffect, or reads RoadTotal. */
+#define CALL(function) \
+	{ \
+	  CChr = c; \
+	  CChr9 = n; \
+	  SMapX = x; \
+	  SMapY = p - Map[x]; \
+	  function; \
+	  c = CChr;	/* it may have changed them */ \
+	  n = CChr9; \
+	  at = 0; \
+	}
+
 void
 MapScan(int x1, int x2)
 {
-  register short x, y;
+  register short *p, *end;
+  register int c, n;
+  short *at;		/* the last tile SMapX and SMapY were set for */
+  int x, atx, y, z, roads, power, bit;
+  short *pow;
+  Byte *trf;
+
+  c = CChr;
+  n = CChr9;
+  at = 0;
+  atx = 0;
+  roads = 0;
+  power = NewPower;
 
   for (x = x1; x < x2; x++)  {
-    for (y = 0; y < WORLD_Y; y++) {
-      if ((CChr = Map[x][y])) {
-	CChr9 = CChr & LOMASK;	/* Mask off status bits  */
-	if (CChr9 >= FLOOD) {
-	  SMapX = x;
-	  SMapY = y;
-	  if (CChr9 < ROADBASE) {
-	    if (CChr9 >= FIREBASE) {
+    pow = &PowerMap[POWERWORD(x, 0)];
+    bit = 1 << (x & 15);
+    trf = TrfDensity[x >>1];
+    end = Map[x] + WORLD_Y;
+    for (p = Map[x]; p < end; p++) {
+      if ((c = *p)) {
+	n = c & LOMASK;	/* Mask off status bits  */
+	if (n >= FLOOD) {
+	  if (n < ROADBASE) {
+	    if (n >= FIREBASE) {
 	      FirePop++;
-	      if (!(Rand16() & 3)) DoFire();	/* 1 in 4 times */
+	      if (!(Rand16() & 3)) CALL(DoFire())	/* 1 in 4 times */
+	      else { at = p; atx = x; }
 	      continue;
 	    }
-	    if (CChr9 < RADTILE)  DoFlood();
-	    else DoRadTile();
+	    if (n < RADTILE)  CALL(DoFlood())
+	    else CALL(DoRadTile())
+	    continue;
+	  }
+	  at = p;
+	  atx = x;
+
+	  if (power && (c & CONDBIT)) {		/* SetZPower */
+	    y = p - Map[x];
+	    if ((pow[POWERWORD(0, y)] & bit) ||
+		(n == NUCLEAR) || (n == POWERPLANT)) {
+	      if (!(c & PWRBIT)) *p = c | PWRBIT;
+	    } else {
+	      if (c & PWRBIT) *p = c & (~PWRBIT);
+	    }
+	  }
+
+	  if (n < POWERBASE) {
+	    if ((c & BURNBIT) && (RoadEffect >= 30)) {
+	      z = trf[(p - Map[x]) >>1] >>6;
+	      if (z > 1) z--;
+	      if (z == ((n < LTRFBASE) ? 0 : (n < HTRFBASE) ? 1 : 2)) {
+		roads += (z == 2) ? 2 : 1;	/* DoRoad only counts it */
+		continue;
+	      }
+	    }
+	    CALL(DoRoad())
 	    continue;
 	  }
 
-	  if (NewPower && (CChr & CONDBIT))
-	    SetZPower();
-
-	  if ((CChr9 >= ROADBASE) &&
-	      (CChr9 < POWERBASE)) {
-	    DoRoad();
+	  if (c & ZONEBIT) {	/* process Zones */
+	    CALL(DoZone())
 	    continue;
 	  }
 
-	  if (CChr & ZONEBIT) {	/* process Zones */
-	    DoZone();
+	  if ((n >= RAILBASE) &&
+	      (n < RESBASE)) {
+	    CALL(DoRail())
 	    continue;
 	  }
-
-	  if ((CChr9 >= RAILBASE) &&
-	      (CChr9 < RESBASE)) {
-	    DoRail();
-	    continue;
-	  }
-	  if ((CChr9 >= SOMETINYEXP) &&
-	      (CChr9 <= LASTTINYEXP))  /* clear AniRubble */
-	    Map[x][y] = RUBBLE + (Rand16() & 3) + BULLBIT;
+	  if ((n >= SOMETINYEXP) &&
+	      (n <= LASTTINYEXP))  /* clear AniRubble */
+	    *p = RUBBLE + (Rand16() & 3) + BULLBIT;
 	}
       }
     }
   }
+
+  CChr = c;
+  CChr9 = n;
+  if (at) {
+    SMapX = atx;
+    SMapY = at - Map[atx];
+  }
+  RoadTotal += roads;
 }
+
+#undef CALL
 
 
 /* comefrom: MapScan */
