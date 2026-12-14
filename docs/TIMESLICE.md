@@ -32,8 +32,24 @@ Steps of half a second (`DoPowerScan`) no longer freeze the screen.
 Drawing the map takes 11.8 ms each time, so a smoother picture is a slower
 city.
 
-**Not yet run on the FZ-1.** Opera undercharges some memory traffic
-(`docs/DRAWING.md`, section 3), so the cost of drawing may be higher there.
+### On the FZ-1
+
+Run by the owner, 2026-12-13 and 14. Every run ended in the gcc reference's
+state.
+
+| A picture every | Late | Longest wait between pictures | Drawing, average and worst | Run took |
+| --- | --- | --- | --- | --- |
+| Nothing drawn | | | | 294 s |
+| 3 blanks | 0 of 8,029 | 53 ms | 12.0 and 13.8 ms | 402 s (1.37x) |
+| 2 blanks | 1 of 14,517 | 46 ms | 12.0 and 13.3 ms | 484 s (1.65x) |
+
+The design holds on the hardware. Opera's times are 2 to 4% longer than the
+FZ-1's, and its slowdown from drawing is the same to within 2%.
+
+The preview disc (`platform/preview`), which uses the same design at 20
+pictures a second, also ran on the FZ-1. The owner found its scrolling
+acceptable. It showed 67 ms a step in Deadwood and a worst drawing time of
+22.5 ms. It shows no checksum, so that run doesn't prove its state.
 
 ## Rules
 
@@ -128,6 +144,13 @@ number of blanks a picture, `F` is 1 for the faster `animateTiles`. They
 start by themselves and show their results on screen when done: about 5
 minutes for `rate0-0`, 7 for `rate3-0` and 8.5 for `rate2-0`.
 
-- [ ] `rate0-0` on the FZ-1: MATCH, and the times
-- [ ] `rate3-0` on the FZ-1: MATCH, the times, and how the scrolling looks
-- [ ] `rate2-0` on the FZ-1: the same
+- [x] `rate0-0` on the FZ-1, 2026-12-13: MATCH. Run 293,550 ms, `SimFrame`
+  and `MoveObjects` 135,208 ms, `animateTiles` 147,033 ms
+- [x] `rate3-0` on the FZ-1, 2026-12-14: MATCH. Run 401,811 ms, `SimFrame`
+  and `MoveObjects` 184,939 ms, `animateTiles` 201,235 ms
+- [x] `rate2-0` on the FZ-1, 2026-12-14: MATCH. Run 484,379 ms, `SimFrame`
+  and `MoveObjects` 223,065 ms, `animateTiles` 242,675 ms
+- [ ] How the scrolling looks in `rate3-0` and `rate2-0` (the owner)
+
+With drawing on, the two parts' times include the drawing that interrupted
+them.
