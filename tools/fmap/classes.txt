@@ -107,6 +107,8 @@ done MakeExplosion MakeExplosionAt tally
 done MapScan DoNilPower DoRail DoRadTile DoRoad DoBridge GetBoatDis DoFire
 done FireZone DoSPZone DrawStadium DoAirport CoalSmoke DoMeltdown DoZone DoFlood
 done ClearCensus animateTiles
+done InitializeSound MakeSound DoCopterSprite DoAirplaneSprite DoShipSprite
+done DoMonsterSprite DoTornadoSprite DoExplosionSprite ExplodeSprite
 note animateTiles: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note DoPowerScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note MapScan: optimised, not line for line (docs/OPTIMIZATIONS.md)

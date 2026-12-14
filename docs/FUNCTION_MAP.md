@@ -513,16 +513,16 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `CheckSpriteCollision` | w_sprite.c:604 | core |  |  |
 | [ ] | `MoveObjects` | w_sprite.c:614 | core |  |  |
 | [x] | `DoTrainSprite` | w_sprite.c:663 | core |  |  |
-| [ ] | `DoCopterSprite` | w_sprite.c:713 | core |  |  |
-| [ ] | `DoAirplaneSprite` | w_sprite.c:785 | core |  |  |
-| [ ] | `DoShipSprite` | w_sprite.c:836 | core |  |  |
+| [x] | `DoCopterSprite` | w_sprite.c:713 | core |  |  |
+| [x] | `DoAirplaneSprite` | w_sprite.c:785 | core |  |  |
+| [x] | `DoShipSprite` | w_sprite.c:836 | core |  |  |
 | [x] | `MakeAirCrash` | w_sprite.c:913 | core |  | compiled empty (the pinned build defines NO_AIRCRASH) |
-| [ ] | `DoMonsterSprite` | w_sprite.c:930 | core |  |  |
-| [ ] | `DoTornadoSprite` | w_sprite.c:1066 | core |  |  |
-| [ ] | `DoExplosionSprite` | w_sprite.c:1117 | core |  |  |
+| [x] | `DoMonsterSprite` | w_sprite.c:930 | core |  |  |
+| [x] | `DoTornadoSprite` | w_sprite.c:1066 | core |  |  |
+| [x] | `DoExplosionSprite` | w_sprite.c:1117 | core |  |  |
 | [ ] | `DoBusSprite` | w_sprite.c:1144 | core |  |  |
 | [x] | `CanDriveOn` | w_sprite.c:1346 | core |  |  |
-| [ ] | `ExplodeSprite` | w_sprite.c:1370 | core |  |  |
+| [x] | `ExplodeSprite` | w_sprite.c:1370 | core |  |  |
 | [x] | `checkWet` | w_sprite.c:1415 | core |  |  |
 | [x] | `Destroy` | w_sprite.c:1426 | core |  |  |
 | [x] | `OFireZone` | w_sprite.c:1459 | core |  |  |
@@ -711,9 +711,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `InitializeSound` | w_sound.c:72 | split | `UIInitializeSound` |  |
+| [x] | `InitializeSound` | w_sound.c:72 | split | `UIInitializeSound` |  |
 | [ ] | `ShutDownSound` | w_sound.c:84 | split | `UIShutDownSound` | never called |
-| [ ] | `MakeSound` | w_sound.c:93 | split | `UIMakeSound` |  |
+| [x] | `MakeSound` | w_sound.c:93 | split | `UIMakeSound` |  |
 | [ ] | `MakeSoundOn` | w_sound.c:105 | split | `UIMakeSoundOn` |  |
 | [ ] | `StartBulldozer` | w_sound.c:118 | core |  |  |
 | [ ] | `StopBulldozer` | w_sound.c:129 | core |  |  |
