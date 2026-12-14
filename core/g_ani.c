@@ -66,38 +66,70 @@
 #include "animtab.h"
 
 
+/* The original looks at all 12,000 tiles one by one. That took half of a
+ * step, so this does the same work in another way (docs/OPTIMIZATIONS.md):
+ * two tiles to a word, and eight to a test. A tile depends only on itself,
+ * so the order doesn't matter, nor does the byte order of a word.
+ *
+ * It relies on two things. The map starts at a multiple of 4, as all memory
+ * from MemAllocZero does. And the compiler must allow shorts to be read as
+ * words: gcc does with -fno-strict-aliasing, and the preview disc's check
+ * shows that Norcroft's code is right.
+ *
+ * The original's disabled tileSynch code is left out. */
+
+#define ANIMBITS	(((unsigned int)ANIMBIT <<16) | ANIMBIT)
+
+/* The only tiles aniTile can change: fire, traffic, and from 620 up. The
+ * rest (water, trees, empty roads) it maps to themselves. */
+#define CANCHANGE(t) \
+	(((t) >= FIREBASE) && \
+	 (((t) <= LASTFIRE) || \
+	  (((t) >= LTRFBASE) && (((t) < POWERBASE) || ((t) >= LASTIND)))))
+
+/* Step both tiles of a word. XOR changes the tile and keeps its flags. */
+#define ANIMATE2(word) \
+	two = (word); \
+	if (two & ANIMBIT) { \
+	  tile = two & LOMASK; \
+	  if (CANCHANGE(tile)) { \
+	    two ^= tile ^ aniTile[tile]; \
+	    (word) = two; \
+	  } \
+	} \
+	if (two & ((unsigned int)ANIMBIT <<16)) { \
+	  tile = (two >>16) & LOMASK; \
+	  if (CANCHANGE(tile)) \
+	    (word) = two ^ ((tile ^ aniTile[tile]) <<16); \
+	}
+
+#define ANIMATE8(p) \
+	if (((p)[0] | (p)[1] | (p)[2] | (p)[3]) & animbits) { \
+	  ANIMATE2((p)[0]) \
+	  ANIMATE2((p)[1]) \
+	  ANIMATE2((p)[2]) \
+	  ANIMATE2((p)[3]) \
+	}
+
+/* The map must be a whole number of rounds of 16 tiles. */
+typedef char check_map_is_whole_rounds[(WORLD_X * WORLD_Y) % 16 == 0 ? 1 : -1];
+
+
 /* comefrom: moveWorld doEditWindow scoreDoer doMapInFront graphDoer */
 /* from g_ani.c: animateTiles */
 void
 animateTiles(void)
 {
-  unsigned short tilevalue, tileflags;
-  unsigned short *tMapPtr;
-  int i;
+  unsigned int two, tile;
+  unsigned int *p, *end;
+  const unsigned int animbits = ANIMBITS;
 
   /* Animate whole world */
-  tMapPtr = (unsigned short *)&(Map[0][0]);
+  p = (unsigned int *)&(Map[0][0]);
+  end = p + (WORLD_X * WORLD_Y) / 2;
 
-  for (i = WORLD_X * WORLD_Y; i > 0; i--) {
-    tilevalue = (*tMapPtr);
-    if (tilevalue & ANIMBIT) {
-      tileflags = tilevalue & ALLBITS;
-      tilevalue &= LOMASK;
-#if 0
-      do {
-	tilevalue = aniTile[tilevalue];
-      } while (!(tileSynch & aniSynch[tilevalue]));
-#else
-      tilevalue = aniTile[tilevalue];
-#endif
-
-      tilevalue |= tileflags;
-      (*tMapPtr) = tilevalue;
-    }
-    tMapPtr++;
+  for (; p < end; p += 8) {
+    ANIMATE8(p)
+    ANIMATE8(p + 4)
   }
-
-#if 0
-  tileSynch = (tileSynch == 0x80) ? 0x01 : (tileSynch << 1);
-#endif
 }

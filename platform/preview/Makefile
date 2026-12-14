@@ -2,6 +2,7 @@
 # The preview disc: a running city (README.md). In the pinned image:
 #   container/run.sh make -C platform/preview          # the disc
 #   container/run.sh make -C platform/preview check    # in Opera
+#   container/run.sh make -C platform/preview bench    # times the core
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 UP   := $(abspath $(HERE)/../..)
 OUT  := $(UP)/build/preview
@@ -37,7 +38,7 @@ OBJS := $(OUT)/city.o $(OUT)/mapview.o $(CORE:%=$(OUT)/core/%.o)
 PCFLAGS := -m32 -std=c89 -pedantic -fwrapv -fno-strict-aliasing \
   -ffp-contract=off -O0 -Wall -Wextra -Werror
 
-.PHONY: all check clean
+.PHONY: all check bench clean
 all: $(ISO)
 
 $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
@@ -100,6 +101,31 @@ OPERA_CORE ?= /opt/opera/opera_libretro.so
 check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original
 	$(MAKE) -C $(UP)/tools/emu
 	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
+
+# The core's speed, with nothing drawn (bench.c).
+$(OUT)/bench.o: $(HERE)/bench.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
+	@mkdir -p $(@D)
+	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
+
+$(OUT)/bench.iso: $(OUT)/bench.o $(OBJS)
+	rm -rf $(OUT)/discbench
+	mkdir -p $(OUT)/discbench/cities
+	cp -a $(DK)/takeme/. $(OUT)/discbench/
+	cp $(CITIES:%=$(REF)/cities/%.cty) $(OUT)/discbench/cities/
+	armlink -o $(OUT)/discbench/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
+	  $(OUT)/bench.o $(OUT)/city.o $(CORE:%=$(OUT)/core/%.o) \
+	  > $(OUT)/linkbench.log 2>&1 || { cat $(OUT)/linkbench.log; exit 1; }
+	modbin --name=micropolis-bench --stack=$(STACKSIZE) \
+	  $(OUT)/discbench/LaunchMe $(OUT)/discbench/LaunchMe
+	3dt pack $(OUT)/discbench -o $@
+
+bench: $(OUT)/bench.iso
+	$(MAKE) -C $(UP)/tools/emu
+	mkdir -p $(OUT)/sys
+	$(UP)/build/emu/oprun --core $(OPERA_CORE) --system $(OUT)/sys \
+	  --iso $(OUT)/bench.iso --frames 80000 --wall-timeout 900 \
+	  --until 'bench: done' --log $(OUT)/bench.log > $(OUT)/benchrun.out
+	grep -o 'bench: .*' $(OUT)/bench.log
 
 clean:
 	rm -rf $(OUT)

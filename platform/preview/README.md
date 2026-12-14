@@ -5,6 +5,7 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
 
     container/run.sh make -C platform/preview          # build/preview/micropolis-preview.iso
     container/run.sh make -C platform/preview check    # in Opera
+    container/run.sh make -C platform/preview bench    # times the core, in Opera
 
 | Button | Does |
 | --- | --- |
@@ -22,9 +23,9 @@ and building. So a city drifts from what the full game would do. With
 demand never falling, Deadwood grows from 6,580 people to 24,260 in its
 first 640 frames.
 
-**Slow:** a frame takes 62 ms in Deadwood and 91 ms in Yokohama in Opera,
-with the map drawn 20 times a second. The original's normal speed is 25 ms.
-`docs/TIMESLICE.md` lists what can be made faster. Frames run one after
+**Slow:** the status line showed 37 ms a frame in Deadwood and 70 ms in
+Yokohama in Opera, with the map drawn 20 times a second. The original's
+normal speed is 25 ms. `docs/OPTIMIZATIONS.md` lists what can be made faster. Frames run one after
 another, without the spacing in `docs/TIMEBASE.md`. That comes with M2's main
 loop.
 
