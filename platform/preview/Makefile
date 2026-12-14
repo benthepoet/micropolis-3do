@@ -35,7 +35,7 @@ STACKSIZE := 16384
 
 CITIES := deadwood yokohama happisle med_isle wetcity kobe
 CORE := $(patsubst $(UP)/core/%.c,%,$(wildcard $(UP)/core/*.c))
-OBJS := $(OUT)/city.o $(OUT)/mapview.o $(CORE:%=$(OUT)/core/%.o)
+OBJS := $(OUT)/city.o $(OUT)/mapview.o $(OUT)/anim.o $(CORE:%=$(OUT)/core/%.o)
 PCFLAGS := -m32 -std=c89 -pedantic -fwrapv -fno-strict-aliasing \
   -ffp-contract=off -O0 -Wall -Wextra -Werror
 
@@ -53,13 +53,17 @@ $(OUT)/city.o: $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)
 	armcc $(CFLAGS) -c $< -o $@
 
-$(OUT)/mapview.o: $(VIDEO)/mapview.c $(VIDEO)/mapview.h
+$(OUT)/mapview.o: $(VIDEO)/mapview.c $(VIDEO)/mapview.h $(VIDEO)/anim.h
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
 
-$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/city.h $(VIDEO)/mapview.h
+$(OUT)/anim.o: $(VIDEO)/anim.c $(VIDEO)/anim.h
 	@mkdir -p $(@D)
-	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) -DSTOP_AFTER=$* -c $< -o $@
+	armcc $(CFLAGS) -c $< -o $@
+
+$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/city.h $(VIDEO)/mapview.h $(VIDEO)/anim.h
+	@mkdir -p $(@D)
+	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) $(MAINFLAGS) -DSTOP_AFTER=$* -c $< -o $@
 
 .SECONDARY:
 # One disc for play (0), one that stops for the check.
@@ -78,9 +82,9 @@ $(OUT)/stop%.iso: $(OUT)/main-%.o $(OBJS) $(GEN)/tiles.4bpp $(GEN)/tiles.plut
 $(ISO): $(OUT)/stop0.iso
 	cp $< $@
 
-$(OUT)/pc: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.[ch])
+$(OUT)/pc: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
 	@mkdir -p $(@D)
-	gcc $(PCFLAGS) $(HERE)/pc.c $(HERE)/city.c $(UP)/core/*.c -o $@
+	gcc $(PCFLAGS) $(HERE)/pc.c $(HERE)/city.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
 
 # The same program on the original's functions instead of the port's.
 R := $(UP)/build/ref-gcc-O0
@@ -88,14 +92,15 @@ R := $(UP)/build/ref-gcc-O0
 $(R)/refsim: FORCE
 	$(MAKE) -C $(UP)/ref/build CC=gcc OPT=-O0
 
-$(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(R)/refsim
+$(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(R)/refsim
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -fno-pie -DORIGINAL -c $(HERE)/pc.c -o $(OUT)/pc-original.o
 	gcc $(PCFLAGS) -fno-pie -c $(HERE)/city.c -o $(OUT)/city-original.o
+	gcc $(PCFLAGS) -fno-pie -c $(VIDEO)/anim.c -o $(OUT)/anim-original.o
 	# muldefs: pc.c's main and seed come first, before the reference driver's.
 	gcc -m32 -no-pie -z muldefs -Wl,--wrap=gettimeofday \
 	  -Wl,--wrap=RandomlySeedRand -o $@ $(OUT)/pc-original.o \
-	  $(OUT)/city-original.o $(R)/sim/*.o $(R)/tcl/libtcl.o $(R)/hl/*.o \
+	  $(OUT)/city-original.o $(OUT)/anim-original.o $(R)/sim/*.o $(R)/tcl/libtcl.o $(R)/hl/*.o \
 	  $(R)/hn/*.o -lm
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so

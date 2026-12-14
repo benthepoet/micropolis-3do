@@ -13,6 +13,7 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
 | D-pad | Scrolls. Hold A to go faster |
 | L, R | Previous or next of six cities, starting again from the file |
 | P (Play/Pause) | Pauses the city |
+| B | What moves the animated tiles: the display's clock at 10 or 20 frames a second, or the city |
 | C | Hides or shows the status lines |
 
 **Runs:** zones growing and emptying, traffic, power, pollution, crime,
@@ -41,6 +42,29 @@ C89 and runs on the PC too. `make check` does two things:
 
 Nothing compares `city.c`'s own steps (loading, and the order of a frame)
 with the original. They were checked by reading.
+
+## Animation on the display's own clock (a trial)
+
+The simulation moves every animated tile one frame a step, as the original
+does. Steps here take from a few ms to most of a second, so on screen the
+tiles rush, slow down and stop. With the display's own clock
+(`platform/video/anim.c`) they move evenly. Only the picture changes: the map
+and `animateTiles` are as they were. B switches between the two.
+
+It differs from the original in what it shows: tiles of the same kind move
+together, except fires, which are spread out. The small explosion still
+follows the simulation.
+
+In Opera, over 500 pictures, the view still, one animated tile watched:
+
+| Moved by | Time between its frames | Drawing, average: Deadwood, Kobe |
+| --- | --- | --- |
+| The city | 50 ms to 1.1 s (Deadwood), to 0.75 s (Kobe) | 13.5, 13.6 ms |
+| Display, 10 a second | 100 ms, always | 13.5, 14.1 ms |
+| Display, 20 a second | 50 ms, always | 13.5, 14.2 ms |
+
+- [ ] On the FZ-1: how 10 and 20 look against the city's, and the drawing
+  times (the owner)
 
 ## The 16-bit load discs
 

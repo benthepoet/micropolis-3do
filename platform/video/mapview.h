@@ -25,6 +25,10 @@
    *what naming the file that failed. */
 Err mv_init(const char **what);
 
+/* From now on mv_draw shows animated tiles at this frame of frames
+   (anim.h), not as the map has them. NULL, as at the start: as the map. */
+void mv_animate(const unsigned short (*frames)[1024], int frame);
+
 /* Draws the view of map (Map[x][y] at map[x * MV_WORLD_Y + y]) whose top
    left corner is map pixel (sx, sy) into bitmap. sx and sy may be in
    MV_MIN_SX..MV_MAX_SX and MV_MIN_SY..MV_MAX_SY; outside the map the

@@ -31,12 +31,14 @@
  * it at 0 (line 76). tools/m1/render.py draws the same view on the PC.
  */
 #include "mapview.h"
+#include "anim.h"
 
 #include "blockfile.h"
 #include "graphics.h"
 #include "mem.h"
 
 #define LOMASK 1023
+#define ANIMBIT 0x800
 #define TILE_COUNT 960
 #define TILE_BYTES 128
 #define COLS 21
@@ -53,6 +55,14 @@
 static unsigned char *tiles;
 static u16 *plut;
 static CCB cels[COLS * ROWS];
+static const unsigned short (*anim)[1024];
+static int anim_frame;
+
+void mv_animate(const unsigned short (*frames)[1024], int frame)
+{
+    anim = frames;
+    anim_frame = frame;
+}
 
 Err mv_init(const char **what)
 {
@@ -144,6 +154,8 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
             }
             cel->ccb_Flags &= ~CCB_SKIP;
             tile = map[mx * MV_WORLD_Y + my];
+            if ((tile & ANIMBIT) && anim != NULL)
+                tile = ANIM_SHOWN(anim, tile, mx, my, anim_frame);
             if ((tile & LOMASK) >= TILE_COUNT)
                 tile = (unsigned short)(tile - TILE_COUNT);
             tile &= LOMASK;

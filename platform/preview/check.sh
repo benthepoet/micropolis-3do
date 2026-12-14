@@ -7,7 +7,8 @@
 #    run. It can't check what city.c itself leaves out or does its own way.
 # 2. The disc in Opera, with the display task interrupting the city all
 #    the time, must reach the state the PC reaches in STOP frames, show
-#    that map exactly as tools/m1/render.py draws it, and show the status
+#    that map exactly as tools/m1/render.py draws it, with the tiles as the
+#    map has them and as the display's own clock does, and show the status
 #    lines over it properly (tools/m1/statuscheck.py).
 # Usage: check.sh ROOT OUT CORE STOP CITIES (platform/preview/Makefile)
 set -e
@@ -24,17 +25,24 @@ for c in $CITIES; do
 done
 
 mkdir -p "$OUT/sys"
-want=$("$OUT/pc" "$DATA/deadwood.cty" "$STOP" "$OUT/pc.cty" 2> "$OUT/pc.log")
-# The city stops by about frame 3,400. C then shows the status lines.
+want=$("$OUT/pc" "$DATA/deadwood.cty" "$STOP" "$OUT/pc.cty" "$OUT/pc_anim.cty" 2> "$OUT/pc.log")
+# The city stops by about frame 3,400. B then animates the tiles on the
+# display's own clock, held at one frame, and C shows the status lines.
 "$UP/build/emu/oprun" --core "$CORE" --system "$OUT/sys" --iso "$OUT/stop$STOP.iso" \
-  --frames 5200 --wall-timeout 900 --log "$OUT/check.log" \
-  --shot 5000:"$OUT/opera.rgb555" --press 5020:4:c \
-  --shot 5200:"$OUT/opera_status.rgb555" > "$OUT/oprun.out" || { tail -5 "$OUT/check.log"; exit 1; }
+  --frames 5300 --wall-timeout 900 --log "$OUT/check.log" \
+  --shot 5000:"$OUT/opera.rgb555" --press 5020:4:b \
+  --shot 5100:"$OUT/opera_anim.rgb555" --press 5120:4:c --shot 5300:"$OUT/opera_status.rgb555" > "$OUT/oprun.out" || { tail -5 "$OUT/check.log"; exit 1; }
 got=$(sed -n 's/.*preview: checksum \([0-9a-f]*\).*/\1/p' "$OUT/check.log")
 echo "deadwood, $STOP frames: PC $want, 3DO $got"
 test "$(printf '%8s' "$got" | tr ' ' 0)" = "$want"
 # shellcheck disable=SC2086
 python3 "$UP/tools/m1/render.py" "$OUT/gen" "$OUT/pc.cty" $VIEW "$OUT/pc_view"
 cmp "$OUT/opera.rgb555" "$OUT/pc_view.rgb555"
-python3 "$UP/tools/m1/statuscheck.py" "$OUT/opera_status.rgb555" "$OUT/pc_view.rgb555"
+# shellcheck disable=SC2086
+python3 "$UP/tools/m1/render.py" "$OUT/gen" "$OUT/pc_anim.cty" $VIEW "$OUT/pc_anim"
+if cmp -s "$OUT/pc_anim.rgb555" "$OUT/pc_view.rgb555"; then
+  echo "the held frame is the map's own: the check proves nothing"; exit 1
+fi
+cmp "$OUT/opera_anim.rgb555" "$OUT/pc_anim.rgb555"
+python3 "$UP/tools/m1/statuscheck.py" "$OUT/opera_status.rgb555" "$OUT/pc_anim.rgb555"
 echo "preview: OK"
