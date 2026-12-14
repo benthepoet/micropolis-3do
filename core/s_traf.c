@@ -217,26 +217,107 @@ FindPTele(void)
 
 /* comefrom: MakeTraf */
 /* from s_traf.c: TryDrive */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). This is the
+ * original's loop with TryGo, GetFromMap, RoadTest, MoveMapSim, PushPos and
+ * DriveDone written into it. It reads the four tiles around each place once.
+ * The original reads them in DriveDone and again in the next TryGo. SMapX,
+ * SMapY and LDir are kept in x, y and last, and stored at the end.
+ *
+ * It relies on the map being one block (initMapArrays), on SMapX and SMapY
+ * being on it, and on Rand16 changing nothing else. */
+#define ISROAD(t)	/* RoadTest */ \
+	(((t) >= ROADBASE) && ((t) <= LASTRAIL) && \
+	 (((t) < POWERBASE) || ((t) >= RAILHPOWERV)))
+#define LOOKAROUND	/* GetFromMap, for each direction */ \
+	{ \
+	  next[0] = (y > 0) ? (p[-1] & LOMASK) : 0; \
+	  next[1] = (x < (WORLD_X - 1)) ? (p[WORLD_Y] & LOMASK) : 0; \
+	  next[2] = (y < (WORLD_Y - 1)) ? (p[1] & LOMASK) : 0; \
+	  next[3] = (x > 0) ? (p[-WORLD_Y] & LOMASK) : 0; \
+	}
+/* DriveDone. A place off the map is 0, which is below every l. */
+#define ISDEST(t)	(((t) >= l) && ((t) <= h))
+
 int
 TryDrive(void)
 {
-  short z;
+  register short *p;
+  register int x, y, d, t;
+  int z, n, last, l, h, found;
+  int next[4];
 
-  LDir = 5;
+  if (Zsource == 0) {		/* DriveDone's TARGL and TARGH */
+    l = COMBASE;
+    h = NUCLEAR;
+  } else {
+    l = LHTHR;
+    h = (Zsource == 1) ? PORT : COMBASE;
+  }
+  x = SMapX;
+  y = SMapY;
+  p = &Map[x][y];
+  last = 5;
+  found = FALSE;
+  LOOKAROUND
+
   for (z = 0; z < MAXDIS; z++) {	/* Maximum distance to try */
-    if (TryGo(z)) {			/* if it got a road */
-      if (DriveDone())			/* if destination is reached */
-	return (TRUE);			/* pass */
+    d = Rand16() & 3;
+    for (n = 4; n > 0; n--) {		/* for the 4 directions */
+      if (d != last) {			/* skip last direction */
+	t = next[d];
+	if (ISROAD(t)) break;
+      }
+      d = (d + 1) & 3;
+    }
+    if (n) {				/* if it got a road */
+      switch (d) {			/* MoveMapSim */
+      case 0:
+	y--;
+	p--;
+	break;
+      case 1:
+	x++;
+	p += WORLD_Y;
+	break;
+      case 2:
+	y++;
+	p++;
+	break;
+      default:
+	x--;
+	p -= WORLD_Y;
+	break;
+      }
+      last = (d + 2) & 3;
+      if (z & 1) {			/* save pos every other move */
+	PosStackN++;
+	SMapXStack[PosStackN] = x;
+	SMapYStack[PosStackN] = y;
+      }
+      LOOKAROUND
+      if (ISDEST(next[0]) || ISDEST(next[1]) ||
+	  ISDEST(next[2]) || ISDEST(next[3])) {
+	found = TRUE;			/* pass */
+	break;
+      }
     } else {
       if (PosStackN) {			/* deadend , backup */
 	PosStackN--;
 	z += 3;
       }
-      else return (FALSE);		/* give up at start  */	
+      else break;			/* give up at start  */
     }
   }
-  return (FALSE);			/* gone maxdis */
+
+  SMapX = x;
+  SMapY = y;
+  LDir = last;
+  return (found);			/* or gone maxdis */
 }
+
+#undef ISROAD
+#undef LOOKAROUND
+#undef ISDEST
 
 
 /* comefrom: TryDrive */
