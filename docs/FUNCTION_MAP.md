@@ -409,7 +409,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | --- | --- | --- | --- | --- | --- |
 | [x] | `MoveMapSim` | s_power.c:74 | core |  |  |
 | [x] | `TestForCond` | s_power.c:149 | core |  |  |
-| [x] | `DoPowerScan` | s_power.c:186 | core |  |  |
+| [x] | `DoPowerScan` | s_power.c:186 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `PushPowerStack` | s_power.c:233 | core |  |  |
 | [x] | `PullPowerStack` | s_power.c:244 | core |  |  |
 
