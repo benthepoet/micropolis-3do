@@ -191,51 +191,128 @@ TestForCond(short TFDir)
 
 /* comefrom: Simulate SpecialInit InitSimMemory */
 /* from s_power.c: DoPowerScan */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). This is the
+ * original's loop with MoveMapSim, TestForCond and SETPOWERBIT written into
+ * it. Where the original moves SMapX and SMapY to a neighbour, tests it and
+ * moves back, this looks at it from where it is: p is the tile, word and bit
+ * its place in PowerMap. It doesn't test the tile it just came from, which
+ * has its power bit set already and so always fails.
+ *
+ * The order of the search is the original's, because it decides which zones
+ * go dark when the power runs out. So is the test of CChr9, which is left
+ * from before the scan: if it is a power plant, nothing conducts.
+ *
+ * It relies on the map being one block (initMapArrays), and on the places on
+ * the stack being on it. */
+#define CONDUCTS(tile, word, bit) \
+	(((tile) & CONDBIT) && !((word) & (bit)))
+
 void
 DoPowerScan(void)
-{	
-  short ADir;
-  register int ConNum, Dir, x;
+{
+  register short *p, *word;
+  register int x, y, bit;
+  register int ADir, ConNum;
+  int from, blocked;
+  QUAD num;
 
   for (x = 0; x < PWRMAPSIZE; x++)
     PowerMap[x] = 0;	/* ClearPowerMem */
 
   MaxPower = (CoalPop * 700L) + (NuclearPop * 2000L); /* post release */
-  NumPower = 0;
+  num = 0;
+  blocked = (CChr9 == NUCLEAR) || (CChr9 == POWERPLANT);
 
   while (PowerStackNum)	{
     PullPowerStack();
+    x = SMapX;
+    y = SMapY;
+    p = &Map[x][y];
+    word = &PowerMap[POWERWORD(x, y)];
+    bit = 1 << (x & 15);
     ADir = 4;
     do {
-      if (++NumPower > MaxPower) {
+      if (++num > MaxPower) {
+	SMapX = x;
+	SMapY = y;
+	NumPower = num;
 	SendMes(40);
 	return;
       }
-      MoveMapSim(ADir);
-/* inlined -Don */
-#if 0
-      SetPowerBit();
-#else
-#if 1
-      SETPOWERBIT(SMapX, SMapY);
-#else
-      PowerMap[(SMapX >>4) + (SMapY <<3)] |= 1 << (SMapX & 15);
-#endif
-#endif
-      ConNum = 0;
-      Dir = 0;
-      while ((Dir < 4) && (ConNum < 2))	{
-	if (TestForCond(Dir)) {
-	  ConNum++;
-	  ADir = Dir;
+      switch (ADir) {			/* MoveMapSim */
+      case 0:
+	y--;
+	p--;
+	word -= POWERWORD(0, 1);
+	from = 2;
+	break;
+      case 1:
+	x++;
+	p += WORLD_Y;
+	bit <<= 1;
+	if (bit > 32768) {
+	  bit = 1;
+	  word++;
 	}
-	Dir++;
+	from = 3;
+	break;
+      case 2:
+	y++;
+	p++;
+	word += POWERWORD(0, 1);
+	from = 0;
+	break;
+      case 3:
+	x--;
+	p -= WORLD_Y;
+	bit >>= 1;
+	if (!bit) {
+	  bit = 32768;
+	  word--;
+	}
+	from = 1;
+	break;
+      default:
+	from = 4;
+	break;
       }
-      if (ConNum > 1)
+      *word |= bit;			/* SETPOWERBIT */
+
+      ConNum = 0;
+      if (blocked) break;
+      if ((from != 0) && (y > 0) &&
+	  CONDUCTS(p[-1], word[-POWERWORD(0, 1)], bit)) {
+	ConNum = 1;
+	ADir = 0;
+      }
+      if ((from != 1) && (x < (WORLD_X - 1)) && (p[WORLD_Y] & CONDBIT) &&
+	  !((bit == 32768) ? (word[1] & 1) : (word[0] & (bit <<1)))) {
+	ConNum++;
+	ADir = 1;
+      }
+      if ((ConNum < 2) && (from != 2) && (y < (WORLD_Y - 1)) &&
+	  CONDUCTS(p[1], word[POWERWORD(0, 1)], bit)) {
+	ConNum++;
+	ADir = 2;
+      }
+      if ((ConNum < 2) && (from != 3) && (x > 0) && (p[-WORLD_Y] & CONDBIT) &&
+	  !((bit == 1) ? (word[-1] & 32768) : (word[0] & (bit >>1)))) {
+	ConNum++;
+	ADir = 3;
+      }
+      if (ConNum > 1) {
+	SMapX = x;
+	SMapY = y;
 	PushPowerStack();
+      }
     } while (ConNum);
+    SMapX = x;
+    SMapY = y;
   }
+  NumPower = num;
 }
+
+#undef CONDUCTS
 
 
 /* comefrom: DoPowerScan DoSPZone */

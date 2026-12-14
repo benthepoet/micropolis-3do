@@ -8,7 +8,10 @@
  * (s_sim.c, Simulate). It goes when they arrive. Left out: demand
  * (SetValves), the yearly budget and evaluation, messages, disasters and
  * moving sprites. So demand stays as the city file has it. */
+#include <string.h>
+
 #include "../../core/sim.h"
+#include "../../core/platform_api.h"
 #include "city.h"
 
 #define HISTORY_SHORTS 1560
@@ -20,6 +23,21 @@ static int
 word(const unsigned char *data, long i)
 {
     return (short)((data[i * 2] << 8) | data[i * 2 + 1]);
+}
+
+/* The preview is silent. A monster's roar still draws its speed
+ * (core/platform_api.h). */
+void
+UIInitializeSound(void)
+{
+}
+
+void
+UIMakeSound(const char *channel, const char *id)
+{
+    (void)channel;
+    if (strstr(id, "[MonsterSpeed]"))
+        Rand(40);
 }
 
 void

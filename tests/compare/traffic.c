@@ -279,6 +279,40 @@ run_TryDrive(void)
     }
 }
 
+/* A short road with one tile at its end that is, or just isn't, what the
+ * trip is looking for. */
+static void
+run_TryDrive_ends(void)
+{
+    static const short ends[] = { 249, 423, 698, 816 };
+    int i, e, z, x, y;
+
+    state_start();
+    state_set(0);
+    for (i = 0; i < 10; i++)
+        for (z = 0; z < 3; z++)
+            for (e = 0; e < 12; e++) {
+                int a, b, left = state_random(0, 1) ? 0 : 20;
+                int tile = ends[e / 3] + e % 3 - 1;
+
+                for (x = left; x < left + 12; x++)
+                    for (y = 49; y < 52; y++)
+                        ref_Map[x][y] = 0;
+                for (x = left; x < left + 6; x++)
+                    ref_Map[x][50] = 66;
+                ref_Map[left + 6][50] = (short)tile;
+                ref_SMapX = (short)left;
+                ref_SMapY = 50;
+                ref_Zsource = (short)z;
+                ref_PosStackN = 0;
+                cmp_sync();
+                a = ref_TryDrive();
+                b = TryDrive();
+                cmp_result("kind, tile", z, tile, a, b);
+                cmp_check("kind, tile", z, tile);
+            }
+}
+
 static void
 run_TryGo(void)
 {
@@ -372,6 +406,7 @@ const CmpCase cases_traffic[] = {
     { "FindPTele", run_FindPTele },
     { "FindPTele", run_FindPTele_thin },
     { "TryDrive", run_TryDrive },
+    { "TryDrive", run_TryDrive_ends },
     { "TryGo", run_TryGo },
     { "GetFromMap", run_GetFromMap },
     { "DriveDone", run_DriveDone },

@@ -592,6 +592,10 @@ extern short Spdcycle;
 extern short DoInitialEval;
 extern short MeltX, MeltY;
 
+/* Globals: w_sound.c */
+extern int SoundInitialized;
+extern short Dozing;
+
 /* Globals: s_disast.c */
 extern short ShakeNow;
 extern short FloodCnt;
@@ -726,8 +730,15 @@ short GetDir(int orgX, int orgY, int desX, int desY);
 int GetDis(int x1, int y1, int x2, int y2);
 int CheckSpriteCollision(SimSprite *s1, SimSprite *s2);
 void DoTrainSprite(SimSprite *sprite);
+void DoCopterSprite(SimSprite *sprite);
+void DoAirplaneSprite(SimSprite *sprite);
+void DoShipSprite(SimSprite *sprite);
 void MakeAirCrash(void);
+void DoMonsterSprite(SimSprite *sprite);
+void DoTornadoSprite(SimSprite *sprite);
+void DoExplosionSprite(SimSprite *sprite);
 int CanDriveOn(int x, int y);
+void ExplodeSprite(SimSprite *sprite);
 int checkWet(int x);
 void Destroy(int ox, int oy);
 void OFireZone(int Xloc, int Yloc, int ch);
@@ -743,6 +754,10 @@ void GeneratePlane(int x, int y);
 void MakeTornado(void);
 void MakeExplosion(int x, int y);
 void MakeExplosionAt(int x, int y);
+
+/* w_sound.c */
+void InitializeSound(void);
+void MakeSound(char *channel, char *id);
 
 /* w_tool.c */
 int tally(short tileValue);

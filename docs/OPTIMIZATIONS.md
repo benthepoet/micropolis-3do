@@ -19,18 +19,17 @@ rules.
 ## Where the time goes
 
 The original's normal speed allows **25.1 ms** a step. Opera, nothing
-drawn, 5,120 steps (320 rounds of 16), after `animateTiles` was made
-faster:
+drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 
 | Part | Kobe, ms a step | Deadwood, ms a step | Worst single step, ms |
 | --- | --- | --- | --- |
-| `MapScan`, 8 steps in 16 | 27.0 | 23.0 | 88 |
 | `animateTiles`, every step | 13.5 | 4.8 | 17 |
-| `DoPowerScan`, once in 80 steps | 6.6 | 9.4 | 754 |
+| `MapScan`, 8 steps in 16 | 12.8 | 10.9 | 41 |
+| `DoPowerScan`, once in 80 steps | 1.9 | 2.6 | 209 |
 | `PTLScan`, once in 272 | 0.7 | 0.7 | 194 |
 | `PopDenScan`, once in 304 | 0.5 | 0.5 | 140 |
 | Everything else | 1.0 | 0.6 | |
-| **Total** | **49.2** | **39.0** | |
+| **Total** | **30.4** | **20.0** | |
 
 - The figures leave out what isn't ported yet or isn't in the preview:
   sprites, demand, the budget, evaluation and messages.
@@ -44,7 +43,12 @@ faster:
 | What | Kobe | Deadwood |
 | --- | --- | --- |
 | `animateTiles`: eight tiles to a test, two to a load, and no table lookup or write for tiles that can't change | 38.5 to 13.5 ms | 25.5 to 4.8 ms |
-| A whole step, as a result | 74.5 to 49.2 ms | 59.8 to 39.0 ms |
+| `MapScan`: its state in local variables, and no call for a road or wire that wouldn't change | `MapScan` 27.0 to 20.2 ms | 23.0 to 13.5 ms |
+| `TryDrive`: one loop in place of six functions, reading the tiles around each place once | 20.2 to 13.3 ms | 13.5 to 11.7 ms |
+| `MapScan`: a cheaper way to find `y` | 13.3 to 12.8 ms | 11.7 to 10.9 ms |
+| `DoPowerScan`: one loop in place of three functions, looking at each neighbour without moving to it | 6.6 to 1.9 ms | 9.4 to 2.6 ms |
+| Its longest step | 527 to 153 ms | 754 to 209 ms |
+| **A whole step, in all** | **74.5 to 30.4 ms** | **59.8 to 20.0 ms** |
 
 About 95% of Kobe's animated tiles are water, trees and empty roads, which
 the original replaces with themselves in every step.
@@ -56,22 +60,76 @@ part takes now, which is the most there is to gain.
 
 | # | What | Gain | Risk and notes |
 | --- | --- | --- | --- |
-| 1 | **Let the compiler load 16-bit values in one instruction** (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured: 5% of every step (Kobe 49.2 to 46.7 ms) | One build option, no code. It relies on how the ARM60 loads from an address that isn't a multiple of 4. Opera gives the same results. Needs an FZ-1 run before it is used. |
-| 2 | **`MapScan`: power flags.** The original never clears `NewPower`, so `SetZPower` runs for every wired tile in every round, over 4,000 calls. Put it inline, and write the tile only if the flag changes. | Part of 27 ms | Low. The flag must still be worked out each time, because other code rewrites tiles. |
-| 3 | **`MapScan`: roads.** `DoRoad` runs 2,600 to 4,300 times a round, and most calls change nothing. Keep the tile and its position in local variables, and walk each column with a pointer. | Part of 27 ms | Low. `SMapX`, `SMapY`, `CChr` and `CChr9` are state, so they must hold the same values afterwards. |
-| 4 | **Traffic.** In Kobe each round makes about 3,000 road steps (`TryGo`), each through `GetFromMap`, `RoadTest` and `MoveMapSim`. Join them into one function. | Part of Kobe's 27 ms | Medium. Every random number must be drawn at the same point. |
-| 5 | **`DoPowerScan`: the same for the power grid.** `TestForCond` moves there and back through globals for each neighbour. Use pointers and local variables. | Part of 6.6 to 9.4 ms, and the worst step by far (754 ms) | Medium. The order of the search decides which zones go dark when power runs short. |
+| 1 | **Shelved (owner, 2026-12-14): let the compiler load 16-bit values in one instruction** (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1, and the same disc without it (`loadtest-now`) worked. So the option is the likely cause, though a bad copy of the one disc isn't ruled out. It works in Opera, so Opera can't be trusted to show this fault. The port keeps `-za1`. |
+| 2 | **Done.** `MapScan`: power flags. | | |
+| 3 | **Done.** `MapScan`: roads. | | |
+| 4 | **Done.** Traffic. | | |
+| 5 | **Done.** `DoPowerScan`. | | |
 | 6 | **The smoothing passes** (`DoSmooth`, `DoSmooth2` and the rest), used by `PTLScan` and `PopDenScan`. Walk rows with pointers. | Part of 1.2 ms, and of worst steps of 140 to 194 ms | Low. It shortens the long steps more than the average. |
 | 7 | **Load the map's palette once a row, not once a tile** (`docs/DRAWING.md`, section 3). `mapview.c` still loads it for every tile. | Measured in PR #27: 0.3 ms a picture on the FZ-1. Opera doesn't show it. | Low. |
 | 8 | **Draw less when nothing moves.** Draw 15 pictures a second, not 20, when the view is still, or reuse the cel positions. | At 15 a second, about 60 ms of each second | The owner chooses the rate at M3. |
 | 9 | **Other build options**: optimise for speed (`-Otime`), and no stack checks. | Measured: 1% together, on top of 1 | Low. Without stack checks an overflow goes unnoticed, so test builds should keep them. |
-| 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 6.6 to 9.4 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Only if 5 isn't enough. |
+| 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 1.9 to 2.6 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Hardly worth it now that 5 is done. |
 | 11 | **`animateTiles`: keep a list of the tiles that change.** | Part of 4.8 to 13.5 ms | High. Every write to the map would have to keep the list right. |
 | 12 | **Write the hottest loops in ARM assembly.** | Not known | The owner's decision: `core/` is C89 only. The C version would stay, for the PC and as the thing to compare with. |
 
-Items 1 to 5 come first. Together they act on nearly all of the 49 ms.
-Kobe needs to lose about half of it to reach normal speed before drawing,
-and that isn't certain.
+Item 6 comes next. The longest steps are now `DoPowerScan` (209 ms),
+`PTLScan` (194) and `PopDenScan` (140), and 6 shortens the last two. For the
+average, what is left is `animateTiles` and `MapScan`. Kobe needs to lose
+another 5 ms to reach normal speed before drawing.
+
+**What is left in `MapScan`** (ms a round of 16 steps, found by leaving parts
+out, before the cheaper `y`): of Kobe's 212, zones 127 and the walk over the
+tiles 80. Of Deadwood's 182, zones 66 and the walk 106. The zones' time is
+spread over many small functions.
+
+### To try: two tiles per load
+
+**Tried in `MapScan` (2026-12-14) and not used:** passing over pairs of tiles
+below `FLOOD` (dirt, water, trees) with one load. A step took 35.2 ms in Kobe
+and 27.4 in Deadwood, against 35.1 and 26.9 for the simple loop. It isn't
+measured in `PopDenScan` yet.
+
+**The idea:** where a loop goes through the map in order, load a 32-bit word
+from an address divisible by 4 and split it into two tiles in C. The compiler
+makes that one load with or without `-za0`. `animateTiles` already does it.
+
+**Where it could fit:**
+- `PopDenScan`'s search for zones. It only reads the map, so nothing
+  can change the second tile of a pair.
+- Not the traffic or power scans, which jump around the map.
+
+**How to judge it:** use the `bench` target, and compare three builds: `-za0`
+alone, two tiles per load alone, and both. `-za0` already removes half of the
+loads' cost, so the gain on top of it may be small. Keep it only if it is
+clearly faster with the build option the port ends up using.
+
+### To try: `animateTiles` in ARM assembly
+
+The experiment for item 12. The `MapScan` work in C (items 2 to 4), which had
+more to gain, is done.
+
+**Why this loop:** it runs every step, makes no calls, draws no random
+numbers and doesn't depend on order. The C version is already tuned, so the
+result shows what assembly itself adds. The ARM60 can load several registers
+with one instruction (`LDM`); the C loads one word at a time.
+
+**Expected, not measured:** about 2 ms a step in Deadwood, where most of the
+time goes on tiles with no animation. `LDM` should help less with Kobe's many
+animated tiles that don't change.
+
+**How to judge it:**
+- The comparison with the original runs on the PC, so it can't check ARM
+  code. Make a disc that runs the C and the assembly on the same maps and
+  compares every tile, with the cases in `tests/compare/frame.c`.
+- **Adopt it only if it saves at least 2 ms a step on the FZ-1**, in Kobe or
+  Deadwood, against the C version built with the options the port ends up
+  using.
+- Adopting it is the owner's decision. The assembly would live in
+  `platform/`. The C version stays in `core/`, for the PC and as the
+  reference.
+
+If it passes, `DoPowerScan` is the next candidate. Its C version is tuned.
 
 ### To try: two tiles per load
 
