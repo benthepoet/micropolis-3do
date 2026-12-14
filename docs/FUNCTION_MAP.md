@@ -543,7 +543,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [x] | `animateTiles` | g_ani.c:67 | core |  |  |
+| [x] | `animateTiles` | g_ani.c:67 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 
 ### Tools
 

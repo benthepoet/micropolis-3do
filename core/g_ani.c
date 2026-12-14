@@ -69,7 +69,14 @@
 /* The original looks at all 12,000 tiles one by one. That took half of a
  * step, so this does the same work in another way (docs/OPTIMIZATIONS.md):
  * two tiles to a word, and eight to a test. A tile depends only on itself,
- * so the order doesn't matter, nor does the byte order of a word. */
+ * so the order doesn't matter, nor does the byte order of a word.
+ *
+ * It relies on two things. The map starts at a multiple of 4, as all memory
+ * from MemAllocZero does. And the compiler must allow shorts to be read as
+ * words: gcc does with -fno-strict-aliasing, and the preview disc's check
+ * shows that Norcroft's code is right.
+ *
+ * The original's disabled tileSynch code is left out. */
 
 #define ANIMBITS	(((unsigned int)ANIMBIT <<16) | ANIMBIT)
 
