@@ -55,13 +55,21 @@ It differs from the original in what it shows: tiles of the same kind move
 together, except fires, which are spread out. The small explosion still
 follows the simulation.
 
+With the display's clock, factories are also drawn right. The original puts
+the wrong smoke tile on them (`docs/BUG_REGISTER.md`, BUG-006). With B set to
+the city, the screen shows what the original does.
+
 In Opera, over 500 pictures, the view still, one animated tile watched:
 
 | Moved by | Time between its frames | Drawing, average: Deadwood, Kobe |
 | --- | --- | --- |
-| The city | 50 ms to 1.1 s (Deadwood), to 0.75 s (Kobe) | 13.5, 13.6 ms |
-| Display, 10 a second | 100 ms, always | 13.5, 14.1 ms |
-| Display, 20 a second | 50 ms, always | 13.5, 14.2 ms |
+| The city | 50 ms to 1.1 s (Deadwood), to 0.75 s (Kobe) | 13.0, 13.0 ms |
+| Display, 10 a second | 100 ms, always | 13.4, 14.1 ms |
+| Display, 20 a second | 50 ms, always | 13.4, 14.2 ms |
+
+Before this, the city's way took 13.5 and 13.6 ms. The loop in `mapview.c` was
+tightened, which pays for the new work. The gaps between frames were measured
+before the map and power scans were made faster.
 
 - [x] In Opera, the owner, 2026-12-14: the pausing is gone, and 10 a second
   looks good

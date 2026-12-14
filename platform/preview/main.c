@@ -285,7 +285,7 @@ static void display(void)
         if (clock == BY_CITY)
             mv_animate(NULL, 0);
         else
-            mv_animate((const unsigned short (*)[1024])anim_frames,
+            mv_animate(&anim,
                        STOP_AFTER != 0 ? CHECK_FRAME
                                        : blanks / clocks[clock].blanks);
         mv_draw(bm, city_map(), sx, sy);

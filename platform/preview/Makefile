@@ -104,7 +104,12 @@ $(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VI
 	  $(R)/hn/*.o -lm
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original
+$(OUT)/animtest: $(HERE)/animtest.c $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) $(HERE)/animtest.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
+
+check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest
+	$(OUT)/animtest
 	$(MAKE) -C $(UP)/tools/emu
 	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
 

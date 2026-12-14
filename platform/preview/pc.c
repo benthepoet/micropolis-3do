@@ -33,8 +33,8 @@ save(const char *path, unsigned char *data, int animated)
     for (i = 0; i < 12000; i++) {
         int v = map[i];
 
-        if (animated && (v & 0x800))
-            v = ANIM_SHOWN(anim_frames, v, (int)(i / 100), (int)(i % 100),
+        if (animated)
+            v = ANIM_SHOWN(&anim, anim.frames[CHECK_FRAME], map, v, (int)(i / 100), (int)(i % 100),
                            CHECK_FRAME);
         data[3120 + i * 2] = (unsigned char)(v >> 8);
         data[3121 + i * 2] = (unsigned char)(v & 255);
