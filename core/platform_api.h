@@ -13,7 +13,8 @@ int SeedValue(void);
 
 /* Memory, cleared to zero. The core asks for the same blocks in the same
  * order as the original, and never checks for failure, so the platform
- * must stop with a message if there isn't enough. */
+ * must stop with a message if there isn't enough. Every block starts at a
+ * multiple of 4. */
 void *MemAllocZero(int size);
 
 /* The same, but not cleared. MemFree takes back what MemAlloc gave. */

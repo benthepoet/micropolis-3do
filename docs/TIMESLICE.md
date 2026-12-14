@@ -32,8 +32,24 @@ Steps of half a second (`DoPowerScan`) no longer freeze the screen.
 Drawing the map takes 11.8 ms each time, so a smoother picture is a slower
 city.
 
-**Not yet run on the FZ-1.** Opera undercharges some memory traffic
-(`docs/DRAWING.md`, section 3), so the cost of drawing may be higher there.
+### On the FZ-1
+
+Run by the owner, 2026-12-13 and 14. Every run ended in the gcc reference's
+state.
+
+| A picture every | Late | Longest wait between pictures | Drawing, average and worst | Run took |
+| --- | --- | --- | --- | --- |
+| Nothing drawn | | | | 294 s |
+| 3 blanks | 0 of 8,029 | 53 ms | 12.0 and 13.8 ms | 402 s (1.37x) |
+| 2 blanks | 1 of 14,517 | 46 ms | 12.0 and 13.3 ms | 484 s (1.65x) |
+
+The design holds on the hardware. Opera's times are 2 to 4% longer than the
+FZ-1's, and its slowdown from drawing is the same to within 2%.
+
+The preview disc (`platform/preview`), which uses the same design and draws
+30 pictures a second while the view moves and 20 otherwise, also ran on the
+FZ-1. The owner found its scrolling acceptable. It showed 67 ms a step in Deadwood and a worst drawing time of
+22.5 ms. It shows no checksum, so that run doesn't prove its state.
 
 ## Rules
 
@@ -67,10 +83,15 @@ the press was taken.
 
 ## How often to draw
 
-Proposed: **30 pictures a second while the view or cursor moves, 20
-otherwise.** Water, traffic and sprites don't need more, and the city runs
-faster whenever the player is only watching. The owner decides this by
-seeing it on the FZ-1, when the live map exists (M3).
+**For now: 30 pictures a second while the view or cursor moves, 20
+otherwise** (2026-12-14; the owner left the choice open). The preview disc
+draws this way, and the owner found its scrolling on the FZ-1 acceptable.
+Water, traffic and sprites don't need more than 20, and the city runs faster
+whenever the player is only watching: at a constant 30, Kobe's five years
+take 82 s longer on the FZ-1 than at 20 (484 s against 402 s).
+
+Scrolling at 20 hasn't been judged on the FZ-1. The owner decides by seeing
+it there, when the live map exists (M3).
 
 ## The speed problem this found
 
@@ -101,12 +122,9 @@ slow.
 a time. A version that tests two at once gave identical results and took
 18.4 ms. Total 57.9 ms, or about 43% of normal speed before drawing.
 
-What's left of the gap is for M2's optimisation work. In order of gain:
-
-1. `animateTiles`: the two-at-once version, then larger loads or a list of
-   animated tiles.
-2. `DoPowerScan`, `MapScan`, `PTLScan`, `PopDenScan` (M0a's task 2).
-3. Drawing: fewer tile cels when the view is still.
+**Done since (2026-12-14):** `animateTiles` in the port takes 13.5 ms in
+Kobe and 4.8 ms in Deadwood. `docs/OPTIMIZATIONS.md` has the new figures
+and the list of what to do next.
 
 As for any change to ported code, each is its own PR, proven identical by
 the function-level comparison and the traces. The line-for-line port comes
@@ -128,6 +146,17 @@ number of blanks a picture, `F` is 1 for the faster `animateTiles`. They
 start by themselves and show their results on screen when done: about 5
 minutes for `rate0-0`, 7 for `rate3-0` and 8.5 for `rate2-0`.
 
-- [ ] `rate0-0` on the FZ-1: MATCH, and the times
-- [ ] `rate3-0` on the FZ-1: MATCH, the times, and how the scrolling looks
-- [ ] `rate2-0` on the FZ-1: the same
+- [x] `rate0-0` on the FZ-1, 2026-12-13: MATCH. Run 293,550 ms, `SimFrame`
+  and `MoveObjects` 135,208 ms, `animateTiles` 147,033 ms
+- [x] `rate3-0` on the FZ-1, 2026-12-14: MATCH. Run 401,811 ms, `SimFrame`
+  and `MoveObjects` 184,939 ms, `animateTiles` 201,235 ms
+- [x] `rate2-0` on the FZ-1, 2026-12-14: MATCH. Run 484,379 ms, `SimFrame`
+  and `MoveObjects` 223,065 ms, `animateTiles` 242,675 ms
+- How the scrolling looked in `rate3-0` and `rate2-0` wasn't observed. It is
+  to be judged on the live map at M3.
+
+In the photos of `rate0-0` and `rate3-0` the TV's input label covers part of
+the word MATCH. Enough shows to tell it from DIFFERENT, the only other result.
+
+With drawing on, the two parts' times include the drawing that interrupted
+them.

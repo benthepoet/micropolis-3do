@@ -338,7 +338,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [x] | `DoNilPower` | s_sim.c:238 | core |  |  |
-| [x] | `MapScan` | s_sim.c:695 | core |  |  |
+| [x] | `MapScan` | s_sim.c:695 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `DoRail` | s_sim.c:747 | core |  |  |
 | [x] | `DoRadTile` | s_sim.c:765 | core |  |  |
 | [x] | `DoRoad` | s_sim.c:772 | core |  |  |
@@ -397,7 +397,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `PullPos` | s_traf.c:151 | core |  |  |
 | [x] | `FindPRoad` | s_traf.c:160 | core |  |  |
 | [x] | `FindPTele` | s_traf.c:181 | core |  | never called |
-| [x] | `TryDrive` | s_traf.c:202 | core |  |  |
+| [x] | `TryDrive` | s_traf.c:202 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `TryGo` | s_traf.c:224 | core |  |  |
 | [x] | `GetFromMap` | s_traf.c:249 | core |  |  |
 | [x] | `DriveDone` | s_traf.c:275 | core |  |  |
@@ -409,7 +409,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | --- | --- | --- | --- | --- | --- |
 | [x] | `MoveMapSim` | s_power.c:74 | core |  |  |
 | [x] | `TestForCond` | s_power.c:149 | core |  |  |
-| [x] | `DoPowerScan` | s_power.c:186 | core |  |  |
+| [x] | `DoPowerScan` | s_power.c:186 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `PushPowerStack` | s_power.c:233 | core |  |  |
 | [x] | `PullPowerStack` | s_power.c:244 | core |  |  |
 
@@ -543,7 +543,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [x] | `animateTiles` | g_ani.c:67 | core |  |  |
+| [x] | `animateTiles` | g_ani.c:67 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 
 ### Tools
 
