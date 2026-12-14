@@ -108,6 +108,7 @@ done MapScan DoNilPower DoRail DoRadTile DoRoad DoBridge GetBoatDis DoFire
 done FireZone DoSPZone DrawStadium DoAirport CoalSmoke DoMeltdown DoZone DoFlood
 done ClearCensus animateTiles
 note animateTiles: optimised, not line for line (docs/OPTIMIZATIONS.md)
+note DoPowerScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note MapScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note TryDrive: optimised, not line for line (docs/OPTIMIZATIONS.md)
 done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand

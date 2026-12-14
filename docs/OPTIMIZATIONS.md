@@ -24,12 +24,12 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 | Part | Kobe, ms a step | Deadwood, ms a step | Worst single step, ms |
 | --- | --- | --- | --- |
 | `animateTiles`, every step | 13.5 | 4.8 | 17 |
-| `MapScan`, 8 steps in 16 | 12.8 | 10.9 | 40 |
-| `DoPowerScan`, once in 80 steps | 6.6 | 9.4 | 754 |
+| `MapScan`, 8 steps in 16 | 12.8 | 10.9 | 41 |
+| `DoPowerScan`, once in 80 steps | 1.9 | 2.6 | 209 |
 | `PTLScan`, once in 272 | 0.7 | 0.7 | 194 |
 | `PopDenScan`, once in 304 | 0.5 | 0.5 | 140 |
 | Everything else | 1.0 | 0.6 | |
-| **Total** | **35.1** | **26.9** | |
+| **Total** | **30.4** | **20.0** | |
 
 - The figures leave out what isn't ported yet or isn't in the preview:
   sprites, demand, the budget, evaluation and messages.
@@ -46,7 +46,9 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 | `MapScan`: its state in local variables, and no call for a road or wire that wouldn't change | `MapScan` 27.0 to 20.2 ms | 23.0 to 13.5 ms |
 | `TryDrive`: one loop in place of six functions, reading the tiles around each place once | 20.2 to 13.3 ms | 13.5 to 11.7 ms |
 | `MapScan`: a cheaper way to find `y` | 13.3 to 12.8 ms | 11.7 to 10.9 ms |
-| **A whole step, in all** | **74.5 to 35.1 ms** | **59.8 to 26.9 ms** |
+| `DoPowerScan`: one loop in place of three functions, looking at each neighbour without moving to it | 6.6 to 1.9 ms | 9.4 to 2.6 ms |
+| Its longest step | 527 to 153 ms | 754 to 209 ms |
+| **A whole step, in all** | **74.5 to 30.4 ms** | **59.8 to 20.0 ms** |
 
 About 95% of Kobe's animated tiles are water, trees and empty roads, which
 the original replaces with themselves in every step.
@@ -62,18 +64,19 @@ part takes now, which is the most there is to gain.
 | 2 | **Done.** `MapScan`: power flags. | | |
 | 3 | **Done.** `MapScan`: roads. | | |
 | 4 | **Done.** Traffic. | | |
-| 5 | **`DoPowerScan`: the same for the power grid.** `TestForCond` moves there and back through globals for each neighbour. Use pointers and local variables. | Part of 6.6 to 9.4 ms, and the worst step by far (754 ms) | Medium. The order of the search decides which zones go dark when power runs short. |
+| 5 | **Done.** `DoPowerScan`. | | |
 | 6 | **The smoothing passes** (`DoSmooth`, `DoSmooth2` and the rest), used by `PTLScan` and `PopDenScan`. Walk rows with pointers. | Part of 1.2 ms, and of worst steps of 140 to 194 ms | Low. It shortens the long steps more than the average. |
 | 7 | **Load the map's palette once a row, not once a tile** (`docs/DRAWING.md`, section 3). `mapview.c` still loads it for every tile. | Measured in PR #27: 0.3 ms a picture on the FZ-1. Opera doesn't show it. | Low. |
 | 8 | **Draw less when nothing moves.** Draw 15 pictures a second, not 20, when the view is still, or reuse the cel positions. | At 15 a second, about 60 ms of each second | The owner chooses the rate at M3. |
 | 9 | **Other build options**: optimise for speed (`-Otime`), and no stack checks. | Measured: 1% together, on top of 1 | Low. Without stack checks an overflow goes unnoticed, so test builds should keep them. |
-| 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 6.6 to 9.4 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Only if 5 isn't enough. |
+| 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 1.9 to 2.6 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Hardly worth it now that 5 is done. |
 | 11 | **`animateTiles`: keep a list of the tiles that change.** | Part of 4.8 to 13.5 ms | High. Every write to the map would have to keep the list right. |
 | 12 | **Write the hottest loops in ARM assembly.** | Not known | The owner's decision: `core/` is C89 only. The C version would stay, for the PC and as the thing to compare with. |
 
-Item 5 comes next: it is the largest part not yet touched, and by far the
-worst step. Kobe needs to lose another 10 ms to reach normal speed before
-drawing, and that isn't certain.
+Item 6 comes next. The longest steps are now `DoPowerScan` (209 ms),
+`PTLScan` (194) and `PopDenScan` (140), and 6 shortens the last two. For the
+average, what is left is `animateTiles` and `MapScan`. Kobe needs to lose
+another 5 ms to reach normal speed before drawing.
 
 **What is left in `MapScan`** (ms a round of 16 steps, found by leaving parts
 out, before the cheaper `y`): of Kobe's 212, zones 127 and the walk over the
@@ -126,8 +129,7 @@ animated tiles that don't change.
   `platform/`. The C version stays in `core/`, for the PC and as the
   reference.
 
-If it passes, `DoPowerScan` is the next candidate, once its C version is
-tuned (item 5).
+If it passes, `DoPowerScan` is the next candidate. Its C version is tuned.
 
 ## Tried and not used
 
