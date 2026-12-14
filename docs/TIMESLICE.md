@@ -101,12 +101,9 @@ slow.
 a time. A version that tests two at once gave identical results and took
 18.4 ms. Total 57.9 ms, or about 43% of normal speed before drawing.
 
-What's left of the gap is for M2's optimisation work. In order of gain:
-
-1. `animateTiles`: the two-at-once version, then larger loads or a list of
-   animated tiles.
-2. `DoPowerScan`, `MapScan`, `PTLScan`, `PopDenScan` (M0a's task 2).
-3. Drawing: fewer tile cels when the view is still.
+**Done since (2026-12-14):** `animateTiles` in the port takes 13.5 ms in
+Kobe and 4.8 ms in Deadwood. `docs/OPTIMIZATIONS.md` has the new figures
+and the list of what to do next.
 
 As for any change to ported code, each is its own PR, proven identical by
 the function-level comparison and the traces. The line-for-line port comes

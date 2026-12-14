@@ -34,23 +34,49 @@ run_animateTiles(void)
     }
 }
 
-/* Every tile number, with every set of bits. */
+/* Every tile number, with every set of bits, as the first and as the second
+ * tile of a pair: the port takes two at a time. */
 static void
 run_animateTiles_all(void)
 {
     long v;
+    int half;
 
     state_start();
-    for (v = 0; v < 65536L; v += 12000) {
-        int x, y;
+    for (half = 0; half < 2; half++)
+        for (v = 0; v < 65536L; v += 12000) {
+            int x, y;
 
-        for (x = 0; x < WORLD_X; x++)
-            for (y = 0; y < WORLD_Y; y++)
-                ref_Map[x][y] = (short)(v + x * WORLD_Y + y);
+            for (x = 0; x < WORLD_X; x++)
+                for (y = 0; y < WORLD_Y; y++)
+                    ref_Map[x][y] = (short)(v + x * WORLD_Y + y + half);
+            cmp_sync();
+            ref_animateTiles();
+            animateTiles();
+            cmp_check("from tile", v + half, 0);
+        }
+}
+
+/* One animated tile on a still map, in every place: the port passes over
+ * tiles eight at a time. */
+static void
+run_animateTiles_one(void)
+{
+    int i, x, y;
+
+    state_start();
+    for (x = 0; x < WORLD_X; x++)
+        for (y = 0; y < WORLD_Y; y++)
+            ref_Map[x][y] = (short)(y & 1 ? 0xf400 | 265 : 67);
+    for (i = 0; i < WORLD_X * WORLD_Y; i += i < 200 || i > 11780 ? 1 : 37) {
+        short *place = &ref_Map[i / WORLD_Y][i % WORLD_Y], was = *place;
+
+        *place = 0x2800 | 63;
         cmp_sync();
         ref_animateTiles();
         animateTiles();
-        cmp_check("from tile", v, 0);
+        cmp_check("place", i, 0);
+        *place = was;
     }
 }
 
@@ -96,6 +122,7 @@ run_ClearCensus(void)
 const CmpCase cases_frame[] = {
     { "animateTiles", run_animateTiles },
     { "animateTiles", run_animateTiles_all },
+    { "animateTiles", run_animateTiles_one },
     { "ClearCensus", run_ClearCensus },
     { 0, 0 }
 };
