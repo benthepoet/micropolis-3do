@@ -6,7 +6,6 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
     container/run.sh make -C platform/preview          # build/preview/micropolis-preview.iso
     container/run.sh make -C platform/preview check    # in Opera
     container/run.sh make -C platform/preview bench    # times the core, in Opera
-    container/run.sh make -C platform/preview loadtest # the 16-bit load discs, in Opera
 
 | Button | Does |
 | --- | --- |
@@ -25,11 +24,11 @@ and building. So a city drifts from what the full game would do. With
 demand never falling, Deadwood grows from 6,580 people to 24,260 in its
 first 640 frames.
 
-**Slow:** the status line showed 37 ms a frame in Deadwood and 70 ms in
-Yokohama in Opera, with the map drawn 20 times a second. The original's
-normal speed is 25 ms. `docs/OPTIMIZATIONS.md` lists what can be made faster. Frames run one after
-another, without the spacing in `docs/TIMEBASE.md`. That comes with M2's main
-loop.
+**Speed:** on the FZ-1, with the map drawn 20 times a second, the status line
+showed 22 ms a frame in Deadwood and 42 ms in Kobe. The original's normal
+speed is 25 ms. `docs/OPTIMIZATIONS.md` lists what can be made faster. Frames
+run one after another, without the spacing in `docs/TIMEBASE.md`. That comes
+with M2's main loop.
 
 The city and the display are two tasks, as `docs/TIMESLICE.md` describes.
 `city.c` stands in for the parts of the core that are missing. It is plain
@@ -46,7 +45,7 @@ C89 and runs on the PC too. `make check` does three things:
 Nothing compares `city.c`'s own steps (loading, and the order of a frame)
 with the original. They were checked by reading.
 
-## Animation on the display's own clock (a trial)
+## Animation on the display's own clock
 
 The simulation moves every animated tile one frame a step, as the original
 does. Steps here take from a few ms to most of a second, so on screen the
@@ -76,17 +75,12 @@ before the map and power scans were made faster.
 
 - [x] In Opera, the owner, 2026-12-14: the pausing is gone, and 10 a second
   looks good
-- [ ] On the FZ-1: how 10 and 20 look against the city's, and the drawing
-  times (the owner)
+- [x] On the FZ-1, the owner, 2026-12-14: "looked great", at 10 a second
 
-## The 16-bit load discs
+On the FZ-1 the status line showed, with everything drawn:
 
-They answer whether the FZ-1 gives the right results when the compiler loads
-16-bit values with one instruction (`docs/OPTIMIZATIONS.md`, item 1).
-`build/preview/loadtest-one.iso` has the option and `loadtest-now.iso` is
-built as the port is now. Each runs three cities for 1,280 steps and compares
-them with the PC. They start by themselves, draw only their results, and take
-about 3 minutes.
-
-- [ ] `loadtest-one` on the FZ-1: ALL MATCH, and the times
-- [ ] `loadtest-now` on the FZ-1: the same
+| Disc, 2026-12-13 and 14 | Deadwood: step, worst drawing | Kobe |
+| --- | --- | --- |
+| The first preview | 67, 22.5 ms | |
+| `animateTiles` made faster | 36, 21.0 ms | 61, 22.5 ms |
+| The map and power scans too, and this animation | **22, 21.5 ms** | **42, 22.7 ms** |

@@ -3,7 +3,6 @@
 #   container/run.sh make -C platform/preview          # the disc
 #   container/run.sh make -C platform/preview check    # in Opera
 #   container/run.sh make -C platform/preview bench    # times the core
-#   container/run.sh make -C platform/preview loadtest # 16-bit load discs
 HERE := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 UP   := $(abspath $(HERE)/../..)
 OUT  := $(UP)/build/preview
@@ -39,7 +38,7 @@ OBJS := $(OUT)/city.o $(OUT)/mapview.o $(OUT)/anim.o $(CORE:%=$(OUT)/core/%.o)
 PCFLAGS := -m32 -std=c89 -pedantic -fwrapv -fno-strict-aliasing \
   -ffp-contract=off -O0 -Wall -Wextra -Werror
 
-.PHONY: all check bench loadtest clean
+.PHONY: all check bench clean
 all: $(ISO)
 
 $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
@@ -104,9 +103,9 @@ $(OUT)/original: $(HERE)/pc.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VI
 	  $(R)/hn/*.o -lm
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-$(OUT)/animtest: $(HERE)/animtest.c $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
+$(OUT)/animtest: $(HERE)/animtest.c $(HERE)/city.c $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
 	@mkdir -p $(@D)
-	gcc $(PCFLAGS) $(HERE)/animtest.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
+	gcc $(PCFLAGS) $(HERE)/animtest.c $(HERE)/city.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
 
 $(OUT)/layout: $(HERE)/layout.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
 	@mkdir -p $(@D)
@@ -119,21 +118,17 @@ check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest $(OUT)/l
 	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
 
 # The core's speed, with nothing drawn (bench.c).
-$(OUT)/bench.o: $(HERE)/bench.c $(HERE)/benchmem.h $(HERE)/city.h $(wildcard $(UP)/core/*.h)
+$(OUT)/bench.o: $(HERE)/bench.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
 
-$(OUT)/benchmem.o: $(HERE)/benchmem.c $(HERE)/benchmem.h
-	@mkdir -p $(@D)
-	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
-
-$(OUT)/bench.iso: $(OUT)/bench.o $(OUT)/benchmem.o $(OBJS)
+$(OUT)/bench.iso: $(OUT)/bench.o $(OBJS)
 	rm -rf $(OUT)/discbench
 	mkdir -p $(OUT)/discbench/cities
 	cp -a $(DK)/takeme/. $(OUT)/discbench/
 	cp $(CITIES:%=$(REF)/cities/%.cty) $(OUT)/discbench/cities/
 	armlink -o $(OUT)/discbench/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
-	  $(OUT)/bench.o $(OUT)/benchmem.o $(OUT)/city.o $(CORE:%=$(OUT)/core/%.o) \
+	  $(OUT)/bench.o $(OUT)/city.o $(CORE:%=$(OUT)/core/%.o) \
 	  > $(OUT)/linkbench.log 2>&1 || { cat $(OUT)/linkbench.log; exit 1; }
 	modbin --name=micropolis-bench --stack=$(STACKSIZE) \
 	  $(OUT)/discbench/LaunchMe $(OUT)/discbench/LaunchMe
@@ -146,51 +141,6 @@ bench: $(OUT)/bench.iso
 	  --iso $(OUT)/bench.iso --frames 80000 --wall-timeout 900 \
 	  --until 'bench: done' --log $(OUT)/bench.log > $(OUT)/benchrun.out
 	grep -o 'bench: .*' $(OUT)/bench.log
-
-# Two discs: the core with 16-bit values loaded by one instruction
-# (loadtest-one.iso), and as now (loadtest-now.iso). loadtest.c says why.
-LT_STEPS := 1280
-LT_CITIES := kobe yokohama deadwood
-LT_one := -za0
-LT_now := -za1
-LT_FLAG_one := 1
-LT_FLAG_now := 0
-
-$(OUT)/loadpc: $(HERE)/loadpc.c $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.[ch])
-	@mkdir -p $(@D)
-	gcc $(PCFLAGS) $(HERE)/loadpc.c $(HERE)/city.c $(UP)/core/*.c -o $@
-
-$(OUT)/loadtest.h: $(OUT)/loadpc
-	$(OUT)/loadpc $(LT_STEPS) $(REF)/cities $(LT_CITIES) > $@.new
-	mv $@.new $@
-
-$(OUT)/loadtest-%.iso: $(HERE)/loadtest.c $(OUT)/loadtest.h $(OUT)/benchmem.o $(HERE)/city.c $(wildcard $(UP)/core/*.[ch])
-	rm -rf $(OUT)/disclt-$* $(OUT)/lt-$*
-	mkdir -p $(OUT)/disclt-$*/cities $(OUT)/lt-$*
-	for f in $(CORE); do \
-	  armcc $(CFLAGS) $(LT_$*) -c $(UP)/core/$$f.c -o $(OUT)/lt-$*/$$f.o || exit 1; done
-	armcc $(CFLAGS) $(LT_$*) -c $(HERE)/city.c -o $(OUT)/lt-$*/city.o
-	armcc $(INCFLAGS) -I$(OUT) $(CFLAGS) -DONE_LOAD=$(LT_FLAG_$*) \
-	  -c $(HERE)/loadtest.c -o $(OUT)/lt-$*/loadtest.o
-	cp -a $(DK)/takeme/. $(OUT)/disclt-$*/
-	cp $(LT_CITIES:%=$(REF)/cities/%.cty) $(OUT)/disclt-$*/cities/
-	armlink -o $(OUT)/disclt-$*/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
-	  $(OUT)/lt-$*/loadtest.o $(OUT)/benchmem.o $(OUT)/lt-$*/city.o \
-	  $(CORE:%=$(OUT)/lt-$*/%.o) > $(OUT)/linklt-$*.log 2>&1 || { cat $(OUT)/linklt-$*.log; exit 1; }
-	modbin --name=micropolis-loadtest --stack=$(STACKSIZE) \
-	  $(OUT)/disclt-$*/LaunchMe $(OUT)/disclt-$*/LaunchMe
-	3dt pack $(OUT)/disclt-$* -o $@
-
-loadtest: $(OUT)/loadtest-one.iso $(OUT)/loadtest-now.iso
-	$(MAKE) -C $(UP)/tools/emu
-	mkdir -p $(OUT)/sys
-	for d in one now; do \
-	  $(UP)/build/emu/oprun --core $(OPERA_CORE) --system $(OUT)/sys \
-	    --iso $(OUT)/loadtest-$$d.iso --frames 40000 --wall-timeout 900 \
-	    --until 'loadtest: Finished' --log $(OUT)/loadtest-$$d.log \
-	    --last-shot $(OUT)/loadtest-$$d.rgb555 > $(OUT)/ltrun.out || exit 1; \
-	  grep -o 'loadtest: .*' $(OUT)/loadtest-$$d.log; \
-	  grep -q 'Finished: ALL MATCH' $(OUT)/loadtest-$$d.log || exit 1; done
 
 clean:
 	rm -rf $(OUT)

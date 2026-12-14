@@ -4,7 +4,8 @@
  *
  * Checks platform/video/anim.c on the PC: the loops against aniTile, and the
  * factories' smoke after the port's own SetSmoke has been at the map, with
- * power on, off and on again. Linked with core/. */
+ * power on, off and on again. Linked with core/, and with city.c for its
+ * stand-ins. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../core/sim.h"

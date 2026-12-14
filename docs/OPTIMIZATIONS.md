@@ -38,6 +38,11 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 - Drawing comes on top: about 12 ms a picture in Opera, so roughly another
   quarter of the time at 20 pictures a second.
 
+**On the FZ-1** (2026-12-14, the preview disc, with the map drawn 20 times a
+second): 22 ms a step in Deadwood and 42 in Kobe. They were 67 in Deadwood
+before any of this, and 61 in Kobe after `animateTiles` alone. Each is the
+average of 16 steps at one moment, so it depends on which steps those were.
+
 ## Done
 
 | What | Kobe | Deadwood |
@@ -130,56 +135,6 @@ animated tiles that don't change.
   reference.
 
 If it passes, `DoPowerScan` is the next candidate. Its C version is tuned.
-
-### To try: two tiles per load
-
-Not measured yet, so the gain is unknown. Measure it before adopting it.
-
-**The idea:** where a loop goes through the map in order, load a 32-bit word
-from an address divisible by 4 and split it into two tiles in C. The compiler
-makes that one load with or without `-za0`. `animateTiles` already does it.
-
-**Where it could fit:**
-- `MapScan` (items 2 and 3). Most of its time may go on the work for each
-  tile, not on loading it. `DoZone`, `DoFire` and others also change tiles
-  ahead of the scan, so the second tile of a pair must be loaded again after
-  any call that can write the map.
-- `PopDenScan`'s search for zones. It only reads the map, so it's the simpler
-  one to try first.
-- Not the traffic or power scans, which jump around the map.
-
-**How to judge it:** use the `bench` target, and compare three builds: `-za0`
-alone, two tiles per load alone, and both. `-za0` already removes half of the
-loads' cost, so the gain on top of it may be small. Keep it only if it is
-clearly faster with the build option the port ends up using.
-
-### To try: `animateTiles` in ARM assembly
-
-The experiment for item 12. Do it after the `MapScan` work in C (items 2 to
-4), which has more to gain.
-
-**Why this loop:** it runs every step, makes no calls, draws no random
-numbers and doesn't depend on order. The C version is already tuned, so the
-result shows what assembly itself adds. The ARM60 can load several registers
-with one instruction (`LDM`); the C loads one word at a time.
-
-**Expected, not measured:** about 2 ms a step in Deadwood, where most of the
-time goes on tiles with no animation. `LDM` should help less with Kobe's many
-animated tiles that don't change.
-
-**How to judge it:**
-- The comparison with the original runs on the PC, so it can't check ARM
-  code. Make a disc that runs the C and the assembly on the same maps and
-  compares every tile, with the cases in `tests/compare/frame.c`.
-- **Adopt it only if it saves at least 2 ms a step on the FZ-1**, in Kobe or
-  Deadwood, against the C version built with the options the port ends up
-  using.
-- Adopting it is the owner's decision. The assembly would live in
-  `platform/`. The C version stays in `core/`, for the PC and as the
-  reference.
-
-If it passes, `DoPowerScan` is the next candidate, once its C version is
-tuned (item 5).
 
 ## Tried and not used
 
