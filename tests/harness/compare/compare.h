@@ -25,6 +25,17 @@ void cmp_result(const char *what, long a, long b, long ref, long port);
 void cmp_pointer(const char *what, long a, long b, const void *ref,
                  const void *port);
 
+/* The port makes a UI call. `text` is the command as the original would
+ * send it to Tcl, unevaluated. The cases' stand-ins for the UI functions of
+ * core/platform_api.h call this, then do what STUB_SPEC says the call does
+ * to the simulation. */
+void cmp_ui(const char *text);
+
+/* The cases provide this one. The engine calls it when the original makes a
+ * UI call, after logging it, in place of Tcl. It does to the original's
+ * state what STUB_SPEC says the call does. */
+void cmp_ui_effect(const char *text);
+
 /* Test inputs: the same sequence in every run. */
 unsigned long cmp_random(void);
 

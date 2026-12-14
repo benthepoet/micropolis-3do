@@ -18,6 +18,8 @@ import sys
 DATA = 'BbDdGgSsCVv'
 # Both sides allocate from the engine's two areas, not the C library's.
 HEAP = ('malloc', 'calloc', 'free')
+# Every UI call of the original goes through its Eval to this one.
+UI = 'Tcl_Eval'
 OTHER_HEAP = ('realloc', 'strdup', 'memalign', 'valloc')
 POINTERS = os.environ.get('CMP_POINTERS') or \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pointers.txt')
@@ -111,7 +113,7 @@ def main():
         rename = dict(prefix)
         rename.update({a: 'ref_' + b for a, b in names.items()})
         if obj in sim:
-            rename.update({a: 'cmp_ref_' + a for a in HEAP})
+            rename.update({a: 'cmp_ref_' + a for a in HEAP + (UI,)})
         new = f'{work}/ref_{stem(obj)}.o'
         convert(obj, new, rename, names)
         linked.append(new)

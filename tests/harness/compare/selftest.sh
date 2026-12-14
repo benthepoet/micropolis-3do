@@ -4,8 +4,9 @@
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
 # In place of a port it uses the original's random-number, map memory and
-# sprite list functions, compiled a second time (clang -O2). They must match. Copies
-# with one planted mistake each must not, nor an engine with one.
+# sprite list functions and some of its sound functions, compiled a second time
+# (clang -O2). They must match. Copies with one planted mistake each must not,
+# nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
 make -s -C ref/build CC=gcc OPT=-O0
@@ -37,8 +38,14 @@ try() {
       sed -n "/^$f(.*[^;]\$/,/^}/p" $S/sim/w_sprite.c
     done
   } > "$d/w_sprite.c"
+  { echo '#include "sim.h"'
+    echo 'short UserSoundOn; int SoundInitialized = 0;'
+    for f in InitializeSound MakeSound DoStartSound; do
+      sed -n "/^$f(.*[^;]\$/,/^}/p" $S/sim/w_sound.c
+    done
+  } > "$d/w_sound.c"
   cp tests/compare/rand.c tests/compare/alloc.c \
-    tests/harness/compare/selftest_sprite.c "$d/cases/"
+    tests/harness/compare/selftest_ui.c tests/harness/compare/selftest_sprite.c "$d/cases/"
   cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
@@ -50,18 +57,19 @@ try() {
     sed -i "$2" "$d/$3"
     ! cmp -s "$d/before" "$d/$3" || { echo "selftest: $1 not planted"; exit 1; }
   fi
-  for f in rand s_sim s_alloc w_stubs w_x w_sprite; do
+  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
-  for f in rand alloc selftest_sprite; do
+  for f in rand alloc selftest_sprite selftest_ui; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
   $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
     "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" \
-    "$d/w_x.o" "$d/w_sprite.o" -- \
-    "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" -- "$d/compare.o" \
+    "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" -- \
+    "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" \
+    "$d/cases/selftest_ui.o" -- "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -132,6 +140,23 @@ caught unlisted-block '/^block SimSprite/d' pointers.txt \
   'cmp_sync: allocation [0-9]* (104 bytes), byte [04], holds an address' GetSprite
 caught bad-block 's/^block SimSprite 104 0 4/block SimSprite 104 0 102/' \
   pointers.txt 'SimSprite: in pointers.txt, but its addresses' NewSprite
+# The UI calls.
+caught ui-lost 's/^  Eval(buf);/  ;/' w_sound.c \
+  'UI call 1 differs: original UIStartSound edit 1, port (none)' DoStartSound
+caught ui-extra 's/^  Eval(buf);/  Eval(buf); Eval("UIMadeUp");/' w_sound.c \
+  'UI call 2 differs: original (none), port UIMadeUp' DoStartSound
+caught ui-argument 's/, channel, id);/, id, channel);/' w_sound.c \
+  'UI call 1 differs: original UIStartSound edit 1, port UIStartSound 1 edit' \
+  DoStartSound
+caught ui-order 's/^  if (!SoundInitialized) InitializeSound();/  ;/; s/^  Eval(buf);/&  if (!SoundInitialized) InitializeSound();/' \
+  w_sound.c 'UI call 1 differs: original UIInitializeSound, port UIMakeSound' \
+  MakeSound
+caught ui-no-effect 's/^        Rand(40);/        (void)0;/' cases/selftest_ui.c \
+  'rand__next differs' MakeSound
+caught ui-unchecked 's/cmp_check("start", i, 0)/cmp_result("start", i, 0, 0, 0)/; s/^    Eval_port(text);/    (void)text;/' \
+  cases/selftest_ui.c 'cmp_sync (0, 0): UI call 1 differs' DoStartSound
+caught ui-unchecked-end 's/cmp_check("last", 0, 0)/cmp_result("last", 0, 0, 0, 0)/; s/^    Eval_port(text);/    if (text[2] != 73) Eval_port(text);/' \
+  cases/selftest_ui.c 'end of the case (0, 0): UI call 1 differs' InitializeSound
 # Mistakes in the engine itself: the cases must notice them.
 caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.used)/' \
   compare.c 'CityTime holds an address' NewPtr
@@ -139,4 +164,6 @@ caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/memcpy(
   compare.c 'no map yet (0, 0): original returns 1, port 0' initMapArrays
 caught engine-own-links 's/^                memcpy(at, &p, 4);/                ;/' \
   compare.c '(Sim), byte 36, points to a different place' GetSprite
+caught engine-stale-ui 's/^    ref_ui.used = ref_ui.calls = 0;/    ;/' compare.c \
+  'UI call 1 differs: original UIInitializeSound, port UIStartSound' DoStartSound
 echo "selftest: OK"

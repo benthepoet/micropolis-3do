@@ -19,6 +19,8 @@ ordinary files: each `core/` PR adds its own.
   nothing should write.
 - **Globals the port lacks.** If the original's function changes one, the
   case fails. A write can't be lost because its variable isn't ported yet.
+- **UI calls.** Both sides make the same calls to the interface, in the same
+  order, with the same text.
 - **The port's own functions and globals.** A function the original doesn't
   have stops the build. So does a global the original doesn't have, one of
   another size, or a `const` one: the original has none, and it couldn't be
@@ -66,6 +68,25 @@ allocator, such as `realloc`, stops the build.
 Within a case memory is never reused, and `malloc`'s starts with a pattern, so a use of
 freed or unset memory doesn't pass by luck.
 
+## UI calls
+
+Every UI call of the original ends in `Tcl_Eval`. `build.py` sends that to
+the engine instead, so Tcl never runs. The engine logs the command's text,
+unevaluated, as the reference's call log does (`docs/STUB_SPEC.md`, section
+10).
+
+The port calls the functions of `core/platform_api.h`. Their stand-ins in
+`tests/compare/seams.c` write the same command and pass it to `cmp_ui`.
+
+Some calls change the simulation: a monster's roar draws a random number.
+The stand-in does that to the port's state after `cmp_ui`. The engine calls
+`cmp_ui_effect`, also in `seams.c`, to do it to the original's.
+
+`cmp_check` compares the two logs. Calls that no `cmp_check` covers are
+compared at the next `cmp_sync` or at the end of the case. Calls the original
+makes alone before a `cmp_sync` are setting up, and are dropped. Each case
+prints how many calls it compared.
+
 ## Writing a case
 
 ```c
@@ -84,8 +105,6 @@ function its case. `compare Rand` runs the cases of one function.
 
 - **Static functions.** The original's `s_fileio.c` and `w_tk.c` have some.
   They come before the file-loading group.
-- **The call log.** The port's UI calls must match the original's. It comes
-  with the first split function that makes one.
 - **Results that aren't integers.** `cmp_result` takes a `long`. The first
   group with a function that returns a `float` adds a comparison of its bits.
 - **Recorded states** from scenario runs, beside the made-up ones.
@@ -101,9 +120,17 @@ function its case. `compare Rand` runs the cases of one function.
   ordered differently, unequal tables would fail the starting-value check.
   Equal ones could be swapped unnoticed. Both sides use the pinned gcc.
 
+- **A UI call is compared by its text and order, not by the state when it is
+  made.** A port that changed a global just after a call instead of just
+  before would pass, if both end the same.
+- **A UI call that no case reaches isn't compared.** The printed count shows
+  whether a case reached any. Review checks that it reached them all.
+- **An effect missing from both `seams.c` functions isn't noticed.** Review
+  checks them against `docs/STUB_SPEC.md`.
+
 ## Its own test
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
-random-number, map memory and sprite list functions, compiled again by clang
-`-O2`, as the port. They must match, and thirty-two planted mistakes, three of
+random-number, map memory, sprite list and sound functions, compiled again by
+clang `-O2`, as the port. They must match, and forty planted mistakes, four of
 them in the engine itself, must each be caught. Tier 1 runs it.
