@@ -6,6 +6,7 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
     container/run.sh make -C platform/preview          # build/preview/micropolis-preview.iso
     container/run.sh make -C platform/preview check    # in Opera
     container/run.sh make -C platform/preview bench    # times the core, in Opera
+    container/run.sh make -C platform/preview loadtest # the 16-bit load discs, in Opera
 
 | Button | Does |
 | --- | --- |
@@ -40,3 +41,15 @@ C89 and runs on the PC too. `make check` does two things:
 
 Nothing compares `city.c`'s own steps (loading, and the order of a frame)
 with the original. They were checked by reading.
+
+## The 16-bit load discs
+
+They answer whether the FZ-1 gives the right results when the compiler loads
+16-bit values with one instruction (`docs/OPTIMIZATIONS.md`, item 1).
+`build/preview/loadtest-one.iso` has the option and `loadtest-now.iso` is
+built as the port is now. Each runs three cities for 1,280 steps and compares
+them with the PC. They start by themselves, draw only their results, and take
+about 3 minutes.
+
+- [ ] `loadtest-one` on the FZ-1: ALL MATCH, and the times
+- [ ] `loadtest-now` on the FZ-1: the same

@@ -10,8 +10,8 @@
 #include "blockfile.h"
 #include "event.h"
 #include "mem.h"
-#include "timerutils.h"
 
+#include "benchmem.h"
 #include "city.h"
 
 /* core/sim.h and the SDK each define offsetof. */
@@ -20,46 +20,6 @@ extern void animateTiles(void);
 
 #define STEPS 5120               /* 320 rounds of the 16 phases */
 #define REPEAT 64
-
-static Item timer;
-
-static unsigned long now_us(void)
-{
-    u32 s = 0, us = 0;
-
-    GetUSecTime(timer, &s, &us);
-    return (unsigned long)s * 1000000UL + (unsigned long)us;
-}
-
-int SeedValue(void)
-{
-    return 1;
-}
-
-static void *get_mem(int size, u32 type)
-{
-    void *p = AllocMem((s32)size, type);
-
-    if (p == NULL)
-        kprintf("bench: out of memory\n");
-    return p;
-}
-
-void *MemAllocZero(int size)
-{
-    return get_mem(size, MEMTYPE_ANY | MEMTYPE_FILL);
-}
-
-void *MemAlloc(int size)
-{
-    return get_mem(size, MEMTYPE_ANY);
-}
-
-/* Nothing here frees memory for good. */
-void MemFree(void *p)
-{
-    (void)p;
-}
 
 static void bench(const char *file)
 {
@@ -110,7 +70,7 @@ int main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    timer = GetTimerIOReq();
+    bench_start();
     city_init();
     bench("cities/kobe.cty");
     bench("cities/deadwood.cty");
