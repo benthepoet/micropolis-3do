@@ -51,5 +51,5 @@ built as the port is now. Each runs three cities for 1,280 steps and compares
 them with the PC. They start by themselves, draw only their results, and take
 about 3 minutes.
 
-**Shelved (owner, 2026-12-14):** `loadtest-one` didn't load on the FZ-1. The
-cause isn't known. `loadtest-now` has no result recorded.
+**Shelved (owner, 2026-12-14):** `loadtest-one` didn't load on the FZ-1, and
+`loadtest-now` worked. So the option is the likely cause.
