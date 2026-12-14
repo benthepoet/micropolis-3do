@@ -33,10 +33,13 @@ loop.
 
 The city and the display are two tasks, as `docs/TIMESLICE.md` describes.
 `city.c` stands in for the parts of the core that are missing. It is plain
-C89 and runs on the PC too. `make check` does two things:
+C89 and runs on the PC too. `make check` does three things:
 
 - On the PC it runs `city.c` on the port's functions and on the original's,
   for 8,000 frames in all six cities. The results must be identical.
+- On the PC it looks for buildings drawn wrong (`layout.c`): every bundled
+  city and scenario, 20,000 frames each, with power cuts and fires. It lists
+  what the original gets wrong, and fails if our display shows any of it.
 - In Opera it runs Deadwood for 640 frames. The state and the picture must be
   the PC's, and the status lines must be drawn properly over the map.
 

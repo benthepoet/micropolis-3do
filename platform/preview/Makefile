@@ -108,8 +108,13 @@ $(OUT)/animtest: $(HERE)/animtest.c $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) $(HERE)/animtest.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
 
-check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest
+$(OUT)/layout: $(HERE)/layout.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(VIDEO)/anim.h $(wildcard $(UP)/core/*.[ch])
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) $(HERE)/layout.c $(HERE)/city.c $(VIDEO)/anim.c $(UP)/core/*.c -o $@
+
+check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest $(OUT)/layout
 	$(OUT)/animtest
+	$(OUT)/layout 20000 $(REF)/cities/*.cty $(REF)/res/snro.*
 	$(MAKE) -C $(UP)/tools/emu
 	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)"
 
