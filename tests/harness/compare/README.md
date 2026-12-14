@@ -83,8 +83,9 @@ The stand-in does that to the port's state after `cmp_ui`. The engine calls
 `cmp_ui_effect`, also in `seams.c`, to do it to the original's.
 
 `cmp_check` compares the two logs. Calls that no `cmp_check` covers are
-compared at the next `cmp_sync` or at the end of the case. Calls the original
-makes alone before a `cmp_sync` are setting up, and are dropped. Each case
+compared at the next `cmp_sync` or at the end of the case. If the
+case has called no ported function since the last of these, the original made
+its calls alone, to set up, and they are dropped. Each case
 prints how many calls it compared.
 
 ## Writing a case
@@ -132,5 +133,5 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number, map memory, sprite list and sound functions, compiled again by
-clang `-O2`, as the port. They must match, and forty planted mistakes, four of
+clang `-O2`, as the port. They must match, and forty-one planted mistakes, four of
 them in the engine itself, must each be caught. Tier 1 runs it.

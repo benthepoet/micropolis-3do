@@ -157,6 +157,9 @@ caught ui-unchecked 's/cmp_check("start", i, 0)/cmp_result("start", i, 0, 0, 0)/
   cases/selftest_ui.c 'cmp_sync (0, 0): UI call 1 differs' DoStartSound
 caught ui-unchecked-end 's/cmp_check("last", 0, 0)/cmp_result("last", 0, 0, 0, 0)/; s/^    Eval_port(text);/    if (text[2] != 73) Eval_port(text);/' \
   cases/selftest_ui.c 'end of the case (0, 0): UI call 1 differs' InitializeSound
+caught ui-after-check 's/^    Eval_port(text);/    if (!strstr(text, "after")) Eval_port(text);/' \
+  cases/selftest_ui.c 'end of the case (0, 0): UI call 1 differs: original UIStartSound after' \
+  DoStartSound
 # Mistakes in the engine itself: the cases must notice them.
 caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.used)/' \
   compare.c 'CityTime holds an address' NewPtr

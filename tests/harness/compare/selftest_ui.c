@@ -71,7 +71,8 @@ run_MakeSound(void)
     }
 }
 
-/* The original's calls before the first cmp_sync are setting up. */
+/* The original's calls before the first cmp_sync are setting up.
+ * Those after the last cmp_check are still compared. */
 static void
 run_DoStartSound(void)
 {
@@ -85,6 +86,8 @@ run_DoStartSound(void)
         DoStartSound("edit", "1");
         cmp_check("start", i, 0);
     }
+    ref_DoStartSound("after", "check");
+    DoStartSound("after", "check");
 }
 
 const CmpCase cases_selftest_ui[] = {

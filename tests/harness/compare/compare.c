@@ -68,6 +68,7 @@ typedef struct {
 
 static UiLog ref_ui, port_ui;
 static unsigned long ui_compared;
+static unsigned long port_ran;  /* port_calls() when the logs were cleared */
 
 static unsigned char **initial; /* the original's globals at the start */
 static unsigned char **port_initial;
@@ -173,9 +174,22 @@ cmp_ref_Tcl_Eval(void *interp, char *text, int flags, char **end)
     return 0;
 }
 
+/* How often the cases have called any ported function. */
+static unsigned long
+port_calls(void)
+{
+    unsigned long n = 0;
+    int f;
+
+    for (f = 0; cmp_functions[f].name; f++)
+        n += *cmp_functions[f].port;
+    return n;
+}
+
 static void
 clear_ui(void)
 {
+    port_ran = port_calls();
     ref_ui.used = ref_ui.calls = 0;
     port_ui.used = port_ui.calls = 0;
 }
@@ -204,12 +218,14 @@ compare_ui(const char *what, long a, long b)
     return 0;
 }
 
-/* UI calls that no cmp_check has compared. Those the original made alone,
- * before a cmp_sync, are setting up. */
+/* UI calls that no cmp_check has compared. If the case has called no
+ * ported function since the logs were cleared, the original made them
+ * alone, to set up. */
 static void
 end_ui(const char *what)
 {
-    if ((synced || port_ui.calls) && compare_ui(what, 0, 0))
+    if ((synced || port_ui.calls || port_calls() != port_ran) &&
+        compare_ui(what, 0, 0))
         fail();
     clear_ui();
 }
