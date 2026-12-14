@@ -55,6 +55,21 @@ static double ref_memory[AREA / sizeof(double)];
 static double port_memory[AREA / sizeof(double)];
 static Heap ref_heap, port_heap;
 
+/* The UI calls each side made since the last cmp_sync: their texts, one
+ * after another, each with its ending zero. */
+#define UI_BYTES 0x100000UL
+
+typedef struct {
+    const char *side;
+    unsigned long used;
+    unsigned long calls;
+    char text[UI_BYTES];
+} UiLog;
+
+static UiLog ref_ui, port_ui;
+static unsigned long ui_compared;
+static unsigned long port_ran;  /* port_calls() when the logs were cleared */
+
 static unsigned char **initial; /* the original's globals at the start */
 static unsigned char **port_initial;
 static unsigned char **before;  /* the original's globals at cmp_sync */
@@ -126,6 +141,94 @@ void *cmp_port_calloc(unsigned int n, unsigned int size)
 }
 void cmp_ref_free(void *p) { release(&ref_heap, p); }
 void cmp_port_free(void *p) { release(&port_heap, p); }
+
+static void
+log_ui(UiLog *u, const char *text)
+{
+    unsigned long n = strlen(text) + 1;
+
+    if (n > UI_BYTES - u->used) {
+        printf("%s: the %s's UI call log is full\n", current, u->side);
+        fail();
+    }
+    memcpy(u->text + u->used, text, n);
+    u->used += n;
+    u->calls++;
+}
+
+void
+cmp_ui(const char *text)
+{
+    log_ui(&port_ui, text);
+}
+
+/* What the original's Eval calls instead of Tcl (build.py). 0 is TCL_OK. */
+int
+cmp_ref_Tcl_Eval(void *interp, char *text, int flags, char **end)
+{
+    (void)interp;
+    (void)flags;
+    (void)end;
+    log_ui(&ref_ui, text);
+    cmp_ui_effect(text);
+    return 0;
+}
+
+/* How often the cases have called any ported function. */
+static unsigned long
+port_calls(void)
+{
+    unsigned long n = 0;
+    int f;
+
+    for (f = 0; cmp_functions[f].name; f++)
+        n += *cmp_functions[f].port;
+    return n;
+}
+
+static void
+clear_ui(void)
+{
+    port_ran = port_calls();
+    ref_ui.used = ref_ui.calls = 0;
+    port_ui.used = port_ui.calls = 0;
+}
+
+/* Both sides made the same UI calls in the same order. */
+static int
+compare_ui(const char *what, long a, long b)
+{
+    const char *p = ref_ui.text, *q = port_ui.text;
+    unsigned long i;
+
+    for (i = 0; i < ref_ui.calls || i < port_ui.calls; i++) {
+        if (i >= ref_ui.calls)
+            p = "(none)";
+        if (i >= port_ui.calls)
+            q = "(none)";
+        if (i >= ref_ui.calls || i >= port_ui.calls || strcmp(p, q) != 0) {
+            printf("%s, %s (%ld, %ld): UI call %lu differs: original %s, "
+                   "port %s\n", current, what, a, b, i + 1, p, q);
+            return 1;
+        }
+        p += strlen(p) + 1;
+        q += strlen(q) + 1;
+    }
+    ui_compared += ref_ui.calls;
+    return 0;
+}
+
+/* UI calls that no cmp_check has compared. If the case has called no
+ * ported function since the logs were cleared, the original made them
+ * alone, to set up. */
+static void
+end_ui(const char *what)
+{
+    if ((synced || port_ui.calls || port_calls() != port_ran) &&
+        compare_ui(what, 0, 0))
+        fail();
+    clear_ui();
+}
 
 /* The port's address for the original's, or the same address if it is
  * null or not one the engine knows; *known says which. */
@@ -321,6 +424,7 @@ cmp_sync(void)
     const CmpAddress *h;
     int i;
 
+    end_ui("cmp_sync");
     if (compare_blocks("cmp_sync", 0, 0) || unlisted("cmp_sync", 0, 0) ||
         unlisted_in_heap())
         fail();
@@ -408,13 +512,19 @@ compare_globals(const char *what, long a, long b, int watch)
 void
 cmp_check(const char *what, long a, long b)
 {
+    int bad;
+
     if (!synced) {
         printf("%s: cmp_check without cmp_sync\n", current);
         fail();
     }
     synced = 0;
     checks++;
+    bad = compare_ui(what, a, b);
+    clear_ui();
     compare_globals(what, a, b, 1);
+    if (bad)
+        fail();
 }
 
 void
@@ -449,6 +559,8 @@ main(int argc, char **argv)
     ref_heap.side = "original";
     ref_heap.memory = (unsigned char *)ref_memory;
     port_heap.side = "port";
+    ref_ui.side = "original";
+    port_ui.side = "port";
     port_heap.memory = (unsigned char *)port_memory;
     for (n = 0; cmp_globals[n].name; n++)
         ;
@@ -511,8 +623,11 @@ main(int argc, char **argv)
                     memcpy(g->port, port_initial[n], g->size);
             }
             synced = 0;
+            clear_ui();
+            ui_compared = 0;
             current = c->function;
             c->run();
+            end_ui("end of the case");
             if (*cmp_functions[f].port == 0 ||
                 *cmp_functions[f].port != *cmp_functions[f].ref) {
                 printf("%s: its case calls the original %lu times and the "
@@ -525,7 +640,10 @@ main(int argc, char **argv)
                 fail();
             }
             ran++;
-            printf("%-20s same, %lu checks\n", current, checks - start);
+            printf("%-20s same, %lu checks", current, checks - start);
+            if (ui_compared)
+                printf(", %lu UI calls", ui_compared);
+            printf("\n");
         }
     }
     if (ran == 0) {
