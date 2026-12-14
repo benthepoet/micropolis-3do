@@ -46,9 +46,9 @@ state.
 The design holds on the hardware. Opera's times are 2 to 4% longer than the
 FZ-1's, and its slowdown from drawing is the same to within 2%.
 
-The preview disc (`platform/preview`), which uses the same design at 20
-pictures a second, also ran on the FZ-1. The owner found its scrolling
-acceptable. It showed 67 ms a step in Deadwood and a worst drawing time of
+The preview disc (`platform/preview`), which uses the same design and draws
+30 pictures a second while the view moves and 20 otherwise, also ran on the
+FZ-1. The owner found its scrolling acceptable. It showed 67 ms a step in Deadwood and a worst drawing time of
 22.5 ms. It shows no checksum, so that run doesn't prove its state.
 
 ## Rules
@@ -83,14 +83,15 @@ the press was taken.
 
 ## How often to draw
 
-**For now: 20 pictures a second, always** (2026-12-14; the owner left the
-choice open). The preview disc draws at 20, and the owner found its scrolling
-on the FZ-1 acceptable. At 30, Kobe's five years take 82 s longer on the FZ-1
-(484 s against 402 s).
+**For now: 30 pictures a second while the view or cursor moves, 20
+otherwise** (2026-12-14; the owner left the choice open). The preview disc
+draws this way, and the owner found its scrolling on the FZ-1 acceptable.
+Water, traffic and sprites don't need more than 20, and the city runs faster
+whenever the player is only watching: at a constant 30, Kobe's five years
+take 82 s longer on the FZ-1 than at 20 (484 s against 402 s).
 
-The earlier proposal was 30 while the view or cursor moves and 20 otherwise.
-It is still possible if 20 looks rough with the real map and cursor. The owner
-decides by seeing it on the FZ-1, when the live map exists (M3).
+Scrolling at 20 hasn't been judged on the FZ-1. The owner decides by seeing
+it there, when the live map exists (M3).
 
 ## The speed problem this found
 
