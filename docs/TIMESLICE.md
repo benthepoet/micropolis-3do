@@ -83,10 +83,14 @@ the press was taken.
 
 ## How often to draw
 
-Proposed: **30 pictures a second while the view or cursor moves, 20
-otherwise.** Water, traffic and sprites don't need more, and the city runs
-faster whenever the player is only watching. The owner decides this by
-seeing it on the FZ-1, when the live map exists (M3).
+**For now: 20 pictures a second, always** (2026-12-14; the owner left the
+choice open). The preview disc draws at 20, and the owner found its scrolling
+on the FZ-1 acceptable. At 30, Kobe's five years take 82 s longer on the FZ-1
+(484 s against 402 s).
+
+The earlier proposal was 30 while the view or cursor moves and 20 otherwise.
+It is still possible if 20 looks rough with the real map and cursor. The owner
+decides by seeing it on the FZ-1, when the live map exists (M3).
 
 ## The speed problem this found
 
@@ -150,7 +154,8 @@ minutes for `rate0-0`, 7 for `rate3-0` and 8.5 for `rate2-0`.
   and `MoveObjects` 184,939 ms, `animateTiles` 201,235 ms
 - [x] `rate2-0` on the FZ-1, 2026-12-14: MATCH. Run 484,379 ms, `SimFrame`
   and `MoveObjects` 223,065 ms, `animateTiles` 242,675 ms
-- [ ] How the scrolling looks in `rate3-0` and `rate2-0` (the owner)
+- How the scrolling looked in `rate3-0` and `rate2-0` wasn't observed. It is
+  to be judged on the live map at M3.
 
 In the photos of `rate0-0` and `rate3-0` the TV's input label covers part of
 the word MATCH. Enough shows to tell it from DIFFERENT, the only other result.
