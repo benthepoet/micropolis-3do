@@ -424,10 +424,10 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `GetPValue` | s_scan.c:257 | core |  |  |
 | [x] | `GetDisCC` | s_scan.c:277 | core |  |  |
 | [x] | `CrimeScan` | s_scan.c:300 | core |  |  |
-| [x] | `SmoothTerrain` | s_scan.c:347 | core |  |  |
-| [x] | `DoSmooth` | s_scan.c:381 | core |  |  |
-| [x] | `DoSmooth2` | s_scan.c:428 | core |  |  |
-| [x] | `ClrTemArray` | s_scan.c:475 | core |  |  |
+| [x] | `SmoothTerrain` | s_scan.c:347 | core |  | optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md) |
+| [x] | `DoSmooth` | s_scan.c:381 | core |  | optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md) |
+| [x] | `DoSmooth2` | s_scan.c:428 | core |  | optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md) |
+| [x] | `ClrTemArray` | s_scan.c:475 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `SmoothFSMap` | s_scan.c:487 | core |  |  |
 | [x] | `SmoothPSMap` | s_scan.c:508 | core |  |  |
 | [x] | `DistIntMarket` | s_scan.c:529 | core |  |  |

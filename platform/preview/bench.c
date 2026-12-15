@@ -17,6 +17,15 @@
 /* core/sim.h and the SDK each define offsetof. */
 extern short Fcycle;
 extern void animateTiles(void);
+extern void PTLScan(void);
+extern void PopDenScan(void);
+extern void CrimeScan(void);
+extern void FireAnalysis(void);
+extern void DoSmooth(void);
+extern void DoSmooth2(void);
+extern void SmoothTerrain(void);
+extern void ClrTemArray(void);
+extern void DistIntMarket(void);
 
 #define STEPS 5120               /* 320 rounds of the 16 phases */
 #define REPEAT 64
@@ -59,6 +68,19 @@ void *MemAlloc(int size)
 void MemFree(void *p)
 {
     (void)p;
+}
+
+/* The time one call of fn takes, at the end of the run. These change the
+ * city, so they come after the steps. */
+static void part(const char *file, const char *name, void (*fn)(void))
+{
+    unsigned long t = now_us();
+    int i;
+
+    for (i = 0; i < REPEAT / 8; i++)
+        fn();
+    t = (now_us() - t) / (REPEAT / 8);
+    kprintf("bench: %s %s %d us\n", file, name, (int)t);
 }
 
 static void bench(const char *file)
@@ -104,6 +126,15 @@ static void bench(const char *file)
                 (int)worst[i] - (int)animate);
     kprintf("bench: %s animateTiles at the end %d us\n", file, (int)animate);
     kprintf("bench: %s step average %d us\n", file, (int)(steps / STEPS));
+    part(file, "PTLScan", PTLScan);
+    part(file, "PopDenScan", PopDenScan);
+    part(file, "CrimeScan", CrimeScan);
+    part(file, "FireAnalysis", FireAnalysis);
+    part(file, "DoSmooth", DoSmooth);
+    part(file, "DoSmooth2", DoSmooth2);
+    part(file, "SmoothTerrain", SmoothTerrain);
+    part(file, "ClrTemArray", ClrTemArray);
+    part(file, "DistIntMarket", DistIntMarket);
 }
 
 int main(int argc, char **argv)
