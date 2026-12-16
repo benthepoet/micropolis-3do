@@ -92,3 +92,37 @@ NewPtr(int size)
 {
   return ((Ptr)MemAllocZero(size));
 }
+
+
+/* from w_stubs.c: Spend */
+void
+Spend(int dollars)
+{
+  SetFunds(TotalFunds - dollars);
+}
+
+
+/* from w_stubs.c: SetFunds */
+void
+SetFunds(int dollars)
+{
+  TotalFunds = dollars;
+  UpdateFunds();
+}
+
+
+/* Mac */
+
+/* from w_stubs.c: TickCount */
+/* Split: gettimeofday is ClockNow, the virtual clock (docs/TIMEBASE.md,
+ * section 3). The second term wraps in 32 bits, as the original's does
+ * (BUG-002). */
+QUAD
+TickCount(void)
+{
+  long tv_sec, tv_usec;
+
+  ClockNow(&tv_sec, &tv_usec);
+
+  return (QUAD)((tv_sec / 60) + (tv_usec * 1000000 / 60));
+}

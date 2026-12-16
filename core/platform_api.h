@@ -21,6 +21,26 @@ void *MemAllocZero(int size);
 void *MemAlloc(int size);
 void MemFree(void *p);
 
+/* The virtual clock (docs/TIMEBASE.md, section 3), where the original
+ * reads gettimeofday: whole seconds and microseconds. */
+void ClockNow(long *sec, long *usec);
+
+/* Jobs the original hands to Tk. When the job comes due, the platform calls
+ * the core function named here. */
+#define CLOCK_START_TIMER	1	/* ReallyStartMicropolisTimer */
+#define CLOCK_DELAYED_UPDATE	2	/* DelayedUpdate */
+
+/* Tk_DoWhenIdle: run the job once, when no frame or event is waiting.
+ * Queued jobs run in the order they were queued. */
+void ClockIdle(int job);
+
+/* Tk_CancelIdleCall: take the job out of the idle queue, if it is there. */
+void ClockIdleCancel(int job);
+
+/* Tk_DeleteTimerHandler: cancel the timer with this token (from
+ * ClockTimer, never 0). */
+void ClockCancel(int token);
+
 /* The interface's commands (docs/STUB_SPEC.md). Each is logged with the
  * original's text, given here. */
 
@@ -32,5 +52,18 @@ void UIInitializeSound(void);
  * "Monster -speed [MonsterSpeed]" the speed is Rand(40) + 70, and the
  * platform must call Rand for it even if it plays nothing (section 9). */
 void UIMakeSound(const char *channel, const char *id);
+
+/* UISetSpeed speed */
+void UISetSpeed(int speed);
+
+/* UISetGameLevel level */
+void UISetGameLevel(int level);
+
+/* UISetCityName {name} */
+void UISetCityName(const char *name);
+
+/* UISetFunds {text}
+ * The text is "Funds: " and the amount as makeDollarDecimalStr gives it. */
+void UISetFunds(const char *text);
 
 #endif
