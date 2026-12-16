@@ -27,10 +27,10 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 | `animateTiles`, every step | 13.5 | 4.8 | 17 |
 | `MapScan`, 8 steps in 16 | 12.8 | 10.9 | 41 |
 | `DoPowerScan`, once in 80 steps | 1.9 | 2.6 | 209 |
-| `PTLScan`, once in 272 | 0.6 | 0.6 | 160 |
-| `PopDenScan`, once in 304 | 0.3 | 0.3 | 90 |
+| `PTLScan`, once in 272 | 0.3 | 0.3 | 80 |
+| `PopDenScan`, once in 304 | 0.2 | 0.2 | 60 |
 | Everything else | 1.0 | 0.6 | |
-| **Total** | **30.1** | **19.7** | |
+| **Total** | **29.7** | **19.3** | |
 
 - The figures leave out what isn't ported yet or isn't in the preview:
   sprites, demand, the budget, evaluation and messages.
@@ -56,7 +56,10 @@ average of 16 steps at one moment, so it depends on which steps those were.
 | Its longest step | 527 to 153 ms | 754 to 209 ms |
 | The smoothing passes with no dithering (`DoSmooth`, `DoSmooth2`, `SmoothTerrain`): a pointer down each column, keeping the bytes above and at the place from the step before, and the edges apart. `ClrTemArray` with `memset`. | `DoSmooth` 24.3 to 9.7 ms a call, `SmoothTerrain` 5.9 to 2.4, `ClrTemArray` 5.1 to 0.2 | the same |
 | Their longest steps: `PTLScan`, `PopDenScan` | 182 to 149 ms, 139 to 89 ms | 194 to 160 ms, 140 to 90 ms |
-| **A whole step, in all** | **74.5 to 30.1 ms** | **59.8 to 19.7 ms** |
+| `PTLScan`: the four tiles of each place read two to a word, and `GetPValue` and `GetDisCC` worked out in place | 145 to 72 ms a call | 160 to 79 ms |
+| `PopDenScan`: the search for zones two tiles to a word, and the copy into `PopDensity` four bytes to a word | 86 to 54 ms a call | 90 to 60 ms |
+| Their longest steps: `PTLScan`, `PopDenScan` | 149 to 77 ms, 89 to 58 ms | 160 to 80 ms, 90 to 60 ms |
+| **A whole step, in all** | **74.5 to 29.7 ms** | **59.8 to 19.3 ms** |
 
 About 95% of Kobe's animated tiles are water, trees and empty roads, which
 the original replaces with themselves in every step.
@@ -80,11 +83,15 @@ part takes now, which is the most there is to gain.
 | 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 1.9 to 2.6 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Hardly worth it now that 5 is done. |
 | 11 | **`animateTiles`: keep a list of the tiles that change.** | Part of 4.8 to 13.5 ms | High. Every write to the map would have to keep the list right. |
 | 12 | **Write the hottest loops in ARM assembly.** | Not known | The owner's decision: `core/` is C89 only. The C version would stay, for the PC and as the thing to compare with. |
-| 13 | **`PTLScan`'s own loop**: four tiles of `Map` for each place of `tem`, `GetPValue` and `GetDisCC`. Walk the map with pointers. | About 123 ms of its 145 to 160 ms step (0.5 ms a step on average) | Low. Its `Rand16` for the highest pollution must stay in order. |
-| 14 | **`PopDenScan`'s search for zones and its copy into `PopDensity`.** Walk the map with pointers; two tiles per load could fit here (below). | About 56 ms of its 86 to 90 ms step | Low. |
+| 13 | **Done.** `PTLScan`'s own loop. Its second loop, with the `Rand16` for the highest pollution, is the original's. | | |
+| 14 | **Done.** `PopDenScan`'s search for zones and its copy into `PopDensity`. | | |
+| 15 | **`PTLScan`: look each tile up in a table made from `GetPValue`**, in place of its tests. | Part of the 38 to 44 ms its tests take (measured by leaving them out) | Needs a reference PR: the comparison engine refuses globals and `const` tables that the original lacks. A table on the stack would be 4 KB. |
 
-The longest steps are now `DoPowerScan` (209 ms), `PTLScan` (160) and
-`PopDenScan` (90). Items 13 and 14 shorten the last two. A smoothing pass
+The longest steps are now `DoPowerScan` (209 ms), `PTLScan` (80) and
+`PopDenScan` (60). What is left of `PTLScan` (Kobe, a call): its tile tests
+38 ms, the land value 16, the smoothing passes 21 and its second loop 8.
+Of `PopDenScan`: the smoothing passes 29, `GetPDen` 12 and the rest of the
+search about 12, mostly the work for each zone. A smoothing pass
 could lose perhaps a quarter more by doing two columns at once, but it now
 takes about 10 ms, once in about 300 steps. For the average, what is left
 is `animateTiles` and `MapScan`. Kobe needs to lose another 5 ms to reach
@@ -99,16 +106,18 @@ spread over many small functions.
 
 **Tried in `MapScan` (2026-12-14) and not used:** passing over pairs of tiles
 below `FLOOD` (dirt, water, trees) with one load. A step took 35.2 ms in Kobe
-and 27.4 in Deadwood, against 35.1 and 26.9 for the simple loop. It isn't
-measured in `PopDenScan` yet.
+and 27.4 in Deadwood, against 35.1 and 26.9 for the simple loop. Used in
+`PTLScan` and `PopDenScan` (items 13 and 14), as part of larger changes.
 
 **The idea:** where a loop goes through the map in order, load a 32-bit word
 from an address divisible by 4 and split it into two tiles in C. The compiler
 makes that one load with or without `-za0`. `animateTiles` already does it.
 
-**Where it could fit:**
-- `PopDenScan`'s search for zones. It only reads the map, so nothing
+**Where it fits:**
+- `PopDenScan`'s search for zones (done). It only reads the map, so nothing
   can change the second tile of a pair.
+- `PTLScan`'s places (done): each place is a pair of tiles in each of two
+  columns.
 - Not the traffic or power scans, which jump around the map.
 
 **How to judge it:** use the `bench` target, and compare three builds: `-za0`

@@ -97,42 +97,98 @@ FireAnalysis(void)
 }
 
 
+/* Not from the original: for PopDenScan and PTLScan (docs/OPTIMIZATIONS.md).
+ * Both read the map two tiles to a word. The map starts at a multiple of 4,
+ * as all memory from MemAllocZero does, and each column has an even number
+ * of tiles; so do the byte overlays have a multiple of 4 bytes. The
+ * compiler must allow shorts to be read as words (as in animateTiles). */
+#define ZONEBITS	(((unsigned int)ZONEBIT <<16) | ZONEBIT)
+typedef char check_columns_even[(WORLD_Y % 2) == 0 ? 1 : -1];
+typedef char check_overlay_words[((HWLDX * HWLDY) % 4) == 0 ? 1 : -1];
+
+/* One tile of PTLScan's place: what its loop and GetPValue do, in line. */
+#define PTL_TILE(t) \
+  loc = (t) & LOMASK; \
+  if (loc) { \
+    if (loc < RUBBLE) \
+      terrain++; \
+    else { \
+      if (loc >= ROADBASE) \
+	LVflag++; \
+      if (loc < POWERBASE) { \
+	if (loc >= HTRFBASE) Plevel += 75; \
+	else if (loc >= LTRFBASE) Plevel += 50; \
+	else if (loc < ROADBASE) { \
+	  if (loc > FIREBASE) Plevel += 90; \
+	  else if (loc >= RADTILE) Plevel += 255; \
+	} \
+      } else if (loc > LASTIND) { \
+	if (loc < PORTBASE) Plevel += 50; \
+	else if (loc <= LASTPOWERPLANT) Plevel += 100; \
+      } \
+    } \
+  }
+
 /* comefrom: Simulate SpecialInit */
 /* from s_scan.c: PopDenScan */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). The map is read
+ * two tiles to a word, and a pair is looked at tile by tile, in the
+ * original's order, only when one of them is a zone. PopDensity is written
+ * four bytes to a word. */
 /*  sets: PopDensity, , , ComRate  */
 void
 PopDenScan(void)
 {
   QUAD Xtot, Ytot, Ztot;
-  register short x, y, z;
+  register short z;
+  register int x, y, n;
+  register const unsigned int *p, *end;
+  register const unsigned int zonebits = ZONEBITS;
+  const unsigned int *col;
+  const short *pair;
+  const unsigned int *from;
+  unsigned int *to;
 
   ClrTemArray();
   Xtot = 0;
   Ytot = 0;
   Ztot = 0;
-  for (x = 0; x < WORLD_X; x++)
-    for (y = 0; y < WORLD_Y; y++) {
-      z = Map[x][y];
-      if (z & ZONEBIT) {
-	z = z & LOMASK;
-	SMapX = x;
-	SMapY = y;
-	z = GetPDen(z) <<3;
-	if (z > 254)
-	  z = 254;
-	tem[x >>1][y >>1] = z;
-	Xtot += x;
-	Ytot += y;
-	Ztot++;
+  p = (const unsigned int *)&(Map[0][0]);
+  for (x = 0; x < WORLD_X; x++) {
+    col = p;
+    end = p + (WORLD_Y / 2);
+    do {
+      if (*p++ & zonebits) {
+	pair = (const short *)(p - 1);
+	y = (int)(pair - (const short *)col);
+	for (n = 0; n < 2; n++) {
+	  z = pair[n];
+	  if (z & ZONEBIT) {
+	    z = z & LOMASK;
+	    SMapX = x;
+	    SMapY = y + n;
+	    z = GetPDen(z) <<3;
+	    if (z > 254)
+	      z = 254;
+	    tem[x >>1][(y + n) >>1] = z;
+	    Xtot += x;
+	    Ytot += y + n;
+	    Ztot++;
+	  }
+	}
       }
-    }
+    } while (p != end);
+  }
   DoSmooth();			/* T1 -> T2 */
   DoSmooth2();			/* T2 -> T1 */
   DoSmooth();			/* T1 -> T2 */
 
-  for (x = 0; x < HWLDX; x++)
-    for (y = 0; y < HWLDY; y++)
-      PopDensity[x][y] = tem2[x][y] <<1;
+  /* PopDensity = tem2 <<1, byte by byte: the mask drops each byte's top
+   * bit, which the shift moved into the next byte. */
+  from = (const unsigned int *)tem2[0];
+  to = (unsigned int *)PopDensity[0];
+  for (n = (HWLDX * HWLDY) / 4; n; n--)
+    *to++ = (*from++ <<1) & 0xFEFEFEFEU;
 
   DistIntMarket();		/* set ComRate w/ (/ComMap) */
 
@@ -178,58 +234,76 @@ GetPDen(int Ch9)
 
 /* comefrom: Simulate SpecialInit */
 /* from s_scan.c: PTLScan */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). The four tiles of
+ * each place are read two to a word, and GetPValue and GetDisCC are worked
+ * out in place. The second loop, with its Rand16, is the original's,
+ * walked in the same order. */
 /* Does pollution, terrain, land value   */
 void
 PTLScan(void)
 {
   QUAD ptot, LVtot;
   register int x, y, z, dis;
-  int Plevel, LVflag, loc, zx, zy, Mx, My, pnum, LVnum, pmax;
+  int Plevel, LVflag, loc, pnum, LVnum, pmax;
+  register unsigned int w, v;
+  register const unsigned int *a, *b;
+  int xdis, ydis, terrain;
+  Byte *Tcol, *Pcol, *Ccol, *Lcol, *Qcol;
+  const Byte *Mcol;
 
-  for (x = 0; x < QWX; x++)
-    for (y = 0; y < QWY; y++)
-      Qtem[x][y] = 0;
+  memset(Qtem[0], 0, QWX * QWY);
   LVtot = 0;
   LVnum = 0;
-  for (x = 0; x < HWLDX; x++)
+  for (x = 0; x < HWLDX; x++) {
+    a = (const unsigned int *)Map[x <<1];
+    b = a + (WORLD_Y / 2);
+    Tcol = tem[x];
+    Pcol = PollutionMem[x];
+    Ccol = CrimeMem[x];
+    Lcol = LandValueMem[x];
+    Mcol = TerrainMem[x >>1];
+    Qcol = Qtem[x >>1];
+    if (x > CCx2)
+      xdis = x - CCx2;
+    else
+      xdis = CCx2 - x;
     for (y = 0; y < HWLDY; y++) {
+      w = *a++;
+      v = *b++;
       Plevel = 0;
       LVflag = 0;
-      zx = x <<1;
-      zy = y <<1;
-      for (Mx = zx; Mx <= zx + 1; Mx++)
-	for (My = zy; My <= zy + 1; My++) {
-	  if ((loc = (Map[Mx][My] & LOMASK))) {
-	    if (loc < RUBBLE) {
-	      Qtem[x >>1][y >>1] += 15;	/* inc terrainMem */
-	      continue;
-	    }
-	    Plevel += GetPValue(loc);
-	    if (loc >= ROADBASE)
-	      LVflag++;
-	  }
-	}
-/* XXX ???
-      if (Plevel < 0)
-	Plevel = 250;
-*/
+      terrain = 0;
+      PTL_TILE(w)
+      PTL_TILE(w >>16)
+      PTL_TILE(v)
+      PTL_TILE(v >>16)
+      if (terrain)			/* inc terrainMem */
+	Qcol[y >>1] += (unsigned char)(15 * terrain);
       if (Plevel > 255)
 	Plevel = 255;
-      tem[x][y] = Plevel;
+      Tcol[y] = Plevel;
       if (LVflag) {			/* LandValue Equation */
-	dis = 34 - GetDisCC(x, y);
+	if (y > CCy2)
+	  ydis = y - CCy2;
+	else
+	  ydis = CCy2 - y;
+	z = xdis + ydis;
+	if (z > 32)
+	  z = 32;
+	dis = 34 - z;
 	dis = dis <<2;
-	dis += (TerrainMem[x >>1][y >>1] );
-	dis -= (PollutionMem[x][y]);
-	if (CrimeMem[x][y] > 190) dis -= 20;
+	dis += (Mcol[y >>1] );
+	dis -= (Pcol[y]);
+	if (Ccol[y] > 190) dis -= 20;
 	if (dis > 250) dis = 250;
 	if (dis < 1) dis = 1;
-	LandValueMem[x][y] = dis;
+	Lcol[y] = dis;
 	LVtot += dis;
 	LVnum++;
       } else
-	LandValueMem[x][y] = 0;
+	Lcol[y] = 0;
     }
+  }
 
   if (LVnum)
     LVAverage = LVtot / LVnum;
@@ -242,9 +316,11 @@ PTLScan(void)
   pnum = 0;
   ptot = 0;
   for (x = 0; x < HWLDX; x++) {
+    Tcol = tem[x];
+    Pcol = PollutionMem[x];
     for (y = 0; y < HWLDY; y++)  {
-      z = tem[x][y];
-      PollutionMem[x][y] = z;
+      z = Tcol[y];
+      Pcol[y] = z;
       if (z) {				/*  get pollute average  */
 	pnum++;
 	ptot += z;
@@ -271,6 +347,8 @@ PTLScan(void)
 
 /* comefrom: PTLScan */
 /* from s_scan.c: GetPValue */
+/* The optimised PTLScan does this in place (PTL_TILE), so nothing in the
+ * port calls it now. It stays as the original, and is compared. */
 int
 GetPValue(int loc)
 {
