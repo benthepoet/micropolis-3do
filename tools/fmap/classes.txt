@@ -115,6 +115,8 @@ note DoPowerScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note DoSmooth: optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md)
 note DoSmooth2: optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md)
 note MapScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
+note PopDenScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
+note PTLScan: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note SmoothTerrain: optimised when not dithering, not line for line (docs/OPTIMIZATIONS.md)
 note TryDrive: optimised, not line for line (docs/OPTIMIZATIONS.md)
 done sim_rand sim_srand Rand Rand16 Rand16Signed RandomlySeedRand SeedRand

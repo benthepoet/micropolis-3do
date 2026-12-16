@@ -418,9 +418,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [x] | `FireAnalysis` | s_scan.c:77 | core |  |  |
-| [x] | `PopDenScan` | s_scan.c:93 | core |  |  |
+| [x] | `PopDenScan` | s_scan.c:93 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `GetPDen` | s_scan.c:142 | core |  |  |
-| [x] | `PTLScan` | s_scan.c:167 | core |  |  |
+| [x] | `PTLScan` | s_scan.c:167 | core |  | optimised, not line for line (docs/OPTIMIZATIONS.md) |
 | [x] | `GetPValue` | s_scan.c:257 | core |  |  |
 | [x] | `GetDisCC` | s_scan.c:277 | core |  |  |
 | [x] | `CrimeScan` | s_scan.c:300 | core |  |  |
