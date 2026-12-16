@@ -94,6 +94,22 @@ fill_bytes(unsigned char **rows, int w, int h, int how)
                 state_random(0, 9) ? 0 : state_random(0, 255));
 }
 
+/* The bytes before and after an overlay's block, as far as one column of
+ * it. The engine leaves a gap of zeros after each block (at least 64 bytes),
+ * and a pass that read one column outside the block would find there the 0
+ * that the original adds for a neighbour off the edge. With 255 it shows.
+ * The same bytes every state, so that cmp_random's sequence is unchanged. */
+static void
+fill_around(unsigned char **rows, int w, int h)
+{
+    int y;
+
+    for (y = 0; y < h; y++) {
+        rows[0][y - h] = 255;
+        rows[w - 1][h + y] = 255;
+    }
+}
+
 /* Shorts: station cover as play gives, all values, or near zero. */
 static void
 fill_shorts(short map[SmX][SmY], int how)
@@ -127,6 +143,15 @@ state_set(int k)
     fill_bytes(ref_tem2, HWLDX, HWLDY, how);
     fill_bytes(ref_TerrainMem, QWX, QWY, how);
     fill_bytes(ref_Qtem, QWX, QWY, how);
+    fill_around(ref_PopDensity, HWLDX, HWLDY);
+    fill_around(ref_TrfDensity, HWLDX, HWLDY);
+    fill_around(ref_PollutionMem, HWLDX, HWLDY);
+    fill_around(ref_LandValueMem, HWLDX, HWLDY);
+    fill_around(ref_CrimeMem, HWLDX, HWLDY);
+    fill_around(ref_tem, HWLDX, HWLDY);
+    fill_around(ref_tem2, HWLDX, HWLDY);
+    fill_around(ref_TerrainMem, QWX, QWY);
+    fill_around(ref_Qtem, QWX, QWY);
     fill_shorts(ref_RateOGMem, how);
     fill_shorts(ref_FireStMap, how);
     fill_shorts(ref_PoliceMap, how);

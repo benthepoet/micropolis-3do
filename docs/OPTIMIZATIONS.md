@@ -14,7 +14,8 @@ rules.
   been measured.
 - Measure in Opera with `container/run.sh make -C platform/preview bench`,
   which times the core with nothing drawn. Opera was within 4% of the
-  FZ-1 for the simulation. Confirm on the FZ-1.
+  FZ-1 for the simulation. Confirm on the FZ-1. At the end of each city
+  the bench also times single calls of the scans and the smoothing passes.
 
 ## Where the time goes
 
@@ -26,10 +27,10 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 | `animateTiles`, every step | 13.5 | 4.8 | 17 |
 | `MapScan`, 8 steps in 16 | 12.8 | 10.9 | 41 |
 | `DoPowerScan`, once in 80 steps | 1.9 | 2.6 | 209 |
-| `PTLScan`, once in 272 | 0.7 | 0.7 | 194 |
-| `PopDenScan`, once in 304 | 0.5 | 0.5 | 140 |
+| `PTLScan`, once in 272 | 0.6 | 0.6 | 160 |
+| `PopDenScan`, once in 304 | 0.3 | 0.3 | 90 |
 | Everything else | 1.0 | 0.6 | |
-| **Total** | **30.4** | **20.0** | |
+| **Total** | **30.1** | **19.7** | |
 
 - The figures leave out what isn't ported yet or isn't in the preview:
   sprites, demand, the budget, evaluation and messages.
@@ -53,7 +54,9 @@ average of 16 steps at one moment, so it depends on which steps those were.
 | `MapScan`: a cheaper way to find `y` | 13.3 to 12.8 ms | 11.7 to 10.9 ms |
 | `DoPowerScan`: one loop in place of three functions, looking at each neighbour without moving to it | 6.6 to 1.9 ms | 9.4 to 2.6 ms |
 | Its longest step | 527 to 153 ms | 754 to 209 ms |
-| **A whole step, in all** | **74.5 to 30.4 ms** | **59.8 to 20.0 ms** |
+| The smoothing passes with no dithering (`DoSmooth`, `DoSmooth2`, `SmoothTerrain`): a pointer down each column, keeping the bytes above and at the place from the step before, and the edges apart. `ClrTemArray` with `memset`. | `DoSmooth` 24.3 to 9.7 ms a call, `SmoothTerrain` 5.9 to 2.4, `ClrTemArray` 5.1 to 0.2 | the same |
+| Their longest steps: `PTLScan`, `PopDenScan` | 182 to 149 ms, 139 to 89 ms | 194 to 160 ms, 140 to 90 ms |
+| **A whole step, in all** | **74.5 to 30.1 ms** | **59.8 to 19.7 ms** |
 
 About 95% of Kobe's animated tiles are water, trees and empty roads, which
 the original replaces with themselves in every step.
@@ -70,18 +73,22 @@ part takes now, which is the most there is to gain.
 | 3 | **Done.** `MapScan`: roads. | | |
 | 4 | **Done.** Traffic. | | |
 | 5 | **Done.** `DoPowerScan`. | | |
-| 6 | **The smoothing passes** (`DoSmooth`, `DoSmooth2` and the rest), used by `PTLScan` and `PopDenScan`. Walk rows with pointers. | Part of 1.2 ms, and of worst steps of 140 to 194 ms | Low. It shortens the long steps more than the average. |
+| 6 | **Done.** The smoothing passes. The passes with dithering (`DonDither`, which the original leaves 0) are still the original's. | | |
 | 7 | **Load the map's palette once a row, not once a tile** (`docs/DRAWING.md`, section 3). `mapview.c` still loads it for every tile. | Measured in PR #27: 0.3 ms a picture on the FZ-1. Opera doesn't show it. | Low. |
 | 8 | **Draw less when nothing moves.** Draw 15 pictures a second, not 20, when the view is still, or reuse the cel positions. | At 15 a second, about 60 ms of each second | The owner chooses the rate at M3. |
 | 9 | **Other build options**: optimise for speed (`-Otime`), and no stack checks. | Measured: 1% together, on top of 1 | Low. Without stack checks an overflow goes unnoticed, so test builds should keep them. |
 | 10 | **Skip `DoPowerScan` when nothing it reads has changed.** | Most of 1.9 to 2.6 ms | High. Every place that changes a wired tile, a power plant or the stack must be known, and the scan's other effects (`NumPower`, its message, `SMapX`) kept. Hardly worth it now that 5 is done. |
 | 11 | **`animateTiles`: keep a list of the tiles that change.** | Part of 4.8 to 13.5 ms | High. Every write to the map would have to keep the list right. |
 | 12 | **Write the hottest loops in ARM assembly.** | Not known | The owner's decision: `core/` is C89 only. The C version would stay, for the PC and as the thing to compare with. |
+| 13 | **`PTLScan`'s own loop**: four tiles of `Map` for each place of `tem`, `GetPValue` and `GetDisCC`. Walk the map with pointers. | About 123 ms of its 145 to 160 ms step (0.5 ms a step on average) | Low. Its `Rand16` for the highest pollution must stay in order. |
+| 14 | **`PopDenScan`'s search for zones and its copy into `PopDensity`.** Walk the map with pointers; two tiles per load could fit here (below). | About 56 ms of its 86 to 90 ms step | Low. |
 
-Item 6 comes next. The longest steps are now `DoPowerScan` (209 ms),
-`PTLScan` (194) and `PopDenScan` (140), and 6 shortens the last two. For the
-average, what is left is `animateTiles` and `MapScan`. Kobe needs to lose
-another 5 ms to reach normal speed before drawing.
+The longest steps are now `DoPowerScan` (209 ms), `PTLScan` (160) and
+`PopDenScan` (90). Items 13 and 14 shorten the last two. A smoothing pass
+could lose perhaps a quarter more by doing two columns at once, but it now
+takes about 10 ms, once in about 300 steps. For the average, what is left
+is `animateTiles` and `MapScan`. Kobe needs to lose another 5 ms to reach
+normal speed before drawing.
 
 **What is left in `MapScan`** (ms a round of 16 steps, found by leaving parts
 out, before the cheaper `y`): of Kobe's 212, zones 127 and the walk over the

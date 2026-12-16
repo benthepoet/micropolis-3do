@@ -62,6 +62,8 @@
 /* This file is part of a modified version of Micropolis: a port to the
  * 3DO, begun in 2026. It is translated from src/sim/s_scan.c of the original. */
 
+#include <string.h>
+
 #include "sim.h"
 
 
@@ -363,8 +365,77 @@ CrimeScan(void)
 }
 
 
+/* Not from the original: macros for the optimised passes below
+ * (docs/OPTIMIZATIONS.md). Each array is one block of columns, column x at
+ * x * h (initMapArrays). */
+
+/* The sum of the four neighbours of the byte at s, in column x and row y of
+ * a block of w columns of h bytes. A neighbour off the edge counts 0, as in
+ * the original. */
+#define NEIGHBOURS(s, x, y, w, h) \
+  ((((x) > 0) ? (s)[-(h)] : 0) + \
+   (((x) < ((w) - 1)) ? (s)[(h)] : 0) + \
+   (((y) > 0) ? (s)[-1] : 0) + \
+   (((y) < ((h) - 1)) ? (s)[1] : 0))
+
+/* One byte of DoSmooth's and DoSmooth2's pass with no dithering: q from the
+ * sum of p's neighbours, z. It is used at the edges, where at most four bytes
+ * are added, so the limit of 255 never acts; it is kept as in the original. */
+#define SMOOTH_HALF_ONE(q, p, z) \
+  do { \
+    (z) = ((z) + *(p)) >>2; \
+    if ((z) > 255) (z) = 255; \
+    *(q) = (Byte)(z); \
+  } while (0)
+
+/* DoSmooth's and DoSmooth2's pass with no dithering, from the block src into
+ * the block dst. The columns and rows at the edges use NEIGHBOURS. Inside, a
+ * column is walked with a pointer, keeping the bytes above and at the place
+ * from the step before. */
+#define SMOOTH_HALF(src, dst) \
+  do { \
+    register const Byte *p; \
+    register Byte *q; \
+    register int z, a, b, c, n; \
+    int x, y; \
+    \
+    for (x = 0; x < HWLDX; x++) { \
+      p = (src) + (x * HWLDY); \
+      q = (dst) + (x * HWLDY); \
+      if ((x == 0) || (x == (HWLDX - 1))) { \
+	for (y = 0; y < HWLDY; y++) { \
+	  z = NEIGHBOURS(p, x, y, HWLDX, HWLDY); \
+	  SMOOTH_HALF_ONE(q, p, z); \
+	  p++; \
+	  q++; \
+	} \
+	continue; \
+      } \
+      z = NEIGHBOURS(p, x, 0, HWLDX, HWLDY); \
+      SMOOTH_HALF_ONE(q, p, z); \
+      a = p[0]; \
+      b = p[1]; \
+      p++; \
+      q++; \
+      for (n = HWLDY - 2; n; n--) { \
+	c = p[1]; \
+	z = (a + b + c + p[-HWLDY] + p[HWLDY]) >>2; \
+	if (z > 255) z = 255; \
+	*q = (Byte)z; \
+	a = b; \
+	b = c; \
+	p++; \
+	q++; \
+      } \
+      z = NEIGHBOURS(p, x, HWLDY - 1, HWLDX, HWLDY); \
+      SMOOTH_HALF_ONE(q, p, z); \
+    } \
+  } while (0)
+
 /* comefrom: PTLScan */
 /* from s_scan.c: SmoothTerrain */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md) when not dithering.
+ * The dithering passes are the original's. */
 void
 SmoothTerrain(void)
 {
@@ -385,22 +456,49 @@ SmoothTerrain(void)
       y += dir;
     }
   } else {
-    register short x,y,z;
+    /* Optimised: Qtem and TerrainMem walked with pointers. */
+    register const Byte *p;
+    register Byte *q;
+    register int z, a, b, c, n;
+    int x, y;
 
-    for (x = 0; x < QWX; x++)
-      for (y = 0; y < QWY; y++) {
-	z = 0;
-	if (x > 0) z += Qtem[x - 1][y];
-	if (x < (QWX - 1)) z += Qtem[x + 1][y];
-	if (y > 0) z += Qtem[x][y - 1];
-	if (y < (QWY - 1)) z += Qtem[x][y + 1];
-	TerrainMem[x][y] = (unsigned char)((z >>2) + Qtem[x][y]) >>1;
+    for (x = 0; x < QWX; x++) {
+      p = Qtem[0] + (x * QWY);
+      q = TerrainMem[0] + (x * QWY);
+      if ((x == 0) || (x == (QWX - 1))) {
+	for (y = 0; y < QWY; y++) {
+	  z = NEIGHBOURS(p, x, y, QWX, QWY);
+	  *q = (unsigned char)((z >>2) + *p) >>1;
+	  p++;
+	  q++;
+	}
+	continue;
       }
+      z = NEIGHBOURS(p, x, 0, QWX, QWY);
+      *q = (unsigned char)((z >>2) + *p) >>1;
+      a = p[0];
+      b = p[1];
+      p++;
+      q++;
+      for (n = QWY - 2; n; n--) {
+	c = p[1];
+	z = a + c + p[-QWY] + p[QWY];
+	*q = (unsigned char)((z >>2) + b) >>1;
+	a = b;
+	b = c;
+	p++;
+	q++;
+      }
+      z = NEIGHBOURS(p, x, QWY - 1, QWX, QWY);
+      *q = (unsigned char)((z >>2) + *p) >>1;
+    }
   }
 }
 
 /* comefrom: PopDenScan */
 /* from s_scan.c: DoSmooth */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md) when not dithering.
+ * The dithering passes are the original's. */
 /* smooths data in tem[x][y] into tem2[x][y]  */
 void
 DoSmooth(void)
@@ -431,26 +529,15 @@ DoSmooth(void)
       y += dir;
     }
   } else {
-    register short x,y,z;
-
-    for (x = 0; x < HWLDX; x++) {
-      for (y = 0; y < HWLDY; y++) {
-	z = 0;
-	if (x > 0) z += tem[x - 1][y];
-	if (x < (HWLDX - 1)) z += tem[x + 1][y];
-	if (y > 0) z += tem[x][y - 1];
-	if (y < (HWLDY - 1)) z += tem[x][y + 1];
-	z = (z + tem[x][y]) >>2;
-	if (z > 255) z = 255;
-	tem2[x][y] = (unsigned char)z;
-      }
-    }
+    SMOOTH_HALF(tem[0], tem2[0]);	/* optimised */
   }
 }
 
 
 /* comefrom: PopDenScan */
 /* from s_scan.c: DoSmooth2 */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md) when not dithering.
+ * The dithering passes are the original's. */
 /* smooths data in tem2[x][y] into tem[x][y]  */
 void
 DoSmooth2(void)
@@ -481,35 +568,18 @@ DoSmooth2(void)
       y += dir;
     }
   } else {
-    register short x,y,z;
-
-    for (x = 0; x < HWLDX; x++) {
-      for (y = 0; y < HWLDY; y++) {
-	z = 0;
-	if (x > 0) z += tem2[x - 1][y];
-	if (x < (HWLDX - 1)) z += tem2[x + 1][y];
-	if (y > 0) z += tem2[x][y - 1];
-	if (y < (HWLDY - 1)) z += tem2[x][y + 1];
-	z = (z + tem2[x][y]) >>2;
-	if (z > 255) z = 255;
-	tem[x][y] = (unsigned char)z;
-      }
-    }
+    SMOOTH_HALF(tem2[0], tem[0]);	/* optimised */
   }
 }
 
 
 /* comefrom: PopDenScan */
 /* from s_scan.c: ClrTemArray */
+/* Not line for line: optimised (docs/OPTIMIZATIONS.md). tem is one block. */
 void
 ClrTemArray(void)
 {
-  register short x, y, z;
-
-  z = 0;
-  for (x = 0; x < HWLDX; x++)
-    for (y = 0; y < HWLDY; y++)
-      tem[x][y] = z;
+  memset(tem[0], 0, HWLDX * HWLDY);
 }
 
 
