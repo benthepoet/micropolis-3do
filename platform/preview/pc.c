@@ -1,10 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The preview's city on the PC: prints the checksum after a number of
  * frames, which the disc must reproduce (check.sh), and saves the map.
- *   pc CITY FRAMES [MAPFILE] */
+ *   pc CITY FRAMES [MAPFILE [ANIMATED]]
+ * ANIMATED is the map as the display's own clock shows it (anim.h), at
+ * CHECK_FRAME. With it, a second line gives animsum.h's number. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "city.h"
+#include "../video/anim.h"
+#include "animsum.h"
 
 #ifdef ORIGINAL
 /* Linked with the original's functions in place of the port's: the same
@@ -17,6 +21,31 @@ int SeedValue(void) { return 1; }
 void *MemAllocZero(int size) { return calloc(1, (size_t)size); }
 void *MemAlloc(int size) { return malloc((size_t)size); }
 void MemFree(void *p) { free(p); }
+
+/* As a city file, for tools/m1/render.py. 0 if it can't. */
+static int
+save(const char *path, unsigned char *data, int animated)
+{
+    const unsigned short *map = city_map();
+    long i;
+    int ok;
+    FILE *f;
+
+    for (i = 0; i < 12000; i++) {
+        int v = map[i];
+
+        if (animated)
+            v = ANIM_SHOWN(&anim, anim.frames[CHECK_FRAME], map, v, (int)(i / 100), (int)(i % 100),
+                           CHECK_FRAME);
+        data[3120 + i * 2] = (unsigned char)(v >> 8);
+        data[3121 + i * 2] = (unsigned char)(v & 255);
+    }
+    f = fopen(path, "wb");
+    if (f == NULL)
+        return 0;
+    ok = fwrite(data, 1, (size_t)CITY_BYTES, f) == (size_t)CITY_BYTES;
+    return fclose(f) == 0 && ok;
+}
 
 int
 main(int argc, char **argv)
@@ -43,19 +72,13 @@ main(int argc, char **argv)
         if (i < n)
             city_step();
     }
-    if (argc > 3) {
-        /* As a city file, for tools/m1/render.py. */
-        const unsigned short *map = city_map();
-
-        for (i = 0; i < 12000; i++) {
-            data[3120 + i * 2] = (unsigned char)(map[i] >> 8);
-            data[3121 + i * 2] = (unsigned char)(map[i] & 255);
-        }
-        f = fopen(argv[3], "wb");
-        if (f == NULL || fwrite(data, 1, (size_t)CITY_BYTES, f) != (size_t)CITY_BYTES ||
-            fclose(f) != 0)
-            return 1;
-    }
+    anim_init();
+    if (argc > 3 && !save(argv[3], data, 0))
+        return 1;
+    if (argc > 4 && !save(argv[4], data, 1))
+        return 1;
     printf("%08lx\n", city_checksum());
+    if (argc > 4)
+        printf("%08lx\n", anim_sum(city_map()));
     return 0;
 }

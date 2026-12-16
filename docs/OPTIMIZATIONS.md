@@ -39,6 +39,11 @@ drawn, 5,120 steps (320 rounds of 16), after the work under "Done":
 - Drawing comes on top: about 12 ms a picture in Opera, so roughly another
   quarter of the time at 20 pictures a second.
 
+**On the FZ-1** (2026-12-14, the preview disc, with the map drawn 20 times a
+second): 22 ms a step in Deadwood and 42 in Kobe. They were 67 in Deadwood
+before any of this, and 61 in Kobe after `animateTiles` alone. Each is the
+average of 16 steps at one moment, so it depends on which steps those were.
+
 ## Done
 
 | What | Kobe | Deadwood |

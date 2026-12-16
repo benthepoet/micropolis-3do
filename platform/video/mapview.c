@@ -31,6 +31,7 @@
  * it at 0 (line 76). tools/m1/render.py draws the same view on the PC.
  */
 #include "mapview.h"
+#include "anim.h"
 
 #include "blockfile.h"
 #include "graphics.h"
@@ -53,6 +54,14 @@
 static unsigned char *tiles;
 static u16 *plut;
 static CCB cels[COLS * ROWS];
+static const Anim *anim_now;
+static int anim_frame;
+
+void mv_animate(const Anim *a, int frame)
+{
+    anim_now = a;
+    anim_frame = frame & (ANIM_FRAMES - 1);
+}
 
 Err mv_init(const char **what)
 {
@@ -114,7 +123,12 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     int ty0 = (sy + 16) / 16 - 1;
     int ox = (sx + 16) % 16;
     int oy = (sy + 16) % 16;
-    int r, c;
+    const Anim *a = anim_now;
+    int frame = anim_frame;
+    const unsigned short *now = a != NULL ? a->frames[frame] : NULL;
+    CCB *cel = cels;
+    long x, y;
+    int r, c, mx, my, at;
 
     /* Past the map's edge no cel is drawn, so clear the strip there
        first: at most MV_MARGIN pixels on each side. Clearing the whole
@@ -131,25 +145,31 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     if (sy > MV_WORLD_Y * 16 - MV_SCREEN_H)
         mv_black(bitmap, 0, MV_WORLD_Y * 16 - sy - 1, MV_SCREEN_W, MV_SCREEN_H);
 
-    for (r = 0; r < ROWS; r++) {
-        for (c = 0; c < COLS; c++) {
-            CCB *cel = &cels[r * COLS + c];
-            int mx = tx0 + c;
-            int my = ty0 + r;
-            unsigned short tile;
+    /* Everything that steps evenly from tile to tile is added up, not
+       multiplied out: this runs 336 times a picture. */
+    y = -oy * 65536L;
+    for (r = 0, my = ty0; r < ROWS; r++, my++, y += 16 * 65536L) {
+        x = -ox * 65536L;
+        at = tx0 * MV_WORLD_Y + my;
+        for (c = 0, mx = tx0; c < COLS;
+             c++, mx++, at += MV_WORLD_Y, x += 16 * 65536L, cel++) {
+            int tile, t;
 
-            if (mx < 0 || my < 0 || mx >= MV_WORLD_X || my >= MV_WORLD_Y) {
+            if ((unsigned)mx >= MV_WORLD_X || (unsigned)my >= MV_WORLD_Y) {
                 cel->ccb_Flags |= CCB_SKIP;
                 continue;
             }
-            cel->ccb_Flags &= ~CCB_SKIP;
-            tile = map[mx * MV_WORLD_Y + my];
-            if ((tile & LOMASK) >= TILE_COUNT)
-                tile = (unsigned short)(tile - TILE_COUNT);
-            tile &= LOMASK;
-            cel->ccb_SourcePtr = (CelData *)(tiles + (long)tile * TILE_BYTES);
-            cel->ccb_XPos = (Coord)((c * 16 - ox) * 65536L);
-            cel->ccb_YPos = (Coord)((r * 16 - oy) * 65536L);
+            if (cel->ccb_Flags & CCB_SKIP)
+                cel->ccb_Flags &= ~CCB_SKIP;
+            tile = map[at];
+            if (a != NULL)
+                tile = ANIM_SHOWN(a, now, map, tile, mx, my, frame);
+            t = tile & LOMASK;
+            if (t >= TILE_COUNT)
+                t -= TILE_COUNT;
+            cel->ccb_SourcePtr = (CelData *)(tiles + t * TILE_BYTES);
+            cel->ccb_XPos = (Coord)x;
+            cel->ccb_YPos = (Coord)y;
         }
     }
     DrawCels(bitmap, &cels[0]);

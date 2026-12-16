@@ -8,6 +8,8 @@
 
 #include "types.h"
 
+struct Anim;
+
 #define MV_WORLD_X 120
 #define MV_WORLD_Y 100
 #define MV_SCREEN_W 320
@@ -24,6 +26,10 @@
 /* Loads the tile set from disc. Returns 0, or a negative error with
    *what naming the file that failed. */
 Err mv_init(const char **what);
+
+/* From now on mv_draw shows tiles as a says (anim.h), at this frame. NULL,
+   as at the start: as the map has them. */
+void mv_animate(const struct Anim *a, int frame);
 
 /* Draws the view of map (Map[x][y] at map[x * MV_WORLD_Y + y]) whose top
    left corner is map pixel (sx, sy) into bitmap. sx and sy may be in
