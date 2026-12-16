@@ -69,7 +69,7 @@
 /* The 3DO's stddef.h is empty; its NULL is in types_null.h, which is not a
  * standard header. */
 #ifndef NULL
-#define NULL 0
+#define NULL ((void *)0)
 #endif
 
 /* As the pinned build. */

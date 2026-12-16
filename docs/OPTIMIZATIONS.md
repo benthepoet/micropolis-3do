@@ -82,7 +82,7 @@ part takes now, which is the most there is to gain.
 
 | # | What | Gain | Risk and notes |
 | --- | --- | --- | --- |
-| 1 | **Closed (2026-12-16), on trapexit's advice: don't use `-za0`.** Let the compiler load 16-bit values in one instruction (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1, and the same disc without it (`loadtest-now`) worked. So the option is the likely cause, though a bad copy of the one disc isn't ruled out. It works in Opera, so Opera can't be trusted to show this fault. The port keeps `-za1`. |
+| 1 | **Closed (2026-12-16), on trapexit's advice: don't use `-za0`.** Let the compiler load 16-bit values in one instruction (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1, and the same disc without it (`loadtest-now`) worked. trapexit advises against it, and against 16-bit values on the 3DO in general, so the option is taken as the cause. It works in Opera, so Opera can't be trusted to show this fault. The port keeps `-za1`. |
 | 2 | **Done.** `MapScan`: power flags. | | |
 | 3 | **Done.** `MapScan`: roads. | | |
 | 4 | **Done.** Traffic. | | |

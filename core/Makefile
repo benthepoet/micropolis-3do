@@ -21,6 +21,11 @@ ARMCFLAGS := -O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 \
 # meant for ARM's library (3do-devkit docs/devnotes). The core includes
 # only the C library's, by "name.h", never <name.h>.
 ARMCFLAGS += -I$(TDO_DEVKIT_PATH)/include/3do
+# No core header may share a name with one there: "name.h" looks in core/
+# first, so the core's would hide the library's.
+ifeq ($(TDO_DEVKIT_PATH),)
+ARMCHECK = $(error TDO_DEVKIT_PATH is not set: build in the container)
+endif
 
 PC  := $(SRCS:%.c=$(OUT)/pc/%.o)
 ARM := $(SRCS:%.c=$(OUT)/arm/%.o)
@@ -52,6 +57,7 @@ $(OUT)/pc/%.o: %.c sim.h platform_api.h
 	gcc $(PCFLAGS) -c $< -o $@
 
 $(OUT)/arm/%.o: %.c sim.h platform_api.h
+	$(ARMCHECK)
 	@mkdir -p $(@D)
 	armcc $(ARMCFLAGS) -c $< -o $@
 
