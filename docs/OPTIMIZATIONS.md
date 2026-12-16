@@ -16,6 +16,17 @@ rules.
   which times the core with nothing drawn. Opera was within 4% of the
   FZ-1 for the simulation. Confirm on the FZ-1. At the end of each city
   the bench also times single calls of the scans and the smoothing passes.
+- Follow the 3do-devkit's notes on the CPU
+  (https://github.com/trapexit/3do-devkit/tree/master/docs/devnotes): the
+  ARM60 has no caches, no 16-bit loads or stores and no divide
+  instruction (a division is a library call of 20 to 140 cycles), and
+  only 5 registers are kept for a function's variables. In optimised code:
+  - Use `int` for local variables, not `short` or `char`, which need
+    extending after each change. Only where the comparison shows the same
+    results: the original's `short` data, and any value that wraps at 16
+    bits, stay as they are.
+  - Read the map as 32-bit words where a loop goes through it in order.
+  - Keep divisions out of loops; few variables live at once.
 
 ## Where the time goes
 
@@ -71,7 +82,7 @@ part takes now, which is the most there is to gain.
 
 | # | What | Gain | Risk and notes |
 | --- | --- | --- | --- |
-| 1 | **Shelved (owner, 2026-12-14): let the compiler load 16-bit values in one instruction** (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1, and the same disc without it (`loadtest-now`) worked. So the option is the likely cause, though a bad copy of the one disc isn't ruled out. It works in Opera, so Opera can't be trusted to show this fault. The port keeps `-za1`. |
+| 1 | **Closed (2026-12-16), on trapexit's advice: don't use `-za0`.** Let the compiler load 16-bit values in one instruction (`-za0` in place of `-za1`). The ARM60 has no 16-bit load, so each one is now two byte loads. | Measured in Opera: 5% of every step (Kobe 49.2 to 46.7 ms) | The test disc built with it (`loadtest-one`) didn't load on the FZ-1, and the same disc without it (`loadtest-now`) worked. So the option is the likely cause, though a bad copy of the one disc isn't ruled out. It works in Opera, so Opera can't be trusted to show this fault. The port keeps `-za1`. |
 | 2 | **Done.** `MapScan`: power flags. | | |
 | 3 | **Done.** `MapScan`: roads. | | |
 | 4 | **Done.** Traffic. | | |

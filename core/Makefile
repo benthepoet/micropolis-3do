@@ -17,6 +17,10 @@ PCFLAGS := -m32 -fno-pie -msse2 -mfpmath=sse -std=c89 -pedantic -fwrapv \
 # As every 3DO build here.
 ARMCFLAGS := -O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 \
              -apcs 3/32/nofp/swst/wide/softfp
+# The 3DO's own C library headers. Without -I armcc uses its built-in ones,
+# meant for ARM's library (3do-devkit docs/devnotes). The core includes
+# only the C library's, by "name.h", never <name.h>.
+ARMCFLAGS += -I$(TDO_DEVKIT_PATH)/include/3do
 
 PC  := $(SRCS:%.c=$(OUT)/pc/%.o)
 ARM := $(SRCS:%.c=$(OUT)/arm/%.o)
@@ -25,11 +29,17 @@ CASEOBJS := $(CASES:%.c=$(OUT)/cases/%.o)
 EXTRA := $(OUT)/compare.o $(OUT)/cases/seams.o $(OUT)/cases/state.o
 CITY_DIR := $(ROOT)/ref/micropolis-activity/cities
 
-.PHONY: all compare notices clean
-all: notices $(PC) $(ARM)
+.PHONY: all compare notices includes clean
+all: notices includes $(PC) $(ARM)
 
 notices:
 	python3 $(ROOT)/tools/ci/notices.py
+
+# armcc takes <name.h> from its built-in headers (see ARMCFLAGS).
+includes:
+	@if grep -n '^[[:space:]]*#[[:space:]]*include[[:space:]]*<' $(SRCS) *.h; \
+	then echo 'includes: the core must include "name.h", not <name.h>'; \
+	exit 1; else echo 'includes: OK'; fi
 
 compare: $(PC) $(CASEOBJS) $(EXTRA)
 	$(MAKE) -s -C $(ROOT)/ref/build CC=gcc OPT=-O0

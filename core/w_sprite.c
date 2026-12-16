@@ -62,7 +62,7 @@
 /* This file is part of a modified version of Micropolis: a port to the
  * 3DO, begun in 2026. It is translated from src/sim/w_sprite.c of the original. */
 
-#include <string.h>
+#include "string.h"
 
 #include "sim.h"
 #include "platform_api.h"
