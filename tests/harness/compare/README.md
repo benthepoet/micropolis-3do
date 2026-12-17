@@ -60,6 +60,16 @@ start. They are translated and compared in the same way. Any other address in
 allocated memory fails the case. An address that was never set still holds
 `malloc`'s pattern, and that is allowed if both sides have it. Blocks are told
 apart only by size, so a second kind of block must not have a listed size.
+The build stops if two kinds share one.
+
+A block with an address in every word, such as `GetIndString`'s list of
+lines, is an `array`, listed by each size it has. The list is four bytes for
+each byte of the file it indexes, so its sizes are those of the files.
+
+Memory one side allocates to set up a case, such as a file the platform has
+read, the other side must allocate too, in the same order. The original's
+`GetResource` and the port's platform stand-in both have to have read a
+file before `GetIndString` is compared with it read.
 
 Each case starts with empty areas and both sides' starting values, so it
 gives the same result alone as in a full run. A port file that calls another
@@ -132,6 +142,7 @@ function its case. `compare Rand` runs the cases of one function.
 ## Its own test
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
-random-number, map memory, sprite list and sound functions, compiled again by
-clang `-O2`, as the port. They must match, and forty-one planted mistakes, four of
-them in the engine itself, must each be caught. Tier 1 runs it.
+random-number, map memory, sprite list, sound and string table functions,
+compiled again by clang `-O2`, as the port. They must match, and fifty planted
+mistakes, six of them in the engine itself, must each be caught. Tier 1 runs
+it.

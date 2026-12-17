@@ -21,6 +21,10 @@ HEAP = ('malloc', 'calloc', 'free')
 # Every UI call of the original goes through its Eval to this one.
 UI = 'Tcl_Eval'
 OTHER_HEAP = ('realloc', 'strdup', 'memalign', 'valloc')
+# The kinds of line in pointers.txt that aren't a global's name.
+KINDS = ('block', 'array')
+# An array's place in cmp_addresses: every word (compare.c).
+EVERY = 0xffffffff
 POINTERS = os.environ.get('CMP_POINTERS') or \
     os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pointers.txt')
 
@@ -152,13 +156,25 @@ def main():
 
     with open(POINTERS) as f:
         lines = [line.split() for line in f if line[:1] not in '#\n']
-    pointers = {line[0] for line in lines if line[0] != 'block'}
+    pointers = {line[0] for line in lines if line[0] not in KINDS}
     blocks = [(line[1], *map(int, line[2:])) for line in lines
               if line[0] == 'block']
     for name, size, *places in blocks:
         if not places or any(p % 4 or p + 4 > size for p in places):
             sys.exit(f'compare: {name}: in pointers.txt, but its addresses '
                      'are not whole words inside the block')
+    # An array: blocks of these sizes hold an address in every whole word.
+    arrays = [(line[1], int(size)) for line in lines if line[0] == 'array'
+              for size in line[2:]]
+    for name, size in arrays:
+        if size < 4 or size % 4:
+            sys.exit(f'compare: {name}: in pointers.txt, but {size} bytes '
+                     'is not a whole number of addresses')
+    sizes = [b[1] for b in blocks] + [a[1] for a in arrays]
+    for size in sizes:
+        if sizes.count(size) > 1:
+            sys.exit(f'compare: pointers.txt gives two kinds of block '
+                     f'{size} bytes')
     for name in pointers:
         if ref_globals.get(name, 1) % 4:
             sys.exit(f'compare: {name}: in pointers.txt, but its size is not '
@@ -194,6 +210,8 @@ def main():
         for name, size, *places in blocks:
             for place in places:
                 f.write(f'.long {string(name)}, {size}, {place}\n')
+        for name, size in arrays:
+            f.write(f'.long {string(name)}, {size}, {EVERY}\n')
         f.write('.long 0, 0, 0\n.globl cmp_functions\ncmp_functions:\n')
         for name in functions:
             f.write(f'.long {string(name)}, .Lport_{name}, .Lref_{name}\n')
