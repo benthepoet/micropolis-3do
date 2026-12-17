@@ -632,27 +632,27 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | --- | --- | --- | --- | --- | --- |
 | [ ] | `GenerateNewCity` | s_gen.c:82 | core |  |  |
 | [ ] | `GenerateSomeCity` | s_gen.c:88 | split | `MemFree`, `ClockNow`, `UIDidGenerateNewCity` |  |
-| [ ] | `ERand` | s_gen.c:115 | core |  |  |
-| [ ] | `GenerateMap` | s_gen.c:127 | core |  |  |
-| [ ] | `ClearMap` | s_gen.c:157 | core |  |  |
-| [ ] | `ClearUnnatural` | s_gen.c:167 | core |  |  |
-| [ ] | `MakeNakedIsland` | s_gen.c:183 | core |  |  |
-| [ ] | `MakeIsland` | s_gen.c:218 | core |  |  |
-| [ ] | `MakeLakes` | s_gen.c:226 | core |  |  |
-| [ ] | `GetRandStart` | s_gen.c:252 | core |  |  |
-| [ ] | `MoveMap` | s_gen.c:261 | core |  |  |
-| [ ] | `TreeSplash` | s_gen.c:271 | core |  |  |
-| [ ] | `DoTrees` | s_gen.c:294 | core |  |  |
-| [ ] | `SmoothRiver` | s_gen.c:313 | core |  |  |
-| [ ] | `IsTree` | s_gen.c:349 | core |  |  |
-| [ ] | `SmoothTrees` | s_gen.c:358 | core |  |  |
-| [ ] | `DoRivers` | s_gen.c:396 | core |  |  |
-| [ ] | `DoBRiv` | s_gen.c:414 | core |  |  |
-| [ ] | `DoSRiv` | s_gen.c:439 | core |  |  |
-| [ ] | `PutOnMap` | s_gen.c:464 | core |  |  |
-| [ ] | `BRivPlop` | s_gen.c:486 | core |  |  |
-| [ ] | `SRivPlop` | s_gen.c:506 | core |  |  |
-| [ ] | `SmoothWater` | s_gen.c:523 | core |  |  |
+| [x] | `ERand` | s_gen.c:115 | core |  |  |
+| [x] | `GenerateMap` | s_gen.c:127 | core |  |  |
+| [x] | `ClearMap` | s_gen.c:157 | core |  |  |
+| [x] | `ClearUnnatural` | s_gen.c:167 | core |  |  |
+| [x] | `MakeNakedIsland` | s_gen.c:183 | core |  |  |
+| [x] | `MakeIsland` | s_gen.c:218 | core |  |  |
+| [x] | `MakeLakes` | s_gen.c:226 | core |  |  |
+| [x] | `GetRandStart` | s_gen.c:252 | core |  |  |
+| [x] | `MoveMap` | s_gen.c:261 | core |  |  |
+| [x] | `TreeSplash` | s_gen.c:271 | core |  |  |
+| [x] | `DoTrees` | s_gen.c:294 | core |  |  |
+| [x] | `SmoothRiver` | s_gen.c:313 | core |  |  |
+| [x] | `IsTree` | s_gen.c:349 | core |  |  |
+| [x] | `SmoothTrees` | s_gen.c:358 | core |  |  |
+| [x] | `DoRivers` | s_gen.c:396 | core |  |  |
+| [x] | `DoBRiv` | s_gen.c:414 | core |  |  |
+| [x] | `DoSRiv` | s_gen.c:439 | core |  |  |
+| [x] | `PutOnMap` | s_gen.c:464 | core |  |  |
+| [x] | `BRivPlop` | s_gen.c:486 | core |  |  |
+| [x] | `SRivPlop` | s_gen.c:506 | core |  |  |
+| [x] | `SmoothWater` | s_gen.c:523 | core |  |  |
 
 ### City file load and save
 

@@ -694,6 +694,35 @@ int EvalInd(int traf);
 int DoFreePop(void);
 int SetZPower(void);
 
+/* s_gen.c */
+extern short XStart, YStart, MapX, MapY;
+extern short Dir, LastDir;
+extern int TreeLevel;
+extern int LakeLevel;
+extern int CurveLevel;
+extern int CreateIsland;
+int ERand(short limit);
+void GenerateMap(int r);
+void ClearMap(void);
+void ClearUnnatural(void);
+void MakeNakedIsland(void);
+void MakeIsland(void);
+void MakeLakes(void);
+void GetRandStart(void);
+void MoveMap(short dir);
+void TreeSplash(short xloc, short yloc);
+void DoTrees(void);
+void SmoothRiver(void);
+int IsTree(int cell);
+void SmoothTrees(void);
+void DoRivers(void);
+void DoBRiv(void);
+void DoSRiv(void);
+void PutOnMap(short Mchar, short Xoff, short Yoff);
+void BRivPlop(void);
+void SRivPlop(void);
+void SmoothWater(void);
+
 /* s_power.c */
 int MoveMapSim(short MDir);
 short TestForCond(short TFDir);
