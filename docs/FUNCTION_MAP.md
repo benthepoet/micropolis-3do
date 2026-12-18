@@ -304,7 +304,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `InitGraphMax` | w_graph.c:571 | core |  | also sets negative history values to 0 |
 | [ ] | `DoNewMap` | w_map.c:335 | core |  |  |
 | [ ] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
-| [ ] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
+| [x] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
 | [ ] | `GameStarted` | w_stubs.c:120 | split | `ClockNow` |  |
 | [ ] | `DoPlayNewCity` | w_stubs.c:153 | split | `UIPlayNewCity` |  |
 | [ ] | `DoReallyStartGame` | w_stubs.c:159 | split | `UIReallyStartGame` |  |
@@ -313,23 +313,23 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `InitGame` | w_stubs.c:186 | core |  |  |
 | [ ] | `MicropolisTimerProc` | w_tk.c:581 | core |  |  |
 | [ ] | `ReallyStartMicropolisTimer` | w_tk.c:600 | split | `ClockTimer` | the 50 ms rest applies whenever a display exists |
-| [ ] | `StartMicropolisTimer` | w_tk.c:632 | split | `ClockIdle` |  |
-| [ ] | `StopMicropolisTimer` | w_tk.c:643 | split | `ClockIdleCancel`, `ClockCancel` |  |
+| [x] | `StartMicropolisTimer` | w_tk.c:632 | split | `ClockIdle` |  |
+| [x] | `StopMicropolisTimer` | w_tk.c:643 | split | `ClockIdleCancel`, `ClockCancel` |  |
 | [ ] | `DelayedUpdate` | w_tk.c:671 | core |  | runs a whole sim_update outside a frame, so Kick changes state |
-| [ ] | `Kick` | w_tk.c:680 | split | `ClockIdle` |  |
+| [x] | `Kick` | w_tk.c:680 | split | `ClockIdle` |  |
 | [ ] | `StopEarthquake` | w_tk.c:690 | split | `ClockCancel` |  |
 | [ ] | `DoEarthQuake` | w_tk.c:700 | split | `UIEarthQuake`, `ClockCancel`, `ClockTimer` |  |
-| [ ] | `Pause` | w_util.c:124 | core |  |  |
-| [ ] | `Resume` | w_util.c:134 | core |  |  |
-| [ ] | `setSpeed` | w_util.c:143 | split | `UISetSpeed` |  |
-| [ ] | `setSkips` | w_util.c:170 | core |  |  |
-| [ ] | `SetGameLevelFunds` | w_util.c:177 | core |  |  |
-| [ ] | `SetGameLevel` | w_util.c:197 | core |  |  |
-| [ ] | `UpdateGameLevel` | w_util.c:204 | split | `UISetGameLevel` |  |
-| [ ] | `setCityName` | w_util.c:213 | core |  |  |
-| [ ] | `setAnyCityName` | w_util.c:226 | split | `UISetCityName` |  |
+| [x] | `Pause` | w_util.c:124 | core |  |  |
+| [x] | `Resume` | w_util.c:134 | core |  |  |
+| [x] | `setSpeed` | w_util.c:143 | split | `UISetSpeed` |  |
+| [x] | `setSkips` | w_util.c:170 | core |  |  |
+| [x] | `SetGameLevelFunds` | w_util.c:177 | core |  |  |
+| [x] | `SetGameLevel` | w_util.c:197 | core |  |  |
+| [x] | `UpdateGameLevel` | w_util.c:204 | split | `UISetGameLevel` |  |
+| [x] | `setCityName` | w_util.c:213 | core |  |  |
+| [x] | `setAnyCityName` | w_util.c:226 | split | `UISetCityName` |  |
 | [ ] | `SetYear` | w_util.c:236 | core |  |  |
-| [ ] | `CurrentYear` | w_util.c:250 | core |  |  |
+| [x] | `CurrentYear` | w_util.c:250 | core |  |  |
 | [ ] | `DoNewGame` | w_util.c:269 | split | `UINewGame` |  |
 | [ ] | `UpdateFlush` | w_x.c:151 | split | `ShowFrame` | counts sim_skip down |
 
@@ -453,9 +453,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `ShowBudgetWindowAndStartWaiting` | w_budget.c:317 | split | `UIShowBudgetAndWait` |  |
 | [ ] | `SetBudget` | w_budget.c:325 | split | `UISetBudget` |  |
 | [ ] | `SetBudgetValues` | w_budget.c:336 | split | `UISetBudgetValues` |  |
-| [ ] | `Spend` | w_stubs.c:85 | core |  |  |
-| [ ] | `SetFunds` | w_stubs.c:91 | core |  |  |
-| [ ] | `makeDollarDecimalStr` | w_util.c:67 | core |  |  |
+| [x] | `Spend` | w_stubs.c:85 | core |  |  |
+| [x] | `SetFunds` | w_stubs.c:91 | core |  |  |
+| [x] | `makeDollarDecimalStr` | w_util.c:67 | core |  |  |
 
 ### Evaluation
 
@@ -695,8 +695,8 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `UpdateGraphs` | w_update.c:101 | core |  |  |
 | [ ] | `UpdateEvaluation` | w_update.c:107 | core |  |  |
 | [ ] | `UpdateHeads` | w_update.c:113 | core |  |  |
-| [ ] | `UpdateFunds` | w_update.c:120 | core |  |  |
-| [ ] | `ReallyUpdateFunds` | w_update.c:127 | split | `UISetFunds` | clamps TotalFunds to 0 when it is negative |
+| [x] | `UpdateFunds` | w_update.c:120 | core |  |  |
+| [x] | `ReallyUpdateFunds` | w_update.c:127 | split | `UISetFunds` | clamps TotalFunds to 0 when it is negative |
 | [ ] | `doTimeStuff` | w_update.c:150 | core |  |  |
 | [ ] | `updateDate` | w_update.c:158 | split | `UISetDate` | wraps the year at 1,000,000 and runs doMessage every frame |
 | [ ] | `showValves` | w_update.c:194 | core |  |  |

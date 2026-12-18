@@ -41,6 +41,57 @@ UIMakeSound(const char *channel, const char *id)
 }
 
 void
+UISetSpeed(int speed)
+{
+    (void)speed;
+}
+
+void
+UISetGameLevel(int level)
+{
+    (void)level;
+}
+
+void
+UISetCityName(const char *name)
+{
+    (void)name;
+}
+
+void
+UISetFunds(const char *text)
+{
+    (void)text;
+}
+
+/* The preview runs its own steps, not the original's timer, so nothing
+ * here queues or cancels a job yet. */
+void
+ClockNow(long *sec, long *usec)
+{
+    *sec = 1000000000L;
+    *usec = 0;
+}
+
+void
+ClockIdle(int job)
+{
+    (void)job;
+}
+
+void
+ClockIdleCancel(int job)
+{
+    (void)job;
+}
+
+void
+ClockCancel(int token)
+{
+    (void)token;
+}
+
+void
 city_init(void)
 {
     initMapArrays();

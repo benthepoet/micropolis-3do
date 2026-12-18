@@ -2,6 +2,7 @@
 /* The platform's side of core/platform_api.h, for the comparison. The
  * seeds are in seed.c, with the case that sets them. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "compare.h"
 
@@ -35,6 +36,83 @@ UIMakeSound(const char *channel, const char *id)
     cmp_ui(text);
     if (strstr(id, "[MonsterSpeed]"))
         Rand(40);
+}
+
+void
+UISetSpeed(int speed)
+{
+    char text[64];
+
+    sprintf(text, "UISetSpeed %d", speed);
+    cmp_ui(text);
+}
+
+void
+UISetGameLevel(int level)
+{
+    char text[64];
+
+    sprintf(text, "UISetGameLevel %d", level);
+    cmp_ui(text);
+}
+
+void
+UISetCityName(const char *name)
+{
+    char text[1024];
+
+    sprintf(text, "UISetCityName {%s}", name);
+    cmp_ui(text);
+}
+
+void
+UISetFunds(const char *funds)
+{
+    char text[256];
+
+    sprintf(text, "UISetFunds {%s}", funds);
+    cmp_ui(text);
+}
+
+/* The clock is the original's virtual clock (ref/patches/headless), and
+ * the idle queue is kept here as jobs, for the cases to compare with the
+ * original's queue. ClockCancel remembers the last token. */
+extern void ref_hl_vclock_get(long *sec, long *usec);
+
+#define IDLE_MAX 64
+int cmp_idle[IDLE_MAX], cmp_idle_count, cmp_cancelled;
+
+void
+ClockNow(long *sec, long *usec)
+{
+    ref_hl_vclock_get(sec, usec);
+}
+
+void
+ClockIdle(int job)
+{
+    if (cmp_idle_count == IDLE_MAX) {
+        printf("seams: the idle queue is full\n");
+        exit(1);
+    }
+    cmp_idle[cmp_idle_count++] = job;
+}
+
+void
+ClockIdleCancel(int job)
+{
+    int i, j;
+
+    for (i = 0, j = 0; i < cmp_idle_count; i++)
+        if (cmp_idle[i] != job)
+            cmp_idle[j++] = cmp_idle[i];
+    cmp_idle_count = j;
+}
+
+void
+ClockCancel(int token)
+{
+    cmp_cancelled = token;
 }
 
 /* The port's memory area (tests/harness/compare/README.md). */
