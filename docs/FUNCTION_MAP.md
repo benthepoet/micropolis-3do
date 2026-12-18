@@ -317,8 +317,8 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `StopMicropolisTimer` | w_tk.c:643 | split | `ClockIdleCancel`, `ClockCancel` |  |
 | [ ] | `DelayedUpdate` | w_tk.c:671 | core |  | runs a whole sim_update outside a frame, so Kick changes state |
 | [x] | `Kick` | w_tk.c:680 | split | `ClockIdle` |  |
-| [ ] | `StopEarthquake` | w_tk.c:690 | split | `ClockCancel` |  |
-| [ ] | `DoEarthQuake` | w_tk.c:700 | split | `UIEarthQuake`, `ClockCancel`, `ClockTimer` |  |
+| [x] | `StopEarthquake` | w_tk.c:690 | split | `ClockCancel` |  |
+| [x] | `DoEarthQuake` | w_tk.c:700 | split | `UIEarthQuake`, `ClockCancel`, `ClockTimer` |  |
 | [x] | `Pause` | w_util.c:124 | core |  |  |
 | [x] | `Resume` | w_util.c:134 | core |  |  |
 | [x] | `setSpeed` | w_util.c:143 | split | `UISetSpeed` |  |
@@ -481,17 +481,17 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `DoDisasters` | s_disast.c:74 | core |  |  |
-| [ ] | `ScenarioDisaster` | s_disast.c:118 | core |  |  |
-| [ ] | `MakeMeltdown` | s_disast.c:151 | core |  |  |
-| [ ] | `FireBomb` | s_disast.c:167 | core |  |  |
-| [ ] | `MakeEarthquake` | s_disast.c:178 | core |  |  |
-| [ ] | `SetFire` | s_disast.c:205 | core |  |  |
-| [ ] | `MakeFire` | s_disast.c:225 | core |  |  |
-| [ ] | `Vunerable` | s_disast.c:246 | core |  |  |
-| [ ] | `MakeFlood` | s_disast.c:260 | core |  |  |
+| [x] | `DoDisasters` | s_disast.c:74 | core |  |  |
+| [x] | `ScenarioDisaster` | s_disast.c:118 | core |  |  |
+| [x] | `MakeMeltdown` | s_disast.c:151 | core |  |  |
+| [x] | `FireBomb` | s_disast.c:167 | core |  |  |
+| [x] | `MakeEarthquake` | s_disast.c:178 | core |  |  |
+| [x] | `SetFire` | s_disast.c:205 | core |  |  |
+| [x] | `MakeFire` | s_disast.c:225 | core |  | the simulation never calls it; the interface does (w_keys.c, sim MakeFire) |
+| [x] | `Vunerable` | s_disast.c:246 | core |  |  |
+| [x] | `MakeFlood` | s_disast.c:260 | core |  |  |
 | [x] | `DoFlood` | s_disast.c:293 | core |  |  |
-| [ ] | `DropFireBombs` | w_stubs.c:180 | split | `DropFireBombs` | the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3) |
+| [x] | `DropFireBombs` | w_stubs.c:180 | split | `DropFireBombs` | the seam is the whole function; the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3) |
 
 ### Sprites
 

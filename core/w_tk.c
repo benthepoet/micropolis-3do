@@ -71,6 +71,9 @@ int sim_timer_token = 0;
 int sim_timer_idle = 0;
 int sim_timer_set = 0;
 int UpdateDelayed = 0;
+int earthquake_timer_token;
+int earthquake_timer_set = 0;
+int earthquake_delay = 3000;
 
 
 /* from w_tk.c: StartMicropolisTimer */
@@ -116,4 +119,36 @@ Kick(void)
     UpdateDelayed = 1;
     ClockIdle(CLOCK_DELAYED_UPDATE);
   }
+}
+
+
+/* from w_tk.c: StopEarthquake */
+/* Split: Tk_DeleteTimerHandler is ClockCancel. */
+void
+StopEarthquake(void)
+{
+  ShakeNow = 0;
+  if (earthquake_timer_set) {
+    ClockCancel(earthquake_timer_token);
+  }
+  earthquake_timer_set = 0;
+}
+
+
+/* from w_tk.c: DoEarthQuake */
+/* Split: Eval("UIEarthQuake") is UIEarthQuake, Tk_DeleteTimerHandler is
+ * ClockCancel, Tk_CreateTimerHandler(earthquake_delay, StopEarthquake) is
+ * ClockTimer with the delay in microseconds. As in the original, the
+ * token is not kept, so earthquake_timer_token stays 0 (BUG-013). */
+void
+DoEarthQuake(void)
+{
+  MakeSound("city", "Explosion-Low");
+  UIEarthQuake();
+  ShakeNow++;
+  if (earthquake_timer_set) {
+    ClockCancel(earthquake_timer_token);
+  }
+  ClockTimer(earthquake_delay * 1000L, CLOCK_STOP_EARTHQUAKE);
+  earthquake_timer_set = 1;
 }

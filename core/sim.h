@@ -543,6 +543,9 @@ extern int sim_timer_token;
 extern int sim_timer_idle;
 extern int sim_timer_set;
 extern int UpdateDelayed;
+extern int earthquake_timer_token;
+extern int earthquake_timer_set;
+extern int earthquake_delay;
 
 /* Globals: w_update.c */
 extern short MustUpdateFunds;
@@ -675,6 +678,8 @@ int CurrentYear(void);
 void StartMicropolisTimer(void);
 void StopMicropolisTimer(void);
 void Kick(void);
+void StopEarthquake(void);
+void DoEarthQuake(void);
 
 /* w_update.c */
 void UpdateFunds(void);
@@ -700,6 +705,15 @@ void DistIntMarket(void);
 void animateTiles(void);
 
 /* s_disast.c */
+void DoDisasters(void);
+void ScenarioDisaster(void);
+void MakeMeltdown(void);
+void FireBomb(void);
+void MakeEarthquake(void);
+void SetFire(void);
+void MakeFire(void);
+int Vunerable(int tem);
+void MakeFlood(void);
 void DoFlood(void);
 
 /* s_zone.c */

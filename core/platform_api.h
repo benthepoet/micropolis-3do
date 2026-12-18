@@ -29,6 +29,7 @@ void ClockNow(long *sec, long *usec);
  * the core function named here. */
 #define CLOCK_START_TIMER	1	/* ReallyStartMicropolisTimer */
 #define CLOCK_DELAYED_UPDATE	2	/* DelayedUpdate */
+#define CLOCK_STOP_EARTHQUAKE	3	/* StopEarthquake */
 
 /* Tk_DoWhenIdle: run the job once, when no frame or event is waiting.
  * Queued jobs run in the order they were queued. */
@@ -37,8 +38,13 @@ void ClockIdle(int job);
 /* Tk_CancelIdleCall: take the job out of the idle queue, if it is there. */
 void ClockIdleCancel(int job);
 
+/* Tk_CreateTimerHandler: run the job once, usec microseconds of virtual
+ * time from now. Gives the timer's token, never 0. */
+int ClockTimer(long usec, int job);
+
 /* Tk_DeleteTimerHandler: cancel the timer with this token (from
- * ClockTimer, never 0). */
+ * ClockTimer). A token of 0 cancels nothing: DoEarthQuake and
+ * StopEarthquake pass it. */
 void ClockCancel(int token);
 
 /* The interface's commands (docs/STUB_SPEC.md). Each is logged with the
@@ -65,5 +71,13 @@ void UISetCityName(const char *name);
 /* UISetFunds {text}
  * The text is "Funds: " and the amount as makeDollarDecimalStr gives it. */
 void UISetFunds(const char *text);
+
+/* UIEarthQuake */
+void UIEarthQuake(void);
+
+/* DropFireBombs
+ * The platform calls FireBomb at once, then again 300, 600 and 900 ms of
+ * virtual time later (section 11). */
+void DropFireBombs(void);
 
 #endif

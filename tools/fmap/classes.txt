@@ -127,6 +127,8 @@ done makeDollarDecimalStr Pause Resume setSpeed setSkips SetGameLevelFunds
 done SetGameLevel UpdateGameLevel setCityName setAnyCityName CurrentYear
 done StartMicropolisTimer StopMicropolisTimer Kick Spend SetFunds TickCount
 done UpdateFunds ReallyUpdateFunds
+done DoDisasters ScenarioDisaster MakeMeltdown FireBomb MakeEarthquake SetFire
+done MakeFire Vunerable MakeFlood StopEarthquake DoEarthQuake DropFireBombs
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
 file s_traf.c core traffic
@@ -135,6 +137,7 @@ file s_power.c core power
 file s_scan.c core overlays
 file s_eval.c core eval
 file s_disast.c core disaster
+note MakeFire: the simulation never calls it; the interface does (w_keys.c, sim MakeFire)
 file s_gen.c core terrain
 split terrain: GenerateSomeCity
 file s_msg.c core messages
@@ -189,7 +192,7 @@ split loop: TickCount GameStarted DoPlayNewCity DoReallyStartGame DoStartLoad Do
 core loop: InitGame
 split globals: NewPtr
 split disaster: DropFireBombs
-note DropFireBombs: the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3)
+note DropFireBombs: the seam is the whole function; the Tcl it runs makes three more FireBomb calls on the clock (TIMEBASE section 3)
 platform glue: ReallyQuit
 file w_sound.c split sound
 core sound: StartBulldozer StopBulldozer
