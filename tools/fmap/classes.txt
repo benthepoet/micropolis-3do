@@ -109,6 +109,9 @@ done FireZone DoSPZone DrawStadium DoAirport CoalSmoke DoMeltdown DoZone DoFlood
 done ClearCensus animateTiles
 done InitializeSound MakeSound DoCopterSprite DoAirplaneSprite DoShipSprite
 done DoMonsterSprite DoTornadoSprite DoExplosionSprite ExplodeSprite
+done ERand GenerateMap ClearMap ClearUnnatural MakeNakedIsland MakeIsland
+done MakeLakes GetRandStart MoveMap TreeSplash DoTrees SmoothRiver IsTree
+done SmoothTrees DoRivers DoBRiv DoSRiv PutOnMap BRivPlop SRivPlop SmoothWater
 note animateTiles: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note ClrTemArray: optimised, not line for line (docs/OPTIMIZATIONS.md)
 note DoPowerScan: optimised, not line for line (docs/OPTIMIZATIONS.md)

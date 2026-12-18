@@ -24,12 +24,28 @@ typedef struct {
     unsigned long *ref;
 } CmpFunction;
 
-/* An address inside every allocated block of `size` bytes (pointers.txt). */
+/* An address inside every allocated block of `size` bytes (pointers.txt).
+ * An array's place is EVERY: each whole word of the block is one. */
 typedef struct {
     const char *name;
     unsigned long size;
     unsigned long place;
 } CmpAddress;
+
+#define EVERY 0xffffffffUL
+
+/* The first and last place of the addresses that p gives a block. */
+static unsigned long
+last_place(const CmpAddress *p)
+{
+    return p->place == EVERY ? (p->size & ~3UL) - 4 : p->place;
+}
+
+static unsigned long
+first_place(const CmpAddress *p)
+{
+    return p->place == EVERY ? 0 : p->place;
+}
 
 extern const CmpGlobal cmp_globals[];
 extern const CmpAddress cmp_addresses[];
@@ -335,7 +351,8 @@ in_address(unsigned long k)
 
     for (p = cmp_addresses; p->name; p++)
         if (p->size == ref_heap.size[i] &&
-            k - ref_heap.start[i] - p->place < 4)
+            k - ref_heap.start[i] - first_place(p) <
+            last_place(p) - first_place(p) + 4)
             return 1;
     return 0;
 }
@@ -346,25 +363,27 @@ static int
 compare_addresses(const char *what, long a, long b)
 {
     const CmpAddress *g;
-    unsigned long p, q;
+    unsigned long p, q, place;
     int i, known;
 
     for (i = 0; i < ref_heap.blocks; i++)
         for (g = cmp_addresses; g->name; g++) {
             if (g->size != ref_heap.size[i])
                 continue;
-            memcpy(&p, ref_heap.memory + ref_heap.start[i] + g->place, 4);
-            memcpy(&q, port_heap.memory + ref_heap.start[i] + g->place, 4);
-            if (p == 0xa5a5a5a5UL && q == p)
-                continue;
-            p = translate(p, &known);
-            if (known && p == q)
-                continue;
-            printf("%s, %s (%ld, %ld): allocation %d (%s), byte %lu, %s\n",
-                   current, what, a, b, i, g->name, g->place, known ?
-                   "points to a different place" :
-                   "holds an address that can't be compared");
-            return 1;
+            for (place = first_place(g); place <= last_place(g); place += 4) {
+                memcpy(&p, ref_heap.memory + ref_heap.start[i] + place, 4);
+                memcpy(&q, port_heap.memory + ref_heap.start[i] + place, 4);
+                if (p == 0xa5a5a5a5UL && q == p)
+                    continue;
+                p = translate(p, &known);
+                if (known && p == q)
+                    continue;
+                printf("%s, %s (%ld, %ld): allocation %d (%s), byte %lu, "
+                       "%s\n", current, what, a, b, i, g->name, place, known ?
+                       "points to a different place" :
+                       "holds an address that can't be compared");
+                return 1;
+            }
         }
     return 0;
 }
@@ -447,14 +466,18 @@ cmp_sync(void)
     for (i = 0; i < ref_heap.blocks; i++)
         for (h = cmp_addresses; h->name; h++)
             if (h->size == ref_heap.size[i]) {
-                unsigned char *at = port_heap.memory + ref_heap.start[i] +
-                                    h->place;
-                unsigned long p;
+                unsigned long p, place;
                 int known;
 
-                memcpy(&p, at, 4);
-                p = translate(p, &known);
-                memcpy(at, &p, 4);
+                for (place = first_place(h); place <= last_place(h);
+                     place += 4) {
+                    unsigned char *at = port_heap.memory +
+                                        ref_heap.start[i] + place;
+
+                    memcpy(&p, at, 4);
+                    p = translate(p, &known);
+                    memcpy(at, &p, 4);
+                }
             }
     synced = 1;
 }
