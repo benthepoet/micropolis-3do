@@ -538,6 +538,16 @@ extern short MesNum;
 extern short EvalChanged;
 extern short flagBlink;
 
+/* Globals: w_tk.c */
+extern int sim_timer_token;
+extern int sim_timer_idle;
+extern int sim_timer_set;
+extern int UpdateDelayed;
+
+/* Globals: w_update.c */
+extern short MustUpdateFunds;
+extern QUAD LastFunds;
+
 /* Globals: s_scan.c */
 extern short NewMap;
 extern short NewMapFlags[NMAPS];
@@ -574,6 +584,10 @@ extern SimSprite *FreeSprites;
 
 /* Globals: sim.c */
 extern Sim *sim;
+extern int sim_skips;
+extern int sim_skip;
+extern int sim_paused;
+extern int sim_paused_speed;
 extern int DoAnimation;
 
 /* Globals: s_sim.c */
@@ -640,6 +654,31 @@ void initMapArrays(void);
 
 /* w_stubs.c */
 Ptr NewPtr(int size);
+void Spend(int dollars);
+void SetFunds(int dollars);
+QUAD TickCount(void);
+
+/* w_util.c */
+void makeDollarDecimalStr(char *numStr, char *dollarStr);
+void Pause(void);
+void Resume(void);
+void setSpeed(short speed);
+void setSkips(int skips);
+void SetGameLevelFunds(short level);
+void SetGameLevel(short level);
+void UpdateGameLevel(void);
+void setCityName(char *name);
+void setAnyCityName(char *name);
+int CurrentYear(void);
+
+/* w_tk.c */
+void StartMicropolisTimer(void);
+void StopMicropolisTimer(void);
+void Kick(void);
+
+/* w_update.c */
+void UpdateFunds(void);
+void ReallyUpdateFunds(void);
 
 /* s_scan.c */
 void FireAnalysis(void);
