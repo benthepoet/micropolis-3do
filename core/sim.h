@@ -572,6 +572,11 @@ extern short autoGo;
 extern short HaveLastMessage;
 extern char LastMessage[256];
 
+/* Globals: s_eval.c */
+extern short CityClass;
+extern short CityScore;
+extern short TrafficAverage;
+
 /* Globals: s_traf.c */
 extern short PosStackN, SMapXStack[], SMapYStack[];
 extern short LDir;
@@ -704,6 +709,9 @@ void DistIntMarket(void);
 /* g_ani.c */
 void animateTiles(void);
 
+/* w_resrc.c */
+void GetIndString(char *str, int id, short num);
+
 /* s_disast.c */
 void DoDisasters(void);
 void ScenarioDisaster(void);
@@ -784,6 +792,13 @@ void PushPowerStack(void);
 void PullPowerStack(void);
 
 /* s_msg.c */
+void SendMessages(void);
+void CheckGrowth(void);
+void DoScenarioScore(int type);
+void doMessage(void);
+void SetMessageField(char *str);
+void DoLoseGame(void);
+void DoWinGame(void);
 void ClearMes(void);
 int SendMes(int Mnum);
 void SendMesAt(short Mnum, short x, short y);

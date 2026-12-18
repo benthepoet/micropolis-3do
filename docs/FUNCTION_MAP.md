@@ -612,19 +612,19 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `SendMessages` | s_msg.c:75 | core |  |  |
-| [ ] | `CheckGrowth` | s_msg.c:189 | core |  |  |
-| [ ] | `DoScenarioScore` | s_msg.c:215 | core |  |  |
+| [x] | `SendMessages` | s_msg.c:75 | core |  |  |
+| [x] | `CheckGrowth` | s_msg.c:189 | core |  |  |
+| [x] | `DoScenarioScore` | s_msg.c:215 | core |  |  |
 | [x] | `ClearMes` | s_msg.c:254 | core |  |  |
 | [x] | `SendMes` | s_msg.c:265 | core |  |  |
 | [x] | `SendMesAt` | s_msg.c:288 | core |  |  |
-| [ ] | `doMessage` | s_msg.c:297 | core |  |  |
-| [ ] | `DoAutoGoto` | s_msg.c:404 | split | `UIAutoGoto` |  |
-| [ ] | `SetMessageField` | s_msg.c:414 | split | `UISetMessage` |  |
-| [ ] | `DoShowPicture` | s_msg.c:428 | split | `UIShowPicture` |  |
-| [ ] | `DoLoseGame` | s_msg.c:437 | split | `UILoseGame` |  |
-| [ ] | `DoWinGame` | s_msg.c:443 | split | `UIWinGame` | never called; DoScenarioScore sends message -100 instead |
-| [ ] | `GetIndString` | w_resrc.c:165 | split | `MemAlloc`, `StringData`, `DebugPrint` | the text of messages, zone names and statuses; StringData is res/stri.* built into the disc |
+| [x] | `doMessage` | s_msg.c:297 | core |  |  |
+| [x] | `DoAutoGoto` | s_msg.c:404 | split | `UIAutoGoto` |  |
+| [x] | `SetMessageField` | s_msg.c:414 | split | `UISetMessage` |  |
+| [x] | `DoShowPicture` | s_msg.c:428 | split | `UIShowPicture` |  |
+| [x] | `DoLoseGame` | s_msg.c:437 | split | `UILoseGame` |  |
+| [x] | `DoWinGame` | s_msg.c:443 | split | `UIWinGame` | never called; DoScenarioScore sends message -100 instead |
+| [x] | `GetIndString` | w_resrc.c:165 | split | `MemAlloc`, `StringData`, `DebugPrint` | the text of messages, zone names and statuses; StringData is res/stri.* built into the disc |
 
 ### Terrain generator
 

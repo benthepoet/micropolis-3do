@@ -129,6 +129,8 @@ done StartMicropolisTimer StopMicropolisTimer Kick Spend SetFunds TickCount
 done UpdateFunds ReallyUpdateFunds
 done DoDisasters ScenarioDisaster MakeMeltdown FireBomb MakeEarthquake SetFire
 done MakeFire Vunerable MakeFlood StopEarthquake DoEarthQuake DropFireBombs
+done SendMessages CheckGrowth DoScenarioScore doMessage DoAutoGoto SetMessageField
+done DoShowPicture DoLoseGame DoWinGame GetIndString
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
 file s_traf.c core traffic

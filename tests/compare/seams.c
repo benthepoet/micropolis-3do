@@ -13,10 +13,14 @@ extern void cmp_port_free(void *p);
 extern short ref_Rand(short), Rand(short);
 extern int ref_FireBomb(void);
 extern void FireBomb(void);
+extern int ref_Pause(void);
+extern void Pause(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
- * monster's roar draws its speed, and DropFireBombs drops the first bomb
- * at once. The other three come on the clock, which no case moves. */
+ * monster's roar draws its speed, DropFireBombs drops the first bomb at
+ * once (the other three come on the clock, which no case moves), and
+ * losing a scenario pauses. UIAutoGoto does nothing: the editor's own
+ * auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
 {
@@ -24,6 +28,8 @@ cmp_ui_effect(const char *text)
         ref_Rand(40);
     if (strcmp(text, "DropFireBombs") == 0)
         ref_FireBomb();
+    if (strcmp(text, "UILoseGame") == 0)
+        ref_Pause();
 }
 
 void
@@ -54,6 +60,107 @@ DropFireBombs(void)
 {
     cmp_ui("DropFireBombs");
     FireBomb();
+}
+
+void
+UISetMessage(const char *text)
+{
+    char line[512];
+
+    sprintf(line, "UISetMessage {%s}", text);
+    cmp_ui(line);
+}
+
+void
+UIAutoGoto(int x, int y)
+{
+    char text[64];
+
+    sprintf(text, "UIAutoGoto %d %d", x, y);
+    cmp_ui(text);
+}
+
+void
+UIShowPicture(int id)
+{
+    char text[64];
+
+    sprintf(text, "UIShowPicture %d", id);
+    cmp_ui(text);
+}
+
+void
+UILoseGame(void)
+{
+    cmp_ui("UILoseGame");
+    Pause();
+}
+
+void
+UIWinGame(void)
+{
+    cmp_ui("UIWinGame");
+}
+
+/* The original's warnings go to stderr, which nothing compares. */
+void
+DebugPrint(const char *text)
+{
+    (void)text;
+}
+
+/* As the original's GetResource reads a file (w_resrc.c, headers/mac.h): a
+ * Resource block, then the file's bytes, each from the port's memory, and
+ * the block put first in a list. The list is this file's, not the core's. */
+typedef struct Resource {
+    char *buf;
+    long size;
+    char name[4];
+    long id;
+    struct Resource *next;
+} Resource;
+
+static Resource *resources;
+
+/* For a case to start again: its memory is new. */
+void
+cmp_strings_forget(void)
+{
+    resources = NULL;
+}
+
+char *
+StringData(long id, long *size)
+{
+    char path[512];
+    Resource *r;
+    FILE *f;
+
+    for (r = resources; r; r = r->next)
+        if (r->id == id && strncmp(r->name, "stri", 4) == 0) {
+            *size = r->size;
+            return r->buf;
+        }
+    r = (Resource *)cmp_port_malloc(sizeof *r);
+    memcpy(r->name, "stri", 4);
+    r->id = id;
+    sprintf(path, "%s/../res/stri.%ld", CITY_DIR, id);
+    f = fopen(path, "rb");
+    if (!f || fseek(f, 0, SEEK_END) || (r->size = ftell(f)) <= 0) {
+        printf("seams: can't read %s\n", path);
+        exit(1);
+    }
+    r->buf = (char *)cmp_port_malloc((unsigned int)r->size);
+    rewind(f);
+    if (fread(r->buf, 1, (size_t)r->size, f) != (size_t)r->size) {
+        printf("seams: can't read %s\n", path);
+        exit(1);
+    }
+    fclose(f);
+    r->next = resources;
+    resources = r;
+    *size = r->size;
+    return r->buf;
 }
 
 void
