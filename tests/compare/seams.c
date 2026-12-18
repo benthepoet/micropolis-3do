@@ -11,17 +11,23 @@ extern void *cmp_port_calloc(unsigned int n, unsigned int size);
 extern void cmp_port_free(void *p);
 
 extern short ref_Rand(short), Rand(short);
+extern int ref_FireBomb(void);
+extern void FireBomb(void);
 extern int ref_Pause(void);
 extern void Pause(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
- * monster's roar draws its speed, and losing a scenario pauses. UIAutoGoto
- * does nothing: the editor's own auto-goto starts off (section 7). */
+ * monster's roar draws its speed, DropFireBombs drops the first bomb at
+ * once (the other three come on the clock, which no case moves), and
+ * losing a scenario pauses. UIAutoGoto does nothing: the editor's own
+ * auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
 {
     if (strstr(text, "[MonsterSpeed]"))
         ref_Rand(40);
+    if (strcmp(text, "DropFireBombs") == 0)
+        ref_FireBomb();
     if (strcmp(text, "UILoseGame") == 0)
         ref_Pause();
 }
@@ -41,6 +47,19 @@ UIMakeSound(const char *channel, const char *id)
     cmp_ui(text);
     if (strstr(id, "[MonsterSpeed]"))
         Rand(40);
+}
+
+void
+UIEarthQuake(void)
+{
+    cmp_ui("UIEarthQuake");
+}
+
+void
+DropFireBombs(void)
+{
+    cmp_ui("DropFireBombs");
+    FireBomb();
 }
 
 void
@@ -182,11 +201,14 @@ UISetFunds(const char *funds)
 
 /* The clock is the original's virtual clock (ref/patches/headless), and
  * the idle queue is kept here as jobs, for the cases to compare with the
- * original's queue. ClockCancel remembers the last token. */
+ * original's queue. ClockCancel remembers the last token, and ClockTimer
+ * counts its timers and remembers the last one's delay and job. */
 extern void ref_hl_vclock_get(long *sec, long *usec);
 
 #define IDLE_MAX 64
 int cmp_idle[IDLE_MAX], cmp_idle_count, cmp_cancelled;
+int cmp_timers, cmp_timer_job;
+long cmp_timer_usec;
 
 void
 ClockNow(long *sec, long *usec)
@@ -213,6 +235,15 @@ ClockIdleCancel(int job)
         if (cmp_idle[i] != job)
             cmp_idle[j++] = cmp_idle[i];
     cmp_idle_count = j;
+}
+
+int
+ClockTimer(long usec, int job)
+{
+    cmp_timers++;
+    cmp_timer_usec = usec;
+    cmp_timer_job = job;
+    return cmp_timers;
 }
 
 void
