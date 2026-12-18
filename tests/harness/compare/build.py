@@ -22,7 +22,7 @@ HEAP = ('malloc', 'calloc', 'free')
 UI = 'Tcl_Eval'
 OTHER_HEAP = ('realloc', 'strdup', 'memalign', 'valloc')
 # The kinds of line in pointers.txt that aren't a global's name.
-KINDS = ('block', 'array')
+KINDS = ('block', 'array', 'text')
 # An array's place in cmp_addresses: every word (compare.c).
 EVERY = 0xffffffff
 POINTERS = os.environ.get('CMP_POINTERS') or \
@@ -157,6 +157,18 @@ def main():
     with open(POINTERS) as f:
         lines = [line.split() for line in f if line[:1] not in '#\n']
     pointers = {line[0] for line in lines if line[0] not in KINDS}
+    # A global whose every word is the address of constant text, such as
+    # dateStr: compared by the text, since each side has its own copy.
+    texts = {line[1] for line in lines if line[0] == 'text'}
+    for name in texts:
+        if name not in ref_globals:
+            sys.exit(f'compare: {name}: in pointers.txt, but the original '
+                     'has no such global')
+        if ref_globals[name] % 4:
+            sys.exit(f'compare: {name}: in pointers.txt, but its size is not '
+                     'a whole number of addresses')
+        if name in pointers:
+            sys.exit(f'compare: {name}: in pointers.txt twice')
     blocks = [(line[1], *map(int, line[2:])) for line in lines
               if line[0] == 'block']
     for name, size, *places in blocks:
@@ -203,8 +215,9 @@ def main():
                 'cmp_globals:\n')
         for name, size in sorted(ref_globals.items()):
             here = name if name in port_globals else '0'
+            kind = 2 if name in texts else int(name in pointers)
             f.write(f'.long {string(name)}, {here}, ref_{name}, {size}, '
-                    f'{int(name in pointers)}\n')
+                    f'{kind}\n')
         f.write('.long 0, 0, 0, 0, 0\n.globl cmp_addresses\n'
                 'cmp_addresses:\n')
         for name, size, *places in blocks:
