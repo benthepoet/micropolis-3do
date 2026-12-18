@@ -39,6 +39,9 @@ PowerMap
 sim
 GlobalSprites
 FreeSprites
+# w_resrc.c: the string tables, and the files they were read from
+StringTables
+Resources
 
 # Allocated blocks that hold addresses: block, a name, the block's size, then
 # the byte each address starts at. Every block of that size counts as one.
@@ -46,3 +49,12 @@ FreeSprites
 block SimSprite 104 0 4
 # headers/view.h: editor, map, graph, date, sprite, overlay
 block Sim 44 4 12 20 28 36 40
+# w_resrc.c: strings, next
+block StringTable 16 8 12
+# headers/mac.h: buf, next
+block Resource 20 0 16
+
+# Allocated blocks with an address in every word: array, a name, then each
+# size such a block has. GetIndString's list of lines is four bytes for each
+# byte of its file: res/stri.202, 219, 301 and 356.
+array strings 652 1080 5488 728

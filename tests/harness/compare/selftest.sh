@@ -3,10 +3,10 @@
 # The comparison engine's own test. Run in the pinned container:
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
-# In place of a port it uses the original's random-number, map memory and
-# sprite list functions and some of its sound functions, compiled a second time
-# (clang -O2). They must match. Copies with one planted mistake each must not,
-# nor an engine with one.
+# In place of a port it uses the original's random-number, map memory,
+# sprite list and string table functions and some of its sound functions,
+# compiled a second time (clang -O2). They must match. Copies with one
+# planted mistake each must not, nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
 make -s -C ref/build CC=gcc OPT=-O0
@@ -44,8 +44,19 @@ try() {
       sed -n "/^$f(.*[^;]\$/,/^}/p" $S/sim/w_sound.c
     done
   } > "$d/w_sound.c"
+  # The string tables, and the files they are read from.
+  { echo '#include "sim.h"'
+    echo 'char *ResourceDir;'
+    sed -n '/^#else/,/^#endif/p' $S/sim/w_resrc.c | sed '1d;$d'
+    sed -n '/^struct Resource \*Resources/,/^} \*StringTables;/p' $S/sim/w_resrc.c
+    sed -n '/^Handle GetResource(/,/^}/p' $S/sim/w_resrc.c
+    echo 'QUAD'
+    sed -n '/^ResourceSize(/,/^}/p' $S/sim/w_resrc.c
+    sed -n '/^GetIndString(/,/^}/p' $S/sim/w_resrc.c
+  } > "$d/w_resrc.c"
   cp tests/compare/rand.c tests/compare/alloc.c \
-    tests/harness/compare/selftest_ui.c tests/harness/compare/selftest_sprite.c "$d/cases/"
+    tests/harness/compare/selftest_ui.c tests/harness/compare/selftest_sprite.c \
+    tests/harness/compare/selftest_string.c "$d/cases/"
   cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
@@ -57,19 +68,22 @@ try() {
     sed -i "$2" "$d/$3"
     ! cmp -s "$d/before" "$d/$3" || { echo "selftest: $1 not planted"; exit 1; }
   fi
-  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound; do
+  # Without builtins clang -O2 keeps GetIndString's strcpy of a string
+  # constant a call, and gives the constant no symbol of its own.
+  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound w_resrc; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
+      $(test $f = w_resrc && echo -fno-builtin) \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
-  for f in rand alloc selftest_sprite selftest_ui; do
+  for f in rand alloc selftest_sprite selftest_ui selftest_string; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
   $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
     "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" \
-    "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" -- \
+    "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" "$d/w_resrc.o" -- \
     "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" \
-    "$d/cases/selftest_ui.o" -- "$d/compare.o" \
+    "$d/cases/selftest_ui.o" "$d/cases/selftest_string.o" -- "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -140,6 +154,21 @@ caught unlisted-block '/^block SimSprite/d' pointers.txt \
   'cmp_sync: allocation [0-9]* (104 bytes), byte [04], holds an address' GetSprite
 caught bad-block 's/^block SimSprite 104 0 4/block SimSprite 104 0 102/' \
   pointers.txt 'SimSprite: in pointers.txt, but its addresses' NewSprite
+# The string tables: arrays of addresses inside allocated memory.
+caught wrong-line 's/^      st->strings\[i\] = buf;/      st->strings[i] = buf + 1;/' \
+  w_resrc.c '(strings), byte 0, points to a different place' GetIndString
+caught lost-terminator 's/^\tbuf\[i\] = 0;/\t;/' w_resrc.c \
+  '(strings), byte 4, points to a different place' GetIndString
+caught lost-table 's/^    st->next = StringTables;/    st->next = NULL;/' w_resrc.c \
+  '(StringTable), byte 12, points to a different place' GetIndString
+caught lost-file 's/^  r->next = Resources; Resources = r;/  r->next = NULL; Resources = r;/' \
+  w_resrc.c '(Resource), byte 16, points to a different place' GetResource
+caught unlisted-array '/^array strings/d' pointers.txt \
+  'allocated memory differs: allocation [0-9]* (652 bytes), byte [0-3]:' GetIndString
+caught bad-array 's/^array strings 652/array strings 650/' pointers.txt \
+  'strings: in pointers.txt, but 650 bytes' GetIndString
+caught two-kinds 's/^array strings 652/array strings 16 652/' pointers.txt \
+  'two kinds of block 16 bytes' GetIndString
 # The UI calls.
 caught ui-lost 's/^  Eval(buf);/  ;/' w_sound.c \
   'UI call 1 differs: original UIStartSound edit 1, port (none)' DoStartSound
@@ -165,8 +194,12 @@ caught engine-false-alarm 's/if (p == q && p < ref_heap.used)/if (p < ref_heap.u
   compare.c 'CityTime holds an address' NewPtr
 caught engine-stale-port 's/memcpy(g->port, port_initial\[n\], g->size);/memcpy(g->port, port_initial[n], 0);/' \
   compare.c 'no map yet (0, 0): original returns 1, port 0' initMapArrays
-caught engine-own-links 's/^                memcpy(at, &p, 4);/                ;/' \
+caught engine-own-links 's/^                    memcpy(at, &p, 4);/                    ;/' \
   compare.c '(Sim), byte 36, points to a different place' GetSprite
+caught engine-array-sync 's/^            if (h->size == ref_heap.size\[i\]) {/            if (h->size == ref_heap.size[i] \&\& h->place != EVERY) {/' \
+  compare.c '(strings), byte 0, points to a different place' GetIndString
+caught engine-array-place 's/return p->place == EVERY ? (p->size \& ~3UL) - 4 : p->place;/return p->place == EVERY ? 0 : p->place;/' \
+  compare.c 'allocated memory differs: allocation [0-9]* (652 bytes), byte [4-7]:' GetIndString
 caught engine-stale-ui 's/^    ref_ui.used = ref_ui.calls = 0;/    ;/' compare.c \
   'UI call 1 differs: original UIInitializeSound, port UIStartSound' DoStartSound
 echo "selftest: OK"
