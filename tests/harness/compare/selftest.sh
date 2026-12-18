@@ -25,6 +25,8 @@ try() {
   cp $S/sim/s_alloc.c "$d/s_alloc.c"
   { echo '#include "sim.h"'
     sed -n '/^Ptr$/,/^}/p' $S/sim/w_stubs.c
+    # A table of the addresses of constant text.
+    sed -n '/^char \*dateStr/,/^};/p' $S/sim/w_update.c
   } > "$d/w_stubs.c"
   { echo '#include "sim.h"'
     sed -n '/^MakeNewSim()/,/^}/p' $S/sim/w_x.c | sed '1i Sim *'
@@ -202,4 +204,9 @@ caught engine-array-place 's/return p->place == EVERY ? (p->size \& ~3UL) - 4 : 
   compare.c 'allocated memory differs: allocation [0-9]* (652 bytes), byte [4-7]:' GetIndString
 caught engine-stale-ui 's/^    ref_ui.used = ref_ui.calls = 0;/    ;/' compare.c \
   'UI call 1 differs: original UIInitializeSound, port UIStartSound' DoStartSound
+# Tables of the addresses of constant text: compared by the text.
+caught text-differs 's/"Jan"/"Jam"/' w_stubs.c \
+  'initial values.*dateStr\[0\] is different text'
+caught text-null 's/"Dec"/0/' w_stubs.c \
+  'initial values.*dateStr\[11\] is null on one side only'
 echo "selftest: OK"

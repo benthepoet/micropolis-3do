@@ -58,3 +58,9 @@ block Resource 20 0 16
 # size such a block has. GetIndString's list of lines is four bytes for each
 # byte of its file: res/stri.202, 219, 301 and 356.
 array strings 652 1080 5488 728
+
+# Globals whose every word is the address of constant text: text, the
+# name. Each side has its own copy of the text, so they are compared by it,
+# and cmp_sync leaves the port's own addresses (README.md).
+# w_update.c: the months' names
+text dateStr
