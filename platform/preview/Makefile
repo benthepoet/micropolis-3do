@@ -48,7 +48,7 @@ $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
 
 $(OUT)/core/%.o: $(UP)/core/%.c $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)
-	armcc $(CFLAGS) -c $< -o $@
+	armcc -I$(DK)/include/3do $(CFLAGS) -c $< -o $@
 
 $(OUT)/city.o: $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)

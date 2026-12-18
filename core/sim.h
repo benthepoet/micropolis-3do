@@ -65,7 +65,12 @@
 #ifndef CORE_SIM_H
 #define CORE_SIM_H
 
-#include <stddef.h>	/* NULL */
+#include "stddef.h"	/* NULL */
+/* The 3DO's stddef.h is empty; its NULL is in types_null.h, which is not a
+ * standard header. */
+#ifndef NULL
+#define NULL ((void *)0)
+#endif
 
 /* As the pinned build. */
 #define NO_AIRCRASH
