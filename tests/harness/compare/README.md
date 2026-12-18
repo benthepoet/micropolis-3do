@@ -66,6 +66,11 @@ A block with an address in every word, such as `GetIndString`'s list of
 lines, is an `array`, listed by each size it has. The list is four bytes for
 each byte of the file it indexes, so its sizes are those of the files.
 
+A global whose every word is the address of constant text, such as
+`dateStr`'s month names, is listed as `text`. Each side has its own copy of
+the text, so its words are compared by the text they point to: both null,
+or the same text. `cmp_sync` leaves the port's own addresses there.
+
 Memory one side allocates to set up a case, such as a file the platform has
 read, the other side must allocate too, in the same order. The original's
 `GetResource` and the port's platform stand-in both have to have read a
@@ -143,6 +148,6 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number, map memory, sprite list, sound and string table functions,
-compiled again by clang `-O2`, as the port. They must match, and fifty planted
+compiled again by clang `-O2`, as the port. They must match, and fifty-two planted
 mistakes, six of them in the engine itself, must each be caught. Tier 1 runs
 it.

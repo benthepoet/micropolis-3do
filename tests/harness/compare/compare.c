@@ -14,7 +14,8 @@ typedef struct {
     unsigned char *port;        /* null: the port has no such global */
     unsigned char *ref;
     unsigned long size;
-    int pointers;               /* it holds addresses (pointers.txt) */
+    int pointers;               /* it holds addresses (pointers.txt): 1,
+                                   or 2 for addresses of constant text */
 } CmpGlobal;
 
 /* How often the cases called a ported function and its original. */
@@ -451,6 +452,8 @@ cmp_sync(void)
         memcpy(before[i], g->ref, g->size);
         if (g->port && !g->pointers)
             memcpy(g->port, g->ref, g->size);
+        else if (g->port && g->pointers == 2)
+            ;   /* the port keeps its own text (compare_text) */
         else if (g->port) {
             unsigned long k, p;
             int known;
@@ -482,6 +485,29 @@ cmp_sync(void)
     synced = 1;
 }
 
+/* A global of addresses of constant text: each word null on both sides,
+ * or pointing to the same text. Each side has its own copy of the text,
+ * so the addresses differ. */
+static int
+compare_text(const CmpGlobal *g, const char *what, long a, long b)
+{
+    unsigned long k;
+
+    for (k = 0; k + 4 <= g->size; k += 4) {
+        const char *p, *q;
+
+        memcpy(&p, g->ref + k, 4);
+        memcpy(&q, g->port + k, 4);
+        if (p == q || (p && q && strcmp(p, q) == 0))
+            continue;
+        printf("%s, %s (%ld, %ld): %s[%lu] %s\n", current, what, a, b,
+               g->name, k / 4, p && q ? "is different text" :
+               "is null on one side only");
+        return 1;
+    }
+    return 0;
+}
+
 /* Every global of the port against the original's. With `watch`, also
  * the original's other globals against their values at cmp_sync. */
 static void
@@ -497,6 +523,11 @@ compare_globals(const char *what, long a, long b, int watch)
         const unsigned char *want = g->ref;
         const unsigned char *got = g->port ? g->port : before[i];
 
+        if (g->port && g->pointers == 2) {
+            if (compare_text(g, what, a, b))
+                bad = 1;
+            continue;
+        }
         if (g->port && g->pointers) {
             for (k = 0; k < g->size; k += 4) {
                 unsigned long p, q;
