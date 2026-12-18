@@ -37,6 +37,10 @@ STACKSIZE := 16384
 CITIES := deadwood yokohama happisle med_isle wetcity kobe
 CORE := $(patsubst $(UP)/core/%.c,%,$(wildcard $(UP)/core/*.c))
 OBJS := $(OUT)/city.o $(OUT)/mapview.o $(OUT)/anim.o $(CORE:%=$(OUT)/core/%.o)
+# The core's float operations call Norcroft's soft-float helpers, which the
+# devkit lacks (docs/M0A_SOFTFLOAT.md).
+SOFTFP := $(UP)/platform/softfp
+OBJS += $(OUT)/softfp.o $(OUT)/norcroft_abi.o
 PCFLAGS := -m32 -std=c89 -pedantic -fwrapv -fno-strict-aliasing \
   -ffp-contract=off -O0 -Wall -Wextra -Werror
 
@@ -49,6 +53,16 @@ $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
 $(OUT)/core/%.o: $(UP)/core/%.c $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)
 	armcc -I$(DK)/include/3do $(CFLAGS) -c $< -o $@
+
+$(OUT)/softfp.o: $(SOFTFP)/softfp.c $(SOFTFP)/softfp.h
+	@mkdir -p $(@D)
+	armcc $(CFLAGS) -c $< -o $@
+
+# The helpers take float arguments as Norcroft's call sites pass them, so
+# they are built /narrow (docs/M0A_SOFTFLOAT.md).
+$(OUT)/norcroft_abi.o: $(SOFTFP)/norcroft_abi.c $(SOFTFP)/softfp.h
+	@mkdir -p $(@D)
+	armcc $(subst /wide/,/narrow/,$(CFLAGS)) -c $< -o $@
 
 $(OUT)/city.o: $(HERE)/city.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)

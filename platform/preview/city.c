@@ -40,6 +40,53 @@ UIMakeSound(const char *channel, const char *id)
         Rand(40);
 }
 
+/* The preview's timetable sends no messages, so these aren't reached. */
+void
+UISetMessage(const char *text)
+{
+    (void)text;
+}
+
+void
+UIAutoGoto(int x, int y)
+{
+    (void)x;
+    (void)y;
+}
+
+void
+UIShowPicture(int id)
+{
+    (void)id;
+}
+
+void
+UILoseGame(void)
+{
+}
+
+void
+UIWinGame(void)
+{
+}
+
+void
+DebugPrint(const char *text)
+{
+    (void)text;
+}
+
+/* No string files on the preview disc: an empty one. */
+char *
+StringData(long id, long *size)
+{
+    static char none[1];
+
+    (void)id;
+    *size = 0;
+    return none;
+}
+
 void
 UISetSpeed(int speed)
 {

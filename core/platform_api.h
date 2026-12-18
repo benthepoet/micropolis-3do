@@ -41,6 +41,14 @@ void ClockIdleCancel(int job);
  * ClockTimer, never 0). */
 void ClockCancel(int token);
 
+/* The bytes of res/stri.<id>, as the original reads them (GetResource and
+ * ResourceSize). The same writable buffer for every call with one id: the
+ * core writes into it. *size is its length. */
+char *StringData(long id, long *size);
+
+/* fprintf(stderr, text): a warning, for a debug build to show. */
+void DebugPrint(const char *text);
+
 /* The interface's commands (docs/STUB_SPEC.md). Each is logged with the
  * original's text, given here. */
 
@@ -65,5 +73,23 @@ void UISetCityName(const char *name);
 /* UISetFunds {text}
  * The text is "Funds: " and the amount as makeDollarDecimalStr gives it. */
 void UISetFunds(const char *text);
+
+/* UISetMessage {text} */
+void UISetMessage(const char *text);
+
+/* UIAutoGoto x y
+ * The editor's own auto-goto starts off, and then this does nothing
+ * (section 7). */
+void UIAutoGoto(int x, int y);
+
+/* UIShowPicture id */
+void UIShowPicture(int id);
+
+/* UILoseGame
+ * The platform calls Pause (section 4). */
+void UILoseGame(void);
+
+/* UIWinGame (never called) */
+void UIWinGame(void);
 
 #endif
