@@ -51,7 +51,36 @@ DropFireBombs(void)
 {
 }
 
-/* The preview's timetable sends no messages, so these aren't reached. */
+/* The preview's timetable sends no messages and keeps no heads, so these
+ * aren't reached. */
+void
+UISetDate(const char *text, int month, int year)
+{
+    (void)text;
+    (void)month;
+    (void)year;
+}
+
+void
+UISetDemand(int r, int c, int i)
+{
+    (void)r;
+    (void)c;
+    (void)i;
+}
+
+void
+UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h)
+{
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h;
+}
+
+void
+UIPopUpMessage(const char *text)
+{
+    (void)text;
+}
+
 void
 UISetMessage(const char *text)
 {

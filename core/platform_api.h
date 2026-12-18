@@ -80,6 +80,20 @@ void UISetCityName(const char *name);
  * The text is "Funds: " and the amount as makeDollarDecimalStr gives it. */
 void UISetFunds(const char *text);
 
+/* UISetDate {text} month year
+ * The text is the month's name and the year, as "Jan 1900". */
+void UISetDate(const char *text, int month, int year);
+
+/* UISetDemand r c i */
+void UISetDemand(int r, int c, int i);
+
+/* UISetOptions autoBudget autoGo autoBulldoze disasters sound animation
+ * messages notices: each 0 or 1. */
+void UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h);
+
+/* UIPopUpMessage {text} (never called) */
+void UIPopUpMessage(const char *text);
+
 /* UISetMessage {text} */
 void UISetMessage(const char *text);
 
