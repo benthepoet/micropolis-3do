@@ -40,6 +40,17 @@ UIMakeSound(const char *channel, const char *id)
         Rand(40);
 }
 
+/* The preview's timetable has no disasters, so these aren't reached. */
+void
+UIEarthQuake(void)
+{
+}
+
+void
+DropFireBombs(void)
+{
+}
+
 void
 UISetSpeed(int speed)
 {
@@ -83,6 +94,14 @@ void
 ClockIdleCancel(int job)
 {
     (void)job;
+}
+
+int
+ClockTimer(long usec, int job)
+{
+    (void)usec;
+    (void)job;
+    return 1;
 }
 
 void
