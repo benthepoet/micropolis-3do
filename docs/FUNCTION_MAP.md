@@ -328,7 +328,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `UpdateGameLevel` | w_util.c:204 | split | `UISetGameLevel` |  |
 | [x] | `setCityName` | w_util.c:213 | core |  |  |
 | [x] | `setAnyCityName` | w_util.c:226 | split | `UISetCityName` |  |
-| [ ] | `SetYear` | w_util.c:236 | core |  |  |
+| [x] | `SetYear` | w_util.c:236 | core |  |  |
 | [x] | `CurrentYear` | w_util.c:250 | core |  |  |
 | [ ] | `DoNewGame` | w_util.c:269 | split | `UINewGame` |  |
 | [ ] | `UpdateFlush` | w_x.c:151 | split | `ShowFrame` | counts sim_skip down |
@@ -683,29 +683,29 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `ChangeCensus` | w_graph.c:523 | core |  |  |
+| [x] | `ChangeCensus` | w_graph.c:523 | core |  |  |
 | [ ] | `graphDoer` | w_graph.c:530 | split | `DrawGraphs` | clears CensusChanged and NewGraph, which are hashed; the seam replaces doAllGraphs, EventuallyRedrawGraph |
 | [ ] | `InvalidateMaps` | w_tk.c:244 | split | `ViewRedraw` |  |
 | [ ] | `InvalidateEditors` | w_tk.c:258 | split | `ViewRedraw` |  |
 | [ ] | `RedrawMaps` | w_tk.c:272 | split | `ViewRedraw` |  |
 | [ ] | `RedrawEditors` | w_tk.c:286 | split | `ViewRedraw` |  |
-| [ ] | `DoUpdateHeads` | w_update.c:79 | core |  |  |
+| [x] | `DoUpdateHeads` | w_update.c:79 | core |  |  |
 | [ ] | `UpdateEditors` | w_update.c:88 | core |  |  |
 | [ ] | `UpdateMaps` | w_update.c:95 | core |  |  |
-| [ ] | `UpdateGraphs` | w_update.c:101 | core |  |  |
+| [x] | `UpdateGraphs` | w_update.c:101 | core |  |  |
 | [ ] | `UpdateEvaluation` | w_update.c:107 | core |  |  |
-| [ ] | `UpdateHeads` | w_update.c:113 | core |  |  |
+| [x] | `UpdateHeads` | w_update.c:113 | core |  |  |
 | [x] | `UpdateFunds` | w_update.c:120 | core |  |  |
 | [x] | `ReallyUpdateFunds` | w_update.c:127 | split | `UISetFunds` | clamps TotalFunds to 0 when it is negative |
-| [ ] | `doTimeStuff` | w_update.c:150 | core |  |  |
-| [ ] | `updateDate` | w_update.c:158 | split | `UISetDate` | wraps the year at 1,000,000 and runs doMessage every frame |
-| [ ] | `showValves` | w_update.c:194 | core |  |  |
-| [ ] | `drawValve` | w_update.c:203 | core |  |  |
-| [ ] | `SetDemand` | w_update.c:230 | split | `UISetDemand` |  |
-| [ ] | `updateOptions` | w_update.c:240 | core |  |  |
-| [ ] | `UpdateOptionsMenu` | w_update.c:261 | split | `UISetOptions` |  |
+| [x] | `doTimeStuff` | w_update.c:150 | core |  |  |
+| [x] | `updateDate` | w_update.c:158 | split | `UISetDate` | wraps the year at 1,000,000 and runs doMessage every frame |
+| [x] | `showValves` | w_update.c:194 | core |  |  |
+| [x] | `drawValve` | w_update.c:203 | core |  |  |
+| [x] | `SetDemand` | w_update.c:230 | split | `UISetDemand` |  |
+| [x] | `updateOptions` | w_update.c:240 | core |  |  |
+| [x] | `UpdateOptionsMenu` | w_update.c:261 | split | `UISetOptions` |  |
 | [ ] | `DoSetMapState` | w_util.c:256 | split | `ViewRedraw`, `UISetMapState` |  |
-| [ ] | `DoPopUpMessage` | w_util.c:287 | split | `UIPopUpMessage` | never called |
+| [x] | `DoPopUpMessage` | w_util.c:287 | split | `UIPopUpMessage` | never called |
 
 ### Sound calls
 
