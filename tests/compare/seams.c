@@ -15,11 +15,15 @@ extern int ref_FireBomb(void);
 extern void FireBomb(void);
 extern int ref_Pause(void);
 extern void Pause(void);
+extern int ref_UpdateBudget(void), ref_UpdateBudgetWindow(void);
+extern void UpdateBudget(void), UpdateBudgetWindow(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
  * monster's roar draws its speed, DropFireBombs drops the first bomb at
  * once (the other three come on the clock, which no case moves), and
- * losing a scenario pauses. UIAutoGoto does nothing: the editor's own
+ * losing a scenario pauses, and the budget screen pauses and brings its
+ * figures up to date (section 3; remembering the funding is the
+ * platform's own and changes nothing here). UIAutoGoto does nothing: the editor's own
  * auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
@@ -30,6 +34,11 @@ cmp_ui_effect(const char *text)
         ref_FireBomb();
     if (strcmp(text, "UILoseGame") == 0)
         ref_Pause();
+    if (strcmp(text, "UIShowBudgetAndWait") == 0) {
+        ref_Pause();
+        ref_UpdateBudget();
+        ref_UpdateBudgetWindow();
+    }
 }
 
 void
@@ -87,6 +96,45 @@ UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h)
 
     sprintf(text, "UISetOptions %d %d %d %d %d %d %d %d",
             a, b, c, d, e, f, g, h);
+    cmp_ui(text);
+}
+
+void
+UIUpdateBudget(void)
+{
+    cmp_ui("UIUpdateBudget");
+}
+
+void
+UIShowBudgetAndWait(void)
+{
+    cmp_ui("UIShowBudgetAndWait");
+    Pause();
+    UpdateBudget();
+    UpdateBudgetWindow();
+}
+
+void
+UISetBudget(const char *flow, const char *previous, const char *current,
+            const char *collected, int tax)
+{
+    char text[1024];
+
+    sprintf(text, "UISetBudget {%s} {%s} {%s} {%s} {%d}",
+            flow, previous, current, collected, tax);
+    cmp_ui(text);
+}
+
+void
+UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
+                  const char *policeGot, const char *policeWant, int police,
+                  const char *fireGot, const char *fireWant, int fire)
+{
+    char text[1024];
+
+    sprintf(text, "UISetBudgetValues {%s} {%s} %d {%s} {%s} %d {%s} {%s} %d",
+            roadGot, roadWant, road, policeGot, policeWant, police,
+            fireGot, fireWant, fire);
     cmp_ui(text);
 }
 

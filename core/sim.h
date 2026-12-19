@@ -547,6 +547,12 @@ extern int earthquake_timer_token;
 extern int earthquake_timer_set;
 extern int earthquake_delay;
 
+/* Globals: w_budget.c */
+extern float roadPercent, policePercent, firePercent;
+extern QUAD roadValue, policeValue, fireValue;
+extern QUAD roadMaxValue, policeMaxValue, fireMaxValue;
+extern int MustDrawCurrPercents, MustDrawBudgetWindow;
+
 /* Globals: w_update.c */
 extern short MustUpdateOptions;
 extern QUAD LastCityTime, LastCityYear, LastCityMonth;
@@ -639,6 +645,8 @@ int sim_rand(void);
 void sim_srand(unsigned int seed);
 
 /* s_sim.c */
+void CollectTax(void);
+void UpdateFundEffects(void);
 void DecTrafficMem(void);
 void DecROGMem(void);
 void MapScan(int x1, int x2);
@@ -696,6 +704,24 @@ void DoEarthQuake(void);
 
 /* w_graph.c */
 void ChangeCensus(void);
+
+/* w_budget.c */
+void InitFundingLevel(void);
+void DoBudget(void);
+void DoBudgetFromMenu(void);
+void DoBudgetNow(int fromMenu);
+void drawBudgetWindow(void);
+void ReallyDrawBudgetWindow(void);
+void drawCurrPercents(void);
+void ReallyDrawCurrPercents(void);
+void UpdateBudgetWindow(void);
+void UpdateBudget(void);
+void ShowBudgetWindowAndStartWaiting(void);
+void SetBudget(char *flowStr, char *previousStr,
+               char *currentStr, char *collectedStr, short tax);
+void SetBudgetValues(char *roadGot, char *roadWant,
+                     char *policeGot, char *policeWant,
+                     char *fireGot, char *fireWant);
 
 /* w_update.c */
 void DoUpdateHeads(void);

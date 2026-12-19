@@ -91,6 +91,23 @@ void UISetDemand(int r, int c, int i);
  * messages notices: each 0 or 1. */
 void UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h);
 
+/* UIUpdateBudget */
+void UIUpdateBudget(void);
+
+/* UIShowBudgetAndWait: returns at once (docs/STUB_SPEC.md section 3). */
+void UIShowBudgetAndWait(void);
+
+/* UISetBudget {flow} {previous} {current} {collected} {tax} */
+void UISetBudget(const char *flow, const char *previous,
+                 const char *current, const char *collected, int tax);
+
+/* UISetBudgetValues {roadGot} {roadWant} roadPercent {policeGot}
+ * {policeWant} policePercent {fireGot} {fireWant} firePercent */
+void UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
+                       const char *policeGot, const char *policeWant,
+                       int police, const char *fireGot,
+                       const char *fireWant, int fire);
+
 /* UIPopUpMessage {text} (never called) */
 void UIPopUpMessage(const char *text);
 
