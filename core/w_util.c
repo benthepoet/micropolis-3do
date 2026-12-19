@@ -256,9 +256,34 @@ setAnyCityName(char *name)
 }
 
 
+/* from w_util.c: SetYear */
+void
+SetYear(int year)
+{
+  /* Must prevent year from going negative, since it screws up the non-floored modulo arithmetic. */
+  if (year < StartingYear) {
+    year = StartingYear;
+  }
+
+  year = (year - StartingYear) - (CityTime / 48);
+  CityTime += year * 48;
+  doTimeStuff();
+}
+
+
 /* from w_util.c: CurrentYear */
 int
 CurrentYear(void)
 {
   return (CityTime/48 + StartingYear);
+}
+
+
+/* from w_util.c: DoPopUpMessage */
+/* Split: the original's Eval of "UIPopUpMessage {%s}" is UIPopUpMessage,
+ * with the same text. Nothing calls it. */
+void
+DoPopUpMessage(char *msg)
+{
+  UIPopUpMessage(msg);
 }

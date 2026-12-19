@@ -63,6 +63,43 @@ DropFireBombs(void)
 }
 
 void
+UISetDate(const char *text, int month, int year)
+{
+    char line[512];
+
+    sprintf(line, "UISetDate {%s} %d %d", text, month, year);
+    cmp_ui(line);
+}
+
+void
+UISetDemand(int r, int c, int i)
+{
+    char text[64];
+
+    sprintf(text, "UISetDemand %d %d %d", r, c, i);
+    cmp_ui(text);
+}
+
+void
+UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h)
+{
+    char text[64];
+
+    sprintf(text, "UISetOptions %d %d %d %d %d %d %d %d",
+            a, b, c, d, e, f, g, h);
+    cmp_ui(text);
+}
+
+void
+UIPopUpMessage(const char *text)
+{
+    char line[1024];
+
+    sprintf(line, "UIPopUpMessage {%s}", text);
+    cmp_ui(line);
+}
+
+void
 UISetMessage(const char *text)
 {
     char line[512];

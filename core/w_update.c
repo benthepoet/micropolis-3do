@@ -69,7 +69,44 @@
 
 
 short MustUpdateFunds;
+short MustUpdateOptions;
+QUAD LastCityTime;
+QUAD LastCityYear;
+QUAD LastCityMonth;
 QUAD LastFunds;
+QUAD LastR, LastC, LastI;
+
+char *dateStr[12] = {
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
+
+
+/* from w_update.c: DoUpdateHeads */
+void DoUpdateHeads(void)
+{
+  showValves();
+  doTimeStuff();
+  ReallyUpdateFunds();
+  updateOptions();
+}
+
+
+/* from w_update.c: UpdateGraphs */
+void UpdateGraphs(void)
+{
+  ChangeCensus();
+}
+
+
+/* from w_update.c: UpdateHeads */
+/* As in the original, LastC and LastI are not reset. */
+void UpdateHeads(void)
+{
+  MustUpdateFunds = ValveFlag = 1;
+  LastCityTime = LastCityYear = LastCityMonth = LastFunds = LastR = -999999;
+  DoUpdateHeads();
+}
 
 
 /* from w_update.c: UpdateFunds */
@@ -106,4 +143,137 @@ ReallyUpdateFunds(void)
 
     UISetFunds(localStr);
   }
+}
+
+
+/* from w_update.c: doTimeStuff */
+void
+doTimeStuff(void) 
+{
+/*  if ((CityTime >> 2) != LastCityTime) { */
+    updateDate();
+/*  } */
+}
+
+
+/* from w_update.c: updateDate */
+/* Split: the original's Eval of "UISetDate {%s} %d %d" is UISetDate, with
+ * the same text, month and year. */
+void
+updateDate(void)
+{	
+  int y;
+  int m;
+  char str[256];
+  int megalinium = 1000000;
+
+  LastCityTime = CityTime >> 2;
+
+  y = ((int)CityTime / 48) + (int)StartingYear;
+  m = ((int)CityTime % 48) >> 2;
+
+  if (y >= megalinium) {
+    SetYear(StartingYear);
+    y = StartingYear;
+    SendMes(-40);
+  }
+
+  doMessage();
+
+  if ((LastCityYear != y) ||
+      (LastCityMonth != m)) {
+
+    LastCityYear = y;
+    LastCityMonth = m;
+
+    sprintf(str, "%s %d", dateStr[m], y);
+
+    UISetDate(str, m, y);
+  }
+}
+
+
+/* from w_update.c: showValves */
+void
+showValves(void)
+{
+  if (ValveFlag) {
+    drawValve();
+    ValveFlag = 0;
+  }
+}
+
+
+/* from w_update.c: drawValve */
+void
+drawValve(void)
+{
+  double r, c, i;
+
+  r = RValve;
+  if (r < -1500) r = -1500;
+  if (r > 1500) r = 1500;
+
+  c = CValve;
+  if (c < -1500) c = -1500;
+  if (c > 1500) c = 1500;
+
+  i = IValve;
+  if (i < -1500) i = -1500;
+  if (i > 1500) i = 1500;
+
+  if ((r != LastR) ||
+      (c != LastC) ||
+      (i != LastI)) {
+    LastR = r;
+    LastC = c;
+    LastI = i;
+    SetDemand(r, c, i);
+  }
+}
+
+
+/* from w_update.c: SetDemand */
+/* Split: the original's Eval of "UISetDemand %d %d %d" is UISetDemand, with
+ * the same three numbers. */
+void
+SetDemand(double r, double c, double i)
+{
+  UISetDemand((int)(r / 100), (int)(c / 100), (int)(i / 100));
+}
+
+
+/* from w_update.c: updateOptions */
+void
+updateOptions(void)
+{
+  int options;
+
+  if (MustUpdateOptions) {
+    options = 0;
+    if (autoBudget)	options |= 1;
+    if (autoGo)		options |= 2;
+    if (autoBulldoze)	options |= 4;
+    if (!NoDisasters)	options |= 8;
+    if (UserSoundOn)	options |= 16;
+    if (DoAnimation)	options |= 32;
+    if (DoMessages)	options |= 64;
+    if (DoNotices)	options |= 128;
+
+    MustUpdateOptions = 0;
+    UpdateOptionsMenu(options);
+  }
+}
+
+
+/* from w_update.c: UpdateOptionsMenu */
+/* Split: the original's Eval of "UISetOptions %d ... %d" is UISetOptions,
+ * with the same eight numbers. */
+void
+UpdateOptionsMenu(int options)
+{
+  UISetOptions((options&1)?1:0, (options&2)?1:0,
+	       (options&4)?1:0, (options&8)?1:0,
+	       (options&16)?1:0, (options&32)?1:0,
+	       (options&64)?1:0, (options&128)?1:0);
 }

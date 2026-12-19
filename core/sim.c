@@ -71,3 +71,5 @@ int sim_skip = 0;
 int sim_paused = 0;
 int sim_paused_speed = 3;
 int DoAnimation = 1;
+int DoMessages = 1;
+int DoNotices = 1;

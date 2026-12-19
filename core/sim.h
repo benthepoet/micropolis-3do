@@ -548,6 +548,10 @@ extern int earthquake_timer_set;
 extern int earthquake_delay;
 
 /* Globals: w_update.c */
+extern short MustUpdateOptions;
+extern QUAD LastCityTime, LastCityYear, LastCityMonth;
+extern QUAD LastR, LastC, LastI;
+extern char *dateStr[12];
 extern short MustUpdateFunds;
 extern QUAD LastFunds;
 
@@ -597,6 +601,8 @@ extern int sim_skip;
 extern int sim_paused;
 extern int sim_paused_speed;
 extern int DoAnimation;
+extern int DoMessages;
+extern int DoNotices;
 
 /* Globals: s_sim.c */
 extern short ValveFlag;
@@ -677,7 +683,9 @@ void SetGameLevel(short level);
 void UpdateGameLevel(void);
 void setCityName(char *name);
 void setAnyCityName(char *name);
+void SetYear(int year);
 int CurrentYear(void);
+void DoPopUpMessage(char *msg);
 
 /* w_tk.c */
 void StartMicropolisTimer(void);
@@ -686,7 +694,20 @@ void Kick(void);
 void StopEarthquake(void);
 void DoEarthQuake(void);
 
+/* w_graph.c */
+void ChangeCensus(void);
+
 /* w_update.c */
+void DoUpdateHeads(void);
+void UpdateGraphs(void);
+void UpdateHeads(void);
+void doTimeStuff(void);
+void updateDate(void);
+void showValves(void);
+void drawValve(void);
+void SetDemand(double r, double c, double i);
+void updateOptions(void);
+void UpdateOptionsMenu(int options);
 void UpdateFunds(void);
 void ReallyUpdateFunds(void);
 
