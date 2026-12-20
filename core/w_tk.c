@@ -74,6 +74,7 @@ int UpdateDelayed = 0;
 int earthquake_timer_token;
 int earthquake_timer_set = 0;
 int earthquake_delay = 3000;
+int NeedRest = 0;
 
 
 /* from w_tk.c: StartMicropolisTimer */

@@ -546,6 +546,7 @@ extern int UpdateDelayed;
 extern int earthquake_timer_token;
 extern int earthquake_timer_set;
 extern int earthquake_delay;
+extern int NeedRest;
 
 /* Globals: w_budget.c */
 extern float roadPercent, policePercent, firePercent;
@@ -619,6 +620,7 @@ extern SimSprite *FreeSprites;
 
 /* Globals: sim.c */
 extern Sim *sim;
+extern int sim_delay;
 extern int sim_skips;
 extern int sim_skip;
 extern int sim_paused;
@@ -962,6 +964,10 @@ void InitializeSound(void);
 void MakeSound(char *channel, char *id);
 
 /* w_tool.c */
+extern int OverRide;
+extern int PendingTool;
+extern int PendingX;
+extern int PendingY;
 short checkBigZone(short id, short *deltaHPtr, short *deltaVPtr);
 int tally(short tileValue);
 short checkSize(short temp);
@@ -985,5 +991,11 @@ void _FixSingle(int x, int y, short *TileAdrPtr);
 
 /* w_x.c */
 Sim *MakeNewSim(void);
+
+/* g_smmaps.c */
+extern int DynamicData[32];
+
+/* w_sim.c */
+#include "w_sim.h"
 
 #endif

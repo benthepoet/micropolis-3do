@@ -66,6 +66,12 @@
 #include "platform_api.h"
 
 
+int OverRide = 0;
+int PendingTool = -1;
+int PendingX;
+int PendingY;
+
+
 /* from w_tool.c: checkBigZone */
 short
 checkBigZone(short id, short *deltaHPtr, short *deltaVPtr)
