@@ -362,3 +362,6 @@ writes upstream_main: the port's start-up sets Startup, StartupName and StartupG
 writes tk_main: sets `sim` from MakeNewSim; the port's start-up does the same
 writes sprite_command_init: sets GlobalSprites to NULL, as C does at start
 writes SimCmdTile: no script or menu uses it
+done ConnecTile _LayDoze _LayRoad _LayRail _LayWire _FixZone _FixSingle
+done checkBigZone checkSize put3x3Rubble put4x4Rubble put6x6Rubble
+done DidTool bulldozer_tool MoveObjects DoBusSprite

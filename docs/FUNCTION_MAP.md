@@ -511,7 +511,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `GetDir` | w_sprite.c:564 | core |  |  |
 | [x] | `GetDis` | w_sprite.c:591 | core |  |  |
 | [x] | `CheckSpriteCollision` | w_sprite.c:604 | core |  |  |
-| [ ] | `MoveObjects` | w_sprite.c:614 | core |  |  |
+| [x] | `MoveObjects` | w_sprite.c:614 | core |  |  |
 | [x] | `DoTrainSprite` | w_sprite.c:663 | core |  |  |
 | [x] | `DoCopterSprite` | w_sprite.c:713 | core |  |  |
 | [x] | `DoAirplaneSprite` | w_sprite.c:785 | core |  |  |
@@ -520,7 +520,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `DoMonsterSprite` | w_sprite.c:930 | core |  |  |
 | [x] | `DoTornadoSprite` | w_sprite.c:1066 | core |  |  |
 | [x] | `DoExplosionSprite` | w_sprite.c:1117 | core |  |  |
-| [ ] | `DoBusSprite` | w_sprite.c:1144 | core |  |  |
+| [x] | `DoBusSprite` | w_sprite.c:1144 | core |  |  |
 | [x] | `CanDriveOn` | w_sprite.c:1346 | core |  |  |
 | [x] | `ExplodeSprite` | w_sprite.c:1370 | core |  |  |
 | [x] | `checkWet` | w_sprite.c:1415 | core |  |  |
@@ -549,19 +549,19 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `ConnecTile` | w_con.c:96 | core |  |  |
-| [ ] | `_LayDoze` | w_con.c:155 | core |  |  |
-| [ ] | `_LayRoad` | w_con.c:203 | core |  |  |
-| [ ] | `_LayRail` | w_con.c:309 | core |  |  |
-| [ ] | `_LayWire` | w_con.c:400 | core |  |  |
-| [ ] | `_FixZone` | w_con.c:497 | core |  |  |
-| [ ] | `_FixSingle` | w_con.c:521 | core |  |  |
+| [x] | `ConnecTile` | w_con.c:96 | core |  |  |
+| [x] | `_LayDoze` | w_con.c:155 | core |  |  |
+| [x] | `_LayRoad` | w_con.c:203 | core |  |  |
+| [x] | `_LayRail` | w_con.c:309 | core |  |  |
+| [x] | `_LayWire` | w_con.c:400 | core |  |  |
+| [x] | `_FixZone` | w_con.c:497 | core |  |  |
+| [x] | `_FixSingle` | w_con.c:521 | core |  |  |
 | [ ] | `setWandState` | w_tool.c:135 | core |  |  |
 | [ ] | `putDownPark` | w_tool.c:151 | core |  |  |
 | [ ] | `putDownNetwork` | w_tool.c:176 | core |  |  |
-| [ ] | `checkBigZone` | w_tool.c:201 | core |  |  |
+| [x] | `checkBigZone` | w_tool.c:201 | core |  |  |
 | [x] | `tally` | w_tool.c:279 | core |  |  |
-| [ ] | `checkSize` | w_tool.c:296 | core |  |  |
+| [x] | `checkSize` | w_tool.c:296 | core |  |  |
 | [ ] | `check3x3border` | w_tool.c:315 | core |  |  |
 | [ ] | `check3x3` | w_tool.c:351 | core |  |  |
 | [ ] | `check4x4border` | w_tool.c:442 | core |  |  |
@@ -571,13 +571,13 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `getDensityStr` | w_tool.c:732 | core |  |  |
 | [ ] | `doZoneStatus` | w_tool.c:769 | core |  |  |
 | [ ] | `DoShowZoneStatus` | w_tool.c:809 | split | `UIShowZoneStatus` |  |
-| [ ] | `put3x3Rubble` | w_tool.c:821 | core |  |  |
-| [ ] | `put4x4Rubble` | w_tool.c:843 | core |  |  |
-| [ ] | `put6x6Rubble` | w_tool.c:865 | core |  |  |
-| [ ] | `DidTool` | w_tool.c:886 | split | `UIDidTool` |  |
+| [x] | `put3x3Rubble` | w_tool.c:821 | core |  |  |
+| [x] | `put4x4Rubble` | w_tool.c:843 | core |  |  |
+| [x] | `put6x6Rubble` | w_tool.c:865 | core |  |  |
+| [x] | `DidTool` | w_tool.c:886 | split | `UIDidTool` |  |
 | [ ] | `DoSetWandState` | w_tool.c:898 | split | `UISetToolState` |  |
 | [ ] | `query_tool` | w_tool.c:912 | core |  |  |
-| [ ] | `bulldozer_tool` | w_tool.c:926 | core |  |  |
+| [x] | `bulldozer_tool` | w_tool.c:926 | core |  |  |
 | [ ] | `road_tool` | w_tool.c:1007 | core |  |  |
 | [ ] | `rail_tool` | w_tool.c:1026 | core |  |  |
 | [ ] | `wire_tool` | w_tool.c:1045 | core |  |  |

@@ -169,6 +169,41 @@ RUN_LAY(_LayRoad)
 RUN_LAY(_LayRail)
 RUN_LAY(_LayWire)
 
+/* Bridges and wires over water: water in the middle, dirt around it, and
+ * on one side every tile there is, with and without its conductor and
+ * other bits. Random maps seldom put the tiles that matter there. */
+#define RUN_WATER(name) \
+static void \
+run_##name##_water(void) \
+{ \
+    int i, a, b; \
+\
+    state_start(); \
+    state_set(0); \
+    for (i = 0; i < 1024 * 4 * 2; i++) { \
+        static const int dx[] = { 1, -1, 0, 0 }, dy[] = { 0, 0, 1, -1 }; \
+        int tile = i % 1024, side = i / 1024 % 4, x = 60, y = 50, u, v; \
+\
+        for (u = -1; u <= 1; u++) \
+            for (v = -1; v <= 1; v++) \
+                ref_Map[x + u][y + v] = 0; \
+        ref_Map[x][y] = (short)(2 + i % 3); \
+        ref_Map[x + dx[side]][y + dy[side]] = \
+            (short)(tile | (i / 4096 ? 0x7000 : 0)); \
+        ref_TotalFunds = 100000; \
+        ref_rand__next = cmp_random(); \
+        cmp_sync(); \
+        a = ref_##name(x, y, &ref_Map[x][y]); \
+        b = name(x, y, &Map[x][y]); \
+        cmp_result("tile, side", tile, side, a, b); \
+        cmp_check("tile, side", tile, side); \
+    } \
+}
+
+RUN_WATER(_LayRoad)
+RUN_WATER(_LayRail)
+RUN_WATER(_LayWire)
+
 #define RUN_FIX(name) \
 static void \
 run_##name(void) \
@@ -293,8 +328,11 @@ const CmpCase cases_con[] = {
     { "ConnecTile", run_ConnecTile_outside },
     { "_LayDoze", run__LayDoze },
     { "_LayRoad", run__LayRoad },
+    { "_LayRoad", run__LayRoad_water },
     { "_LayRail", run__LayRail },
+    { "_LayRail", run__LayRail_water },
     { "_LayWire", run__LayWire },
+    { "_LayWire", run__LayWire_water },
     { "_FixZone", run__FixZone },
     { "_FixSingle", run__FixSingle },
     { "checkBigZone", run_checkBigZone },
