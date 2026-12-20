@@ -438,21 +438,21 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `CollectTax` | s_sim.c:641 | core |  |  |
-| [ ] | `UpdateFundEffects` | s_sim.c:670 | core |  |  |
-| [ ] | `InitFundingLevel` | w_budget.c:80 | core |  |  |
-| [ ] | `DoBudget` | w_budget.c:93 | core |  |  |
-| [ ] | `DoBudgetFromMenu` | w_budget.c:99 | core |  |  |
-| [ ] | `DoBudgetNow` | w_budget.c:105 | core |  |  |
-| [ ] | `drawBudgetWindow` | w_budget.c:221 | core |  |  |
-| [ ] | `ReallyDrawBudgetWindow` | w_budget.c:227 | core |  |  |
-| [ ] | `drawCurrPercents` | w_budget.c:260 | core |  |  |
-| [ ] | `ReallyDrawCurrPercents` | w_budget.c:266 | core |  |  |
-| [ ] | `UpdateBudgetWindow` | w_budget.c:296 | core |  |  |
-| [ ] | `UpdateBudget` | w_budget.c:309 | split | `UIUpdateBudget` |  |
-| [ ] | `ShowBudgetWindowAndStartWaiting` | w_budget.c:317 | split | `UIShowBudgetAndWait` |  |
-| [ ] | `SetBudget` | w_budget.c:325 | split | `UISetBudget` |  |
-| [ ] | `SetBudgetValues` | w_budget.c:336 | split | `UISetBudgetValues` |  |
+| [x] | `CollectTax` | s_sim.c:641 | core |  |  |
+| [x] | `UpdateFundEffects` | s_sim.c:670 | core |  |  |
+| [x] | `InitFundingLevel` | w_budget.c:80 | core |  |  |
+| [x] | `DoBudget` | w_budget.c:93 | core |  |  |
+| [x] | `DoBudgetFromMenu` | w_budget.c:99 | core |  |  |
+| [x] | `DoBudgetNow` | w_budget.c:105 | core |  |  |
+| [x] | `drawBudgetWindow` | w_budget.c:221 | core |  |  |
+| [x] | `ReallyDrawBudgetWindow` | w_budget.c:227 | core |  |  |
+| [x] | `drawCurrPercents` | w_budget.c:260 | core |  |  |
+| [x] | `ReallyDrawCurrPercents` | w_budget.c:266 | core |  |  |
+| [x] | `UpdateBudgetWindow` | w_budget.c:296 | core |  |  |
+| [x] | `UpdateBudget` | w_budget.c:309 | split | `UIUpdateBudget` |  |
+| [x] | `ShowBudgetWindowAndStartWaiting` | w_budget.c:317 | split | `UIShowBudgetAndWait` |  |
+| [x] | `SetBudget` | w_budget.c:325 | split | `UISetBudget` |  |
+| [x] | `SetBudgetValues` | w_budget.c:336 | split | `UISetBudgetValues` |  |
 | [x] | `Spend` | w_stubs.c:85 | core |  |  |
 | [x] | `SetFunds` | w_stubs.c:91 | core |  |  |
 | [x] | `makeDollarDecimalStr` | w_util.c:67 | core |  |  |

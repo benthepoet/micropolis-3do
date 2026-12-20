@@ -51,8 +51,8 @@ DropFireBombs(void)
 {
 }
 
-/* The preview's timetable sends no messages and keeps no heads, so these
- * aren't reached. */
+/* The preview's timetable sends no messages, keeps no heads and collects
+ * no tax, so these aren't reached. */
 void
 UISetDate(const char *text, int month, int year)
 {
@@ -73,6 +73,37 @@ void
 UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h)
 {
     (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g; (void)h;
+}
+
+void
+UIUpdateBudget(void)
+{
+}
+
+void
+UIShowBudgetAndWait(void)
+{
+}
+
+void
+UISetBudget(const char *flow, const char *previous, const char *current,
+            const char *collected, int tax)
+{
+    (void)flow;
+    (void)previous;
+    (void)current;
+    (void)collected;
+    (void)tax;
+}
+
+void
+UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
+                  const char *policeGot, const char *policeWant, int police,
+                  const char *fireGot, const char *fireWant, int fire)
+{
+    (void)roadGot; (void)roadWant; (void)road;
+    (void)policeGot; (void)policeWant; (void)police;
+    (void)fireGot; (void)fireWant; (void)fire;
 }
 
 void

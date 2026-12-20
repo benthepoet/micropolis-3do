@@ -190,6 +190,69 @@ ClearCensus(void)
 }
 
 
+/* comefrom: Simulate */
+/* from s_sim.c: CollectTax */
+/* The float steps are pinned as docs/FLOATS.md gives them. z is unused, as
+ * in the original. */
+void
+CollectTax(void)
+{
+  static float RLevels[3] = { 0.7, 0.9, 1.2 };
+  static float FLevels[3] = { 1.4, 1.2, 0.8 };
+  short z;
+
+  CashFlow = 0;
+  if (!TaxFlag) { /* if the Tax Port is clear  */
+    /* XXX: do something with z */
+    z = AvCityTax / 48;  /* post */
+    (void)z;
+    AvCityTax = 0;
+    PoliceFund = PolicePop * 100;
+    FireFund   = FireStPop * 100;
+    RoadFund   = (QUAD)(float)((float)(RoadTotal + (RailTotal * 2)) *
+			       RLevels[GameLevel]);
+    TaxFund = (QUAD)(float)((float)((((QUAD)TotalPop * LVAverage) / 120) *
+				    CityTax) * FLevels[GameLevel]);
+    if (TotalPop) {	/* if there are people to tax  */
+      CashFlow = (short)(TaxFund - (PoliceFund + FireFund + RoadFund));
+
+      DoBudget();
+    } else {
+      RoadEffect = 32;
+      PoliceEffect = 1000;
+      FireEffect = 1000;
+    }
+  }
+}
+
+
+/* from s_sim.c: UpdateFundEffects */
+/* The float steps are pinned as docs/FLOATS.md gives them. */
+void
+UpdateFundEffects(void)
+{
+  if (RoadFund)
+    RoadEffect = (short)(int)((double)(float)((float)RoadSpend /
+					     (float)RoadFund) * 32.0);
+  else
+    RoadEffect = 32;
+
+  if (PoliceFund)
+    PoliceEffect = (short)(int)((double)(float)((float)PoliceSpend /
+					       (float)PoliceFund) * 1000.0);
+  else
+    PoliceEffect = 1000;
+
+  if (FireFund)
+    FireEffect = (short)(int)((double)(float)((float)FireSpend /
+					     (float)FireFund) * 1000.0);
+  else
+    FireEffect = 1000;
+
+  drawCurrPercents();
+}
+
+
 /* comefrom: Simulate DoSimInit */
 /* from s_sim.c: MapScan */
 /* Not line for line: optimised (docs/OPTIMIZATIONS.md). The original sets
