@@ -481,6 +481,8 @@ int main(int argc, char **argv)
     began = now_us(timer);
     for (;;) {
         if (wanted != city) {
+            if (STOP_AFTER != 0)
+                kprintf("preview: switch after %ld frames\n", done);
             loading = 1;
             city = wanted;
             load(city);

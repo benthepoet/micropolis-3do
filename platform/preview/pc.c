@@ -135,6 +135,21 @@ main(int argc, char **argv)
     city_init();
     if (!res(argv[1]))
         return 1;
+    /* PC_BEFORE=file and PC_BEFORE_FRAMES=n run another city for n frames
+     * first, as switching cities with L and R does on the disc. */
+    if (getenv("PC_BEFORE") != NULL) {
+        static unsigned char before[CITY_BYTES];
+
+        if ((f = fopen(getenv("PC_BEFORE"), "rb")) == NULL ||
+            fread(before, 1, (size_t)CITY_BYTES, f) != (size_t)CITY_BYTES) {
+            fprintf(stderr, "pc: can't read PC_BEFORE\n");
+            return 1;
+        }
+        fclose(f);
+        city_load(before);
+        for (i = atol(getenv("PC_BEFORE_FRAMES")); i > 0; i--)
+            city_step();
+    }
     city_load(data);
     for (i = 0; i <= n; i++) {
         city_facts(&facts);

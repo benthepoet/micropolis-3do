@@ -66,6 +66,26 @@ It is plain C89 and runs on the PC too. `make check` does three things:
 Nothing compares `city.c`'s own steps (loading, and the loop around a frame)
 with the original. They were checked by reading.
 
+## Switching cities
+
+A city loaded with L or R starts from where the last one left off, as
+loading a city does in the original. `InitWillStuff` reseeds the random
+numbers from the generator's own state (`RandomlySeedRand`), so the same
+city takes a different path each time, depending on how long the last
+one ran. Kobe shows how far apart the paths can go. Loaded first, it keeps
+about 140,000 people to the year 3390. Loaded after Deadwood, it fell to
+640 people by 3386 on the FZ-1 (2026-12-20). The original does the same:
+after Deadwood had run 60, 129, 200 or 300 frames, it collapses to under
+1,000 people. After 450 to 800 frames, it drops to about 20,000.
+
+To follow a switch on the PC, give the first city and how many frames it
+ran. The check's disc logs the count (`preview: switch after n frames`):
+
+    PC_BEFORE=cities/deadwood.cty PC_BEFORE_FRAMES=129 pc cities/kobe.cty 16000
+
+`pc` and `original` agree on that path, and so does the disc in Opera:
+`c8db92fd` at frame 16,000.
+
 ## Sprites
 
 `tools/m1/sprites4.py` converts the original's 61 sprite pictures
