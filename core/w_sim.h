@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Part of a modified version of Micropolis: a port to the 3DO, begun in
- * 2026. */
+ * 2026. EA's additional terms apply: ref/micropolis-activity/README. */
 #ifndef W_SIM_H
 #define W_SIM_H
 
