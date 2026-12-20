@@ -140,6 +140,18 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
 
 /* The original's doAllGraphs isn't a UI call: it only fills the graphs'
  * pictures, which the port leaves to the platform. */
+/* No case reaches it: the bus gives no view, and the tools that do come
+ * with the editor. The original names the view by its Tk window. */
+void
+UIDidTool(const char *name, const void *view, int x, int y)
+{
+    char text[256];
+
+    (void)view;
+    sprintf(text, "UIDidTool%s ? %d %d", name, x, y);
+    cmp_ui(text);
+}
+
 void
 DrawGraphs(void)
 {

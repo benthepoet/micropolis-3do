@@ -11,6 +11,12 @@ enum { TRA = 1, COP, AIR, SHI, GOD, TOR, EXP, BUS };
 
 extern short ref_UserSoundOn, ref_NoDisasters, ref_ScenarioID;
 extern int ref_SoundInitialized, ref_absDist;
+extern long ref_TotalFunds;
+extern short ref_SimSpeed, ref_MustUpdateFunds;
+extern Sprite *ref_NewSprite(char *, int, int, int);
+extern Sprite *NewSprite(char *, int, int, int);
+extern int ref_MoveObjects(void);
+extern void MoveObjects(void);
 
 extern int ref_InitializeSound(void), ref_MakeSound(char *, char *);
 extern void InitializeSound(void), MakeSound(char *, char *);
@@ -21,7 +27,7 @@ extern void DestroySprite(Sprite *);
 extern int ref_##name(Sprite *); extern void name(Sprite *);
 SPRITE(DoCopterSprite) SPRITE(DoAirplaneSprite) SPRITE(DoShipSprite)
 SPRITE(DoMonsterSprite) SPRITE(DoTornadoSprite) SPRITE(DoExplosionSprite)
-SPRITE(ExplodeSprite)
+SPRITE(ExplodeSprite) SPRITE(DoBusSprite)
 
 static void
 run_InitializeSound(void)
@@ -225,6 +231,120 @@ RUN(DoExplosionSprite, EXP, 100)
 /* Every type. */
 RUN(ExplodeSprite, 0, 40)
 
+/* A bus as it drives: turning or not, any speed up to the fastest, and
+ * facing one of the four ways. */
+static void
+bus(Sprite *s)
+{
+    s->frame = state_random(1, 4);
+    s->dir = state_random(0, 3);
+    s->turn = state_random(0, 2) ? 0 : state_random(-2, 2);
+    s->speed = state_random(0, 3) ? 8 : state_random(0, 9);
+    s->x_hot = 0;
+    s->y_hot = 0;
+    ref_TotalFunds = state_random(0, 3) ? 100000 : state_random(-1, 7);
+    ref_MustUpdateFunds = (short)state_random(0, 1);
+}
+
+/* Buses on the roads, among the other sprites. No play makes one
+ * (GenerateBus is never called), so the case does. */
+static void
+part_DoBusSprite(int part)
+{
+    int k, i;
+
+    sprites_start();
+    for (k = part; k < STATES; k += 4) {
+        state_set(k);
+        clear_edges();
+        for (i = 0; i < 150; i++) {
+            Sprite *s = scene(BUS, i);
+
+            bus(s);
+            if (i % 2)
+                put_on(s, 64, 207);
+            cmp_sync();
+            ref_DoBusSprite(s);
+            DoBusSprite(made[BUS - 1]);
+            cmp_check("state, try", k, i);
+            tidy();
+        }
+    }
+}
+static void run_DoBusSprite_0(void) { part_DoBusSprite(0); }
+static void run_DoBusSprite_1(void) { part_DoBusSprite(1); }
+static void run_DoBusSprite_2(void) { part_DoBusSprite(2); }
+static void run_DoBusSprite_3(void) { part_DoBusSprite(3); }
+
+/* Every sprite at once, at each speed. MoveObjects destroys the ones with
+ * no frame and no name: one try in eight has some, and the list is then
+ * made again from the freed ones. Explosions are freed as in the other
+ * cases. */
+static int
+in_list(Sprite *s)
+{
+    Sprite *t;
+
+    for (t = ref_sim->sprite; t != 0; t = t->next)
+        if (t == s)
+            return 1;
+    return 0;
+}
+
+static void
+remake(void)
+{
+    int j;
+
+    while (ref_sim->sprite) {
+        ref_DestroySprite(ref_sim->sprite);
+        DestroySprite(sim->sprite);
+    }
+    for (j = 0; j < SPRITES; j++) {
+        char *name = j % 3 ? "" : "named";
+
+        ref_made[j] = ref_NewSprite(name, j % TYPES + 1, 0, 0);
+        made[j] = NewSprite(name, j % TYPES + 1, 0, 0);
+    }
+}
+
+static void
+part_MoveObjects(int part)
+{
+    int k, i, j, lost;
+
+    sprites_start();
+    for (k = part; k < STATES; k += 4) {
+        state_set(k);
+        clear_edges();
+        for (i = 0; i < 24; i++) {
+            scene(i % TYPES + 1, i);
+            bus(ref_made[BUS - 1]);
+            if (i % 8)
+                for (j = 0; j < SPRITES; j++)
+                    if (ref_made[j]->frame == 0)
+                        ref_made[j]->frame = 1;
+            ref_SimSpeed = (short)(state_random(0, 7) ? 3 :
+                                   state_random(0, 2));
+            cmp_sync();
+            ref_MoveObjects();
+            MoveObjects();
+            cmp_check("state, try", k, i);
+            lost = 0;
+            for (j = 0; j < SPRITES; j++)
+                lost |= !in_list(ref_made[j]);
+            if (lost)
+                remake();
+            else
+                tidy();
+        }
+    }
+}
+static void run_MoveObjects_0(void) { part_MoveObjects(0); }
+static void run_MoveObjects_1(void) { part_MoveObjects(1); }
+static void run_MoveObjects_2(void) { part_MoveObjects(2); }
+static void run_MoveObjects_3(void) { part_MoveObjects(3); }
+
 #define CASE(name) { #name, run_##name }
 #define CASES(name) { #name, run_##name##_0 }, { #name, run_##name##_1 }, \
     { #name, run_##name##_2 }, { #name, run_##name##_3 }
@@ -233,6 +353,6 @@ const CmpCase cases_sound[] = {
     CASE(InitializeSound), CASE(MakeSound),
     CASES(DoCopterSprite), CASES(DoAirplaneSprite), CASES(DoShipSprite),
     CASES(DoMonsterSprite), CASES(DoTornadoSprite), CASES(DoExplosionSprite),
-    CASES(ExplodeSprite),
+    CASES(ExplodeSprite), CASES(DoBusSprite), CASES(MoveObjects),
     { 0, 0 }
 };

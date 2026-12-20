@@ -107,6 +107,15 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
 }
 
 void
+UIDidTool(const char *name, const void *view, int x, int y)
+{
+    (void)name;
+    (void)view;
+    (void)x;
+    (void)y;
+}
+
+void
 DrawGraphs(void)
 {
 }
