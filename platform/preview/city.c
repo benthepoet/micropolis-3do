@@ -52,7 +52,7 @@ DropFireBombs(void)
 }
 
 /* The preview's timetable sends no messages, keeps no heads and collects
- * no tax, so these aren't reached. */
+ * no tax and makes no evaluation, so these aren't reached. */
 void
 UISetDate(const char *text, int month, int year)
 {
@@ -104,6 +104,21 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
     (void)roadGot; (void)roadWant; (void)road;
     (void)policeGot; (void)policeWant; (void)police;
     (void)fireGot; (void)fireWant; (void)fire;
+}
+
+void
+UISetEvaluation(const char *changed, const char *score, const char *ps0,
+                const char *ps1, const char *ps2, const char *ps3,
+                const char *pv0, const char *pv1, const char *pv2,
+                const char *pv3, const char *pop, const char *delta,
+                const char *assessed_dollars, const char *cityclass,
+                const char *citylevel, const char *goodyes,
+                const char *goodno, const char *title)
+{
+    (void)changed; (void)score; (void)ps0; (void)ps1; (void)ps2; (void)ps3;
+    (void)pv0; (void)pv1; (void)pv2; (void)pv3; (void)pop; (void)delta;
+    (void)assessed_dollars; (void)cityclass; (void)citylevel;
+    (void)goodyes; (void)goodno; (void)title;
 }
 
 void
