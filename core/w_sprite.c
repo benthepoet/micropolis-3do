@@ -423,6 +423,57 @@ CheckSpriteCollision(SimSprite *s1, SimSprite *s2)
 }
 
 
+/* from w_sprite.c: MoveObjects */
+void
+MoveObjects(void)
+{
+  SimSprite *sprite;
+
+  if (!SimSpeed) return;
+  Cycle++;
+
+  for (sprite = sim->sprite; sprite != NULL;) {
+    if (sprite->frame) {
+      switch (sprite->type) {
+      case TRA:
+	DoTrainSprite(sprite);
+	break;
+      case COP:
+	DoCopterSprite(sprite);
+	break;
+      case AIR:
+	DoAirplaneSprite(sprite);
+	break;
+      case SHI:
+	DoShipSprite(sprite);
+	break;
+      case GOD:
+	DoMonsterSprite(sprite);
+	break;
+      case TOR:
+	DoTornadoSprite(sprite);
+	break;
+      case EXP:
+	DoExplosionSprite(sprite);
+	break;
+      case BUS:
+	DoBusSprite(sprite);
+	break;
+      }
+      sprite = sprite->next;
+    } else {
+      if (sprite->name[0] == '\0') {
+	SimSprite *s = sprite;
+	sprite = sprite->next;
+	DestroySprite(s);
+      } else {
+	sprite = sprite->next;
+      }
+    }
+  }
+}
+
+
 /* from w_sprite.c: DoTrainSprite */
 void
 DoTrainSprite(SimSprite *sprite)
@@ -916,6 +967,211 @@ DoExplosionSprite(SimSprite *sprite)
     StartFire(sprite->x + 48 - 24, sprite->y + 32);
     StartFire(sprite->x + 48 + 8, sprite->y + 32);
     return;
+  }
+}
+
+
+/* from w_sprite.c: DoBusSprite */
+/* The original's unused locals dir, dir2, c and crossed are left out
+ * (-Wall). speed is unset when the bus brakes, as in the original; it is
+ * then not read, as dx and dy are 0. */
+void
+DoBusSprite(SimSprite *sprite)
+{
+  static short Dx[5] = {   0,   1,   0,  -1,   0 };
+  static short Dy[5] = {  -1,   0,   1,   0,   0 };
+  static short Dir2Frame[4] = { 1, 2, 1, 2 };
+  int dx, dy, tx, ty, otx, oty;
+  int turned = 0;
+  int speed, z;
+
+#ifdef DEBUGBUS
+printf("Bus dir %d turn %d frame %d\n",
+       sprite->dir, sprite->turn, sprite->frame);
+#endif
+
+  if (sprite->turn) {
+    if (sprite->turn < 0) { /* ccw */
+      if (sprite->dir & 1) { /* up or down */
+	sprite->frame = 4;
+      } else { /* left or right */
+	sprite->frame = 3;
+      }
+      sprite->turn++;
+      sprite->dir = (sprite->dir - 1) & 3;
+    } else { /* cw */
+      if (sprite->dir & 1) { /* up or down */
+	sprite->frame = 3;
+      } else { /* left or right */
+	sprite->frame = 4;
+      }
+      sprite->turn--;
+      sprite->dir = (sprite->dir + 1) & 3;
+    }
+    turned = 1;
+  } else {
+    /* finish turn */
+    if ((sprite->frame == 3) || (sprite->frame == 4)) {
+      turned = 1;
+      sprite->frame = Dir2Frame[sprite->dir];
+    }
+  }
+
+  if (sprite->speed == 0) {
+    /* brake */
+    dx = 0; dy = 0;
+  } else { /* cruise at traffic speed */
+
+    tx = (sprite->x + sprite->x_hot) >>5;
+    ty = (sprite->y + sprite->y_hot) >>5;
+    if ((tx >= 0) &&
+	(tx < (WORLD_X >>1)) &&
+	(ty >= 0) &&
+	(ty < (WORLD_Y >>1))) {
+      z = TrfDensity[tx][ty] >>6;
+      if (z > 1) z--;
+    } else z = 0;
+
+    switch (z) {
+    case 0:
+      speed = 8;
+      break;
+    case 1:
+      speed = 4;
+      break;
+    case 2:
+      speed = 1;
+      break;
+    }
+
+    /* govern speed */
+    if (speed > sprite->speed)
+      speed = sprite->speed;
+
+    if (turned) {
+#ifdef DEBUGBUS
+printf("turned\n");
+#endif
+      if (speed > 1) speed = 1;
+      dx = Dx[sprite->dir] * speed;
+      dy = Dy[sprite->dir] * speed;
+    } else {
+      dx = Dx[sprite->dir] * speed;
+      dy = Dy[sprite->dir] * speed;
+
+      tx = (sprite->x + sprite->x_hot) >>4;
+      ty = (sprite->y + sprite->y_hot) >>4;
+
+      /* drift into the right lane */
+      switch (sprite->dir) {
+      case 0: /* up */
+	z = ((tx <<4) + 4) - (sprite->x + sprite->x_hot);
+	if (z < 0) dx = -1;
+	else if (z > 0) dx = 1;
+#ifdef DEBUGBUS
+printf("moving up x %x z %d dx %d\n", sprite->x + sprite->x_hot, z, dx);
+#endif
+	break;
+      case 1: /* right */
+	z = ((ty <<4) + 4) - (sprite->y + sprite->y_hot);
+	if (z < 0) dy = -1;
+	else if (z > 0) dy = 1;
+#ifdef DEBUGBUS
+printf("moving right y %x z %d dy %d\n", sprite->y + sprite->y_hot, z, dy);
+#endif
+	break;
+      case 2: /* down */
+	z = ((tx <<4)) - (sprite->x + sprite->x_hot);
+	if (z < 0) dx = -1;
+	else if (z > 0) dx = 1;
+#ifdef DEBUGBUS
+printf("moving down x %x z %d dx %d\n", sprite->x + sprite->x_hot, z, dx);
+#endif
+	break;
+      case 3: /* left */
+	z = ((ty <<4)) - (sprite->y + sprite->y_hot);
+	if (z < 0) dy = -1;
+	else if (z > 0) dy = 1;
+#ifdef DEBUGBUS
+printf("moving left y %x z %d dy %d\n", sprite->y + sprite->y_hot, z, dy);
+#endif
+	break;
+      }
+    }
+  }
+#ifdef DEBUGBUS
+printf("speed dx %d dy %d\n", dx, dy);
+#endif
+
+#define AHEAD 8
+
+  otx = (sprite->x + sprite->x_hot + (Dx[sprite->dir] * AHEAD)) >>4;
+  oty = (sprite->y + sprite->y_hot + (Dy[sprite->dir] * AHEAD)) >>4;
+  if (otx < 0) otx = 0; else if (otx >= WORLD_X) otx = WORLD_X - 1;
+  if (oty < 0) oty = 0; else if (oty >= WORLD_Y) oty = WORLD_Y - 1;
+
+  tx = (sprite->x + sprite->x_hot + dx + (Dx[sprite->dir] * AHEAD)) >>4;
+  ty = (sprite->y + sprite->y_hot + dy + (Dy[sprite->dir] * AHEAD)) >>4;
+  if (tx < 0) tx = 0; else if (tx >= WORLD_X) tx = WORLD_X - 1;
+  if (ty < 0) ty = 0; else if (ty >= WORLD_Y) ty = WORLD_Y - 1;
+
+  if ((tx != otx) || (ty != oty)) {
+#ifdef DEBUGBUS
+printf("drive from tile %d %d to %d %d\n",
+       otx, oty, tx, ty);
+#endif
+    z = CanDriveOn(tx, ty);
+    if (z == 0) {
+      /* can't drive forward into a new tile */
+      if (speed == 8) {
+	bulldozer_tool(NULL, tx, ty);
+      } else {
+      }
+    } else {
+      /* drive forward into a new tile */
+      if (z > 0) {
+	/* smooth */
+      } else {
+	/* bumpy */
+	dx /= 2;
+	dy /= 2;
+      }
+    }
+  }
+
+  tx = (sprite->x + sprite->x_hot + dx) >>4;
+  ty = (sprite->y + sprite->y_hot + dy) >>4;
+  z = CanDriveOn(tx, ty);
+  if (z > 0) {
+    /* cool, cruise along */
+  } else {
+    if (z < 0) {
+      /* bumpy */
+    } else {
+      /* something in the way */
+    }
+  }
+
+  sprite->x += dx;
+  sprite->y += dy;
+
+  if (!NoDisasters) {
+    SimSprite *s;
+    int explode = 0;
+
+    for (s = sim->sprite; s != NULL; s = s->next) {
+      if ((sprite != s) &&
+	  (s->frame != 0) &&
+	  ((s->type == BUS) ||
+	   ((s->type == TRA) &&
+	    (s->frame != 5))) &&
+	  CheckSpriteCollision(sprite, s)) {
+	ExplodeSprite(s);
+	explode = 1;
+      }
+    }
+    if (explode)
+      ExplodeSprite(sprite);
   }
 }
 

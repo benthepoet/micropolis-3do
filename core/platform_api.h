@@ -112,6 +112,11 @@ void UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
  * histories (the original's doAllGraphs). It changes no core state. */
 void DrawGraphs(void);
 
+/* UIDidTool<name> <view> x y: a tool was used on the map. view is the
+ * core's SimView, which the platform names; the core makes no call when
+ * there is none, as for a bus. */
+void UIDidTool(const char *name, const void *view, int x, int y);
+
 /* UISetEvaluation {changed} {score} {problem0} .. {problem3} {votes0} ..
  * {votes3} {population} {delta} {assessed} {class} {level} {yes} {no}
  * {title}: the evaluation screen's eighteen texts, in that order. */

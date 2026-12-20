@@ -929,6 +929,7 @@ short SpriteNotInBounds(SimSprite *sprite);
 short GetDir(int orgX, int orgY, int desX, int desY);
 int GetDis(int x1, int y1, int x2, int y2);
 int CheckSpriteCollision(SimSprite *s1, SimSprite *s2);
+void MoveObjects(void);
 void DoTrainSprite(SimSprite *sprite);
 void DoCopterSprite(SimSprite *sprite);
 void DoAirplaneSprite(SimSprite *sprite);
@@ -937,6 +938,7 @@ void MakeAirCrash(void);
 void DoMonsterSprite(SimSprite *sprite);
 void DoTornadoSprite(SimSprite *sprite);
 void DoExplosionSprite(SimSprite *sprite);
+void DoBusSprite(SimSprite *sprite);
 int CanDriveOn(int x, int y);
 void ExplodeSprite(SimSprite *sprite);
 int checkWet(int x);
@@ -960,7 +962,26 @@ void InitializeSound(void);
 void MakeSound(char *channel, char *id);
 
 /* w_tool.c */
+short checkBigZone(short id, short *deltaHPtr, short *deltaVPtr);
 int tally(short tileValue);
+short checkSize(short temp);
+void put3x3Rubble(short x, short y);
+void put4x4Rubble(short x, short y);
+void put6x6Rubble(short x, short y);
+void DidTool(SimView *view, char *name, short x, short y);
+int bulldozer_tool(SimView *view, short x, short y);
+
+/* w_con.c */
+extern short _RoadTable[16];
+extern short _RailTable[16];
+extern short _WireTable[16];
+int ConnecTile(short x, short y, short *TileAdrPtr, short Command);
+int _LayDoze(int x, int y, short *TileAdrPtr);
+int _LayRoad(int x, int y, short *TileAdrPtr);
+int _LayRail(int x, int y, short *TileAdrPtr);
+int _LayWire(int x, int y, short *TileAdrPtr);
+void _FixZone(int x, int y, short *TileAdrPtr);
+void _FixSingle(int x, int y, short *TileAdrPtr);
 
 /* w_x.c */
 Sim *MakeNewSim(void);

@@ -138,6 +138,22 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
     cmp_ui(text);
 }
 
+/* The original names the view by its Tk window's path. A case that passes
+ * a view names it here, for the port's: cmp_view is named cmp_view_name.
+ * Any other view is "?". */
+const void *cmp_view;
+const char *cmp_view_name;
+
+void
+UIDidTool(const char *name, const void *view, int x, int y)
+{
+    char text[256];
+
+    sprintf(text, "UIDidTool%s %s %d %d", name,
+            view != NULL && view == cmp_view ? cmp_view_name : "?", x, y);
+    cmp_ui(text);
+}
+
 /* The original's doAllGraphs isn't a UI call: it only fills the graphs'
  * pictures, which the port leaves to the platform. */
 void
