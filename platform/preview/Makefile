@@ -157,6 +157,7 @@ $(OUT)/bench.iso: $(OUT)/bench.o $(OBJS)
 	cp $(REF)/res/stri.301 $(OUT)/discbench/res/
 	armlink -o $(OUT)/discbench/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
 	  $(OUT)/bench.o $(OUT)/city.o $(CORE:%=$(OUT)/core/%.o) \
+	  $(OUT)/softfp.o $(OUT)/norcroft_abi.o \
 	  > $(OUT)/linkbench.log 2>&1 || { cat $(OUT)/linkbench.log; exit 1; }
 	modbin --name=micropolis-bench --stack=$(STACKSIZE) \
 	  $(OUT)/discbench/LaunchMe $(OUT)/discbench/LaunchMe

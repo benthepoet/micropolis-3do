@@ -35,8 +35,8 @@ Here the city resumes at once.
 
 **Speed:** before the main loop, on the FZ-1, with the map drawn 20 times a
 second, the status line showed 22 ms a frame in Deadwood and 42 ms in Kobe.
-The original's normal speed is 25 ms. In Opera, with the main loop, it shows
-20 to 28 ms in Deadwood. `docs/OPTIMIZATIONS.md` lists what can be made
+The original's normal speed is 25 ms. In Opera, with the main loop, `make
+bench` gives an average frame of 18.4 ms in Deadwood and 29.8 ms in Kobe. `docs/OPTIMIZATIONS.md` lists what can be made
 faster. Frames run one after another, without the spacing in
 `docs/TIMEBASE.md`.
 
