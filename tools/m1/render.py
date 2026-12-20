@@ -10,13 +10,20 @@ lightning blink, which is animation and comes in M3):
     if ((tile & LOMASK) >= TILE_COUNT) tile -= TILE_COUNT;
     tile &= LOMASK;
 
+With SPRITES, a file of "type frame x y" lines (the preview's pc writes
+them), it draws those sprites over the map, in order, from the
+sprites.4bpp, sprites.plut and sprites.h that tools/m1/sprites4.py writes
+in GENDIR: entry 0 of the palette is see-through. x and y are the
+picture's top left corner in map pixels.
+
 Writes OUT.png (8 bits a channel, each 5-bit value v as v << 3 | v >> 2)
 and OUT.rgb555 (240 rows of 320 big-endian 0RRRRRGGGGGBBBBB values, the
 3DO frame buffer's pixel format, row by row).
 
-Standard library only. Usage: render.py GENDIR CITY.cty SX SY OUT
+Standard library only. Usage: render.py GENDIR CITY.cty SX SY OUT [SPRITES]
 """
 import os
+import re
 import struct
 import sys
 import zlib
@@ -65,6 +72,45 @@ def render(gendir, city, sx, sy):
     return out
 
 
+def sprite_tables(gendir):
+    """Return (size, count, start) from sprites.h: lists by type."""
+    text = open(os.path.join(gendir, "sprites.h")).read()
+
+    def table(name):
+        body = re.search(r"%s\[[^]]*\](?:\[[^]]*\])? = \{(.*?)\};" % name,
+                         text, re.S).group(1)
+        rows = re.findall(r"\{([^{}]*)\}", body)
+        if rows:
+            return [[int(v) for v in r.split(",") if v.strip()] for r in rows]
+        return [int(v) for v in body.split(",") if v.strip()]
+
+    return table("sprite_size"), table("sprite_count"), table("sprite_start")
+
+
+def draw_sprites(rows, gendir, path, sx, sy):
+    data = open(os.path.join(gendir, "sprites.4bpp"), "rb").read()
+    plut = struct.unpack(">16H", open(os.path.join(gendir, "sprites.plut"),
+                                       "rb").read())
+    size, count, start = sprite_tables(gendir)
+    for line in open(path):
+        t, f, x, y = (int(v) for v in line.split())
+        if not (1 <= t < len(size) and 1 <= f <= count[t]):
+            continue
+        n, at = size[t], start[t][f]
+        for py in range(n):
+            ry = y - sy + py
+            if not 0 <= ry < H:
+                continue
+            for px in range(n):
+                rx = x - sx + px
+                if not 0 <= rx < W:
+                    continue
+                b = data[at + py * (n // 2) + px // 2]
+                i = (b >> 4) if px % 2 == 0 else (b & 15)
+                if i:
+                    rows[ry][rx] = plut[i]
+
+
 def write_png(path, rows):
     def chunk(kind, data):
         body = kind + data
@@ -85,9 +131,12 @@ def write_png(path, rows):
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) not in (6, 7):
         sys.exit(__doc__)
-    rows = render(sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+    sx, sy = int(sys.argv[3]), int(sys.argv[4])
+    rows = render(sys.argv[1], sys.argv[2], sx, sy)
+    if len(sys.argv) == 7:
+        draw_sprites(rows, sys.argv[1], sys.argv[6], sx, sy)
     write_png(sys.argv[5] + ".png", rows)
     open(sys.argv[5] + ".rgb555", "wb").write(
         b"".join(struct.pack(">%dH" % W, *row) for row in rows))

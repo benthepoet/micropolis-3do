@@ -3,11 +3,12 @@
  * 2026. EA's additional terms apply: ref/micropolis-activity/README.
  *
  * Stands in for the parts of the game that aren't ported yet: loading a
- * city (s_fileio.c, loadFile; s_init.c, InitWillStuff), starting it
- * (s_sim.c, SimLoadInit and DoSimInit) and the order of a frame's work
- * (s_sim.c, Simulate). It goes when they arrive. Left out: demand
- * (SetValves), the yearly budget and evaluation, messages, disasters and
- * moving sprites. So demand stays as the city file has it. */
+ * city (s_fileio.c, loadFile; s_init.c, InitWillStuff and InitGraphMax)
+ * and the loop around a frame (sim.c, sim_loop). The frame itself is the
+ * port's: SimFrame and MoveObjects, as sim_loop calls them. Two settings
+ * differ from the file: the city always runs at the fastest speed, and
+ * the budget starts automatic, since the preview has no budget window to
+ * wait on. */
 #include <string.h>
 
 #include "../../core/sim.h"
@@ -16,7 +17,6 @@
 
 #define HISTORY_SHORTS 1560
 
-static unsigned short misc[MISCHISTLEN / 2];
 static CityFacts facts;
 
 static int
@@ -40,7 +40,8 @@ UIMakeSound(const char *channel, const char *id)
         Rand(40);
 }
 
-/* The preview's timetable has no disasters, so these aren't reached. */
+/* The screen doesn't shake. Fire bombs come only in a scenario, and the
+ * preview plays none. */
 void
 UIEarthQuake(void)
 {
@@ -51,8 +52,8 @@ DropFireBombs(void)
 {
 }
 
-/* The preview's timetable sends no messages, keeps no heads and collects
- * no tax and makes no evaluation, so these aren't reached. */
+/* The preview has no windows for the date, demand, budget, evaluation or
+ * messages, so it shows none of them. */
 void
 UISetDate(const char *text, int month, int year)
 {
@@ -176,13 +177,38 @@ DebugPrint(const char *text)
     (void)text;
 }
 
-/* No string files on the preview disc: an empty one. */
+/* The string files the platform hands over (city_strings). Others are
+ * empty. */
+static struct {
+    long id, size;
+    char *data;
+} strings[4];
+
+void
+city_strings(long id, char *data, long size)
+{
+    int i;
+
+    for (i = 0; i < 4; i++)
+        if (strings[i].data == NULL || strings[i].id == id) {
+            strings[i].id = id;
+            strings[i].data = data;
+            strings[i].size = size;
+            return;
+        }
+}
+
 char *
 StringData(long id, long *size)
 {
     static char none[1];
+    int i;
 
-    (void)id;
+    for (i = 0; i < 4; i++)
+        if (strings[i].data != NULL && strings[i].id == id) {
+            *size = strings[i].size;
+            return strings[i].data;
+        }
     *size = 0;
     return none;
 }
@@ -255,11 +281,80 @@ city_init(void)
 }
 
 static void
-clear(void)
+count_people(void)
+{
+    /* As s_eval.c's DoPopNum. */
+    facts.people = ((long)ResPop + ComPop * 8L + IndPop * 8L) * 20L;
+    facts.year = (int)(CityTime / 48) + StartingYear;
+    facts.month = (int)(CityTime % 48) >> 2;
+}
+
+/* As w_graph.c's InitGraphMax. */
+static void
+graph_max(void)
+{
+    int x;
+
+    ResHisMax = 0;
+    ComHisMax = 0;
+    IndHisMax = 0;
+    for (x = 118; x >= 0; x--) {
+        if (ResHis[x] > ResHisMax) ResHisMax = ResHis[x];
+        if (ComHis[x] > ComHisMax) ComHisMax = ComHis[x];
+        if (IndHis[x] > IndHisMax) IndHisMax = IndHis[x];
+        if (ResHis[x] < 0) ResHis[x] = 0;
+        if (ComHis[x] < 0) ComHis[x] = 0;
+        if (IndHis[x] < 0) IndHis[x] = 0;
+    }
+    Graph10Max = ResHisMax;
+    if (ComHisMax > Graph10Max) Graph10Max = ComHisMax;
+    if (IndHisMax > Graph10Max) Graph10Max = IndHisMax;
+
+    Res2HisMax = 0;
+    Com2HisMax = 0;
+    Ind2HisMax = 0;
+    for (x = 238; x >= 120; x--) {
+        if (ResHis[x] > Res2HisMax) Res2HisMax = ResHis[x];
+        if (ComHis[x] > Com2HisMax) Com2HisMax = ComHis[x];
+        if (IndHis[x] > Ind2HisMax) Ind2HisMax = IndHis[x];
+        if (ResHis[x] < 0) ResHis[x] = 0;
+        if (ComHis[x] < 0) ComHis[x] = 0;
+        if (IndHis[x] < 0) IndHis[x] = 0;
+    }
+    Graph120Max = Res2HisMax;
+    if (Com2HisMax > Graph120Max) Graph120Max = Com2HisMax;
+    if (Ind2HisMax > Graph120Max) Graph120Max = Ind2HisMax;
+}
+
+/* As s_init.c's InitWillStuff, without what only the interface uses
+ * (ResetLastKeys, DoNewGame, DoUpdateHeads, OverRide, PendingTool). */
+static void
+will_stuff(void)
 {
     int x, y;
 
+    RandomlySeedRand();
+    graph_max();
+    RoadEffect = 32;
+    PoliceEffect = 1000;
+    FireEffect = 1000;
+    CityScore = 500;
+    CityPop = -1;
+    LastCityTime = -1;
+    LastCityYear = -1;
+    LastCityMonth = -1;
+    LastFunds = -1;
+    LastR = LastC = LastI = -999999;
+    MesNum = 0;
+    MessagePort = 0;
+    RoadFund = 0;
+    PoliceFund = 0;
+    FireFund = 0;
+    UpdateDelayed = 0;
+    ValveFlag = 1;
     DestroyAllSprites();
+    DisasterEvent = 0;
+    TaxFlag = 0;
     for (x = 0; x < HWLDX; x++)
         for (y = 0; y < HWLDY; y++) {
             PopDensity[x][y] = 0;
@@ -282,107 +377,96 @@ clear(void)
 }
 
 static void
-count_people(void)
+words(short *to, const unsigned char *data, long from, long n)
 {
-    /* As s_eval.c's DoPopNum. */
-    facts.people = ((long)ResPop + ComPop * 8L + IndPop * 8L) * 20L;
-    facts.year = (int)(CityTime / 48) + StartingYear;
-    facts.month = (int)(CityTime % 48) >> 2;
+    long i;
+
+    for (i = 0; i < n; i++)
+        to[i] = (short)word(data, from + i);
 }
 
+/* As s_fileio.c's loadFile. The file's funding percents aren't read:
+ * InitFundingLevel sets them to 1.0 straight after (docs/FLOATS.md,
+ * finding 4). */
 void
 city_load(const unsigned char *data)
 {
-    int x, y, i;
+    long at = 0;
+    int x;
 
-    clear();
+    words(ResHis, data, at, HISTLEN / 2);
+    words(ComHis, data, at += HISTLEN / 2, HISTLEN / 2);
+    words(IndHis, data, at += HISTLEN / 2, HISTLEN / 2);
+    words(CrimeHis, data, at += HISTLEN / 2, HISTLEN / 2);
+    words(PollutionHis, data, at += HISTLEN / 2, HISTLEN / 2);
+    words(MoneyHis, data, at += HISTLEN / 2, HISTLEN / 2);
+    words(MiscHis, data, at += HISTLEN / 2, MISCHISTLEN / 2);
     for (x = 0; x < WORLD_X; x++)
-        for (y = 0; y < WORLD_Y; y++)
-            Map[x][y] = (short)word(data, HISTORY_SHORTS + x * (long)WORLD_Y + y);
-    for (i = 0; i < MISCHISTLEN / 2; i++)
-        misc[i] = (unsigned short)word(data, HISTORY_SHORTS - MISCHISTLEN / 2 + i);
+        words(Map[x], data, HISTORY_SHORTS + x * (long)WORLD_Y, WORLD_Y);
 
-    CityTime = (QUAD)(((unsigned long)misc[8] << 16) | misc[9]);
+    SetFunds((int)(((unsigned long)(unsigned short)MiscHis[50] << 16) |
+                   (unsigned short)MiscHis[51]));
+    CityTime = (QUAD)(((unsigned long)(unsigned short)MiscHis[8] << 16) |
+                      (unsigned short)MiscHis[9]);
+    autoBulldoze = MiscHis[52];
+    autoBudget = 1;
+    autoGo = MiscHis[54];
+    UserSoundOn = MiscHis[55];
+    CityTax = MiscHis[56];
+    ChangeCensus();
+    MustUpdateOptions = 1;
     if (CityTime < 0)
         CityTime = 0;
-    RValve = (short)misc[5];
-    CValve = (short)misc[6];
-    IValve = (short)misc[7];
-    CrimeRamp = (short)misc[10];
-    PolluteRamp = (short)misc[11];
-    LVAverage = (short)misc[12];
-    CrimeAverage = (short)misc[13];
-    PolluteAverage = (short)misc[14];
-    GameLevel = (short)misc[15];
-    if (GameLevel > 2 || GameLevel < 0)
-        GameLevel = 0;
-    RoadEffect = 32;
-    PoliceEffect = 1000;
-    FireEffect = 1000;
-    NeedHosp = 0;
-    NeedChurch = 0;
-    FloodCnt = 0;
-    ShakeNow = 0;
-    SimSpeed = 3;
-    Fcycle = 0;
-    Scycle = 0;
-    RandomlySeedRand();
-
-    for (i = 0; i < PWRMAPSIZE; i++)
-        PowerMap[i] = ~0;
-    DoNilPower();
-    ClearCensus();
-    MapScan(0, WORLD_X);
+    if ((CityTax > 20) || (CityTax < 0))
+        CityTax = 7;
+    setSpeed(3);
+    setSkips(0);
+    InitFundingLevel();
+    will_stuff();
+    ScenarioID = 0;
+    InitSimLoad = 1;
+    DoInitialEval = 0;
+    DoSimInit();
     count_people();
-    DoPowerScan();
-    NewPower = 1;
-    PTLScan();
-    CrimeScan();
-    PopDenScan();
-    FireAnalysis();
-    TotalPop = 1;
 }
 
-/* Simulate's timetable at the fastest speed. */
+/* One pass of sim.c's sim_loop, and the tiles' animation as the editor
+ * view does it (w_editor.c, DoUpdateEditor). */
 void
 city_step(void)
 {
-    int phase;
-
-    if (++Fcycle > 1023)
-        Fcycle = 0;
-    phase = Fcycle & 15;
-    if (phase == 0) {
-        if (++Scycle > 1023)
-            Scycle = 0;
-        CityTime++;
-        ClearCensus();
-    } else if (phase <= 8) {
-        MapScan((phase - 1) * WORLD_X / 8, phase * WORLD_X / 8);
-    } else if (phase == 9) {
-        count_people();
-    } else if (phase == 10) {
-        if (Scycle % 5 == 0)
-            DecROGMem();
-        DecTrafficMem();
-    } else if (phase == 11) {
-        if (Scycle % 5 == 0) {
-            DoPowerScan();
-            NewPower = 1;
-        }
-    } else if (phase == 12) {
-        if (Scycle % 17 == 0)
-            PTLScan();
-    } else if (phase == 13) {
-        if (Scycle % 18 == 0)
-            CrimeScan();
-    } else if (phase == 14) {
-        if (Scycle % 19 == 0)
-            PopDenScan();
-    } else if (Scycle % 20 == 0) {
-        FireAnalysis();
-    }
+    /* Out of money, the city turns its automatic budget off and pauses for
+     * the budget window (w_budget.c, DoBudgetNow). Left alone, that window
+     * cancels itself and resumes the city (micropolis.tcl,
+     * StartBudgetTimer). Here it does so at once. */
+    if (sim_paused)
+        Resume();
+    SimFrame();
+    MoveObjects();
     animateTiles();
+    /* The census is whole after phase 9 (s_sim.c, Simulate). */
+    if ((Fcycle & 15) == 9)
+        count_people();
+}
+
+/* The sprites that show, with their place on the map as DrawSprite works
+ * it out (w_sprite.c), without the view. */
+int
+city_sprites(CitySprite *out, int max)
+{
+    SimSprite *s;
+    int n = 0;
+
+    for (s = sim->sprite; s != NULL && n < max; s = s->next) {
+        if (s->frame == 0)
+            continue;
+        out[n].x = s->x + s->x_offset;
+        out[n].y = s->y + s->y_offset;
+        out[n].type = s->type;
+        out[n].frame = s->frame;
+        n++;
+    }
+    return n;
 }
 
 const unsigned short *

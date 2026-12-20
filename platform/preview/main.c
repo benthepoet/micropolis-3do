@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Preview disc: a city running on screen, with what is ported of the
- * simulation so far (city.c). README.md says what is missing.
+ * Preview disc: a city running on screen, with the port's main loop and
+ * its moving sprites (city.c). README.md says what is missing.
  *
  * As docs/TIMESLICE.md: this task runs the city, and a second task of
  * higher priority owns the screens and the controller. It draws from the
  * live map 30 times a second while the view moves and 20 otherwise, and
- * never writes to the city. The status lines are M1's (platform/m1).
+ * never writes to the city. The sprites it draws are a copy the city task
+ * makes after every frame. The status lines are M1's (platform/m1).
  */
 #include "types.h"
 #include "kernel.h"
@@ -24,6 +25,7 @@
 #include "timerutils.h"
 
 #include "mapview.h"
+#include "spriteview.h"
 #include "anim.h"
 #include "city.h"
 
@@ -31,6 +33,12 @@
  * show only the map, from CHECK_SX, CHECK_SY. 0 plays. */
 #ifndef STOP_AFTER
 #define STOP_AFTER 0
+#endif
+/* For measuring (README.md): log the time the map and its sprites take to
+ * draw, every 500 pictures. 1 with the sprites, 2 without them, 3 with
+ * the most there can be: SV_MAX of the 48-pixel monster, all on screen. */
+#ifndef DRAW_LOG
+#define DRAW_LOG 0
 #endif
 #if STOP_AFTER
 #include "animsum.h"
@@ -78,6 +86,8 @@ static u32 ready;
  * priority: the city never runs while the display is reading. */
 static volatile int writing;
 static CityFacts facts;
+static CitySprite sprites[SHOWN_SPRITES];
+static int nsprites;
 static unsigned long step_us;
 static volatile int loading;
 static const char *volatile broken;
@@ -225,9 +235,25 @@ static int clamp(int v, int lo, int hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
+/* The view that puts sprite *next in the middle of the screen, and the
+ * one after it next time. */
+static void to_sprite(const SvSprite *list, int n, int *next, int *sx,
+                      int *sy)
+{
+    if (n == 0)
+        return;
+    *next %= n;
+    *sx = clamp(list[*next].x + 24 - MV_SCREEN_W / 2, MV_MIN_SX, MV_MAX_SX);
+    *sy = clamp(list[*next].y + 24 - MV_SCREEN_H / 2, MV_MIN_SY, MV_MAX_SY);
+    kprintf("preview: view %d %d\n", *sx, *sy);
+    (*next)++;
+}
+
 static void display(void)
 {
     static char rows[ST_ROWS][64];
+    static SvSprite seen[SV_MAX];
+    int nseen = 0, next = 0, i;
     Item vbl, timer;
     unsigned long t, worst = 0, shown_worst = 0, since = 0;
     int cur = 0, city = 0, show = STOP_AFTER == 0, count = ST_EVERY;
@@ -287,6 +313,25 @@ static void display(void)
             show = !show;
         if (pressed & ControlStart)
             paused = !paused;
+        if (!writing) {
+            nseen = nsprites < SV_MAX ? nsprites : SV_MAX;
+            for (i = 0; i < nseen; i++) {
+                seen[i].x = sprites[i].x;
+                seen[i].y = sprites[i].y;
+                seen[i].type = sprites[i].type;
+                seen[i].frame = sprites[i].frame;
+            }
+        }
+        if (pressed & ControlX)
+            to_sprite(seen, nseen, &next, &sx, &sy);
+#if DRAW_LOG == 3
+        for (nseen = 0; nseen < SV_MAX; nseen++) {
+            seen[nseen].x = sx + (nseen % 6) * 50;
+            seen[nseen].y = sy + (nseen / 6) * 70;
+            seen[nseen].type = 5;
+            seen[nseen].frame = 1 + nseen;
+        }
+#endif
 
         t = now_us(timer);
         if (clock == BY_CITY)
@@ -295,7 +340,28 @@ static void display(void)
             mv_animate(&anim,
                        STOP_AFTER != 0 ? CHECK_FRAME
                                        : blanks / clocks[clock].blanks);
+        mv_follow(DRAW_LOG == 2 ? NULL : sv_cels(seen, nseen, sx, sy));
         mv_draw(bm, city_map(), sx, sy);
+#if DRAW_LOG
+        {
+            static unsigned long sum, most;
+            static int pictures, cels;
+            unsigned long d = now_us(timer) - t;
+            CCB *c;
+
+            sum += d;
+            if (d > most)
+                most = d;
+            for (c = sv_cels(seen, nseen, sx, sy); c != NULL; c = c->ccb_NextPtr)
+                cels++;
+            if (++pictures == 500) {
+                kprintf("preview: draw average %lu worst %lu us\n", sum / 500UL, most);
+                kprintf("preview: sprites on screen %d in 500, drawn %d\n", cels, DRAW_LOG != 2);
+                sum = most = 0;
+                pictures = cels = 0;
+            }
+        }
+#endif
         if (show) {
             if (++count >= ST_EVERY) {
                 status(rows, city, shown_worst, clock);
@@ -341,9 +407,18 @@ static void publish(unsigned long us)
     writing = 0;
 }
 
+static void publish_sprites(void)
+{
+    writing = 1;
+    nsprites = city_sprites(sprites, SHOWN_SPRITES);
+    writing = 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *what;
+    void *strings;
+    s32 strings_size = 0;
     Item timer, thread;
     unsigned long began;
     long done = 0;
@@ -353,11 +428,17 @@ int main(int argc, char **argv)
     (void)argv;
     timer = GetTimerIOReq();
     city_vbl = GetVBLIOReq();
-    if (mv_init(&what) < 0) {
+    if (mv_init(&what) < 0 || sv_init(&what) < 0) {
         kprintf("preview: can't load %s\n", what);
         return 1;
     }
     city_init();
+    strings = LoadFile("res/stri.301", &strings_size, MEMTYPE_ANY);
+    if (strings == NULL) {
+        kprintf("preview: can't load res/stri.301\n");
+        return 1;
+    }
+    city_strings(301, (char *)strings, (long)strings_size);
     anim_init();
     loading = 1;
     main_task = KernelBase->kb_CurrentTask->t.n_Item;
@@ -370,6 +451,7 @@ int main(int argc, char **argv)
     WaitSignal(ready);
     load(city);
     publish(0);
+    publish_sprites();
     loading = 0;
     began = now_us(timer);
     for (;;) {
@@ -378,6 +460,7 @@ int main(int argc, char **argv)
             city = wanted;
             load(city);
             publish(0);
+            publish_sprites();
             loading = 0;
             done = 0;
             began = now_us(timer);
@@ -389,9 +472,10 @@ int main(int argc, char **argv)
             continue;
         }
         /* Frames are counted, never timed, but they aren't spaced out
-         * as docs/TIMEBASE.md says: this runs them one after another.
-         * M2's main loop brings the spacing. */
+         * as docs/TIMEBASE.md says: this runs them one after another, at
+         * the fastest speed. */
         city_step();
+        publish_sprites();
         if (++done % 16 == 0) {
             unsigned long t = now_us(timer);
 

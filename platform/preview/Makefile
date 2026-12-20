@@ -15,6 +15,8 @@ ISO  := $(OUT)/micropolis-preview.iso
 STOP := 640
 # Where its view is: two of the factories in anim.c are in it.
 VIEW := SX=1552 SY=992
+# 1 or 2 logs the drawing time, with or without the sprites (main.c).
+DRAW_LOG := 0
 
 DK      := $(TDO_DEVKIT_PATH)
 LIBPATH := $(DK)/lib
@@ -36,7 +38,8 @@ STACKSIZE := 16384
 
 CITIES := deadwood yokohama happisle med_isle wetcity kobe
 CORE := $(patsubst $(UP)/core/%.c,%,$(wildcard $(UP)/core/*.c))
-OBJS := $(OUT)/city.o $(OUT)/mapview.o $(OUT)/anim.o $(CORE:%=$(OUT)/core/%.o)
+OBJS := $(OUT)/city.o $(OUT)/mapview.o $(OUT)/spriteview.o $(OUT)/anim.o \
+        $(CORE:%=$(OUT)/core/%.o)
 # The core's float operations call Norcroft's soft-float helpers, which the
 # devkit lacks (docs/M0A_SOFTFLOAT.md).
 SOFTFP := $(UP)/platform/softfp
@@ -49,6 +52,9 @@ all: $(ISO)
 
 $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
 	python3 $(TOOLS)/tiles4.py $(REF)/images/tiles.xpm $(GEN)
+
+$(GEN)/sprites.4bpp $(GEN)/sprites.plut $(GEN)/sprites.h &: $(TOOLS)/sprites4.py
+	python3 $(TOOLS)/sprites4.py $(REF)/images $(GEN)
 
 $(OUT)/core/%.o: $(UP)/core/%.c $(wildcard $(UP)/core/*.h)
 	@mkdir -p $(@D)
@@ -72,21 +78,26 @@ $(OUT)/mapview.o: $(VIDEO)/mapview.c $(VIDEO)/mapview.h $(VIDEO)/anim.h
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
 
+$(OUT)/spriteview.o: $(VIDEO)/spriteview.c $(VIDEO)/spriteview.h $(GEN)/sprites.h
+	@mkdir -p $(@D)
+	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
+
 $(OUT)/anim.o: $(VIDEO)/anim.c $(VIDEO)/anim.h
 	@mkdir -p $(@D)
 	armcc $(CFLAGS) -c $< -o $@
 
-$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/animsum.h $(HERE)/city.h $(VIDEO)/mapview.h $(VIDEO)/anim.h
+$(OUT)/main-%.o: $(HERE)/main.c $(HERE)/animsum.h $(HERE)/city.h $(VIDEO)/mapview.h $(VIDEO)/spriteview.h $(VIDEO)/anim.h
 	@mkdir -p $(@D)
-	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) -DSTOP_AFTER=$* $(VIEW:%=-DCHECK_%) -c $< -o $@
+	armcc $(INCFLAGS) -I$(HERE) $(CFLAGS) -DSTOP_AFTER=$* $(VIEW:%=-DCHECK_%) -DDRAW_LOG=$(DRAW_LOG) -c $< -o $@
 
 .SECONDARY:
 # One disc for play (0), one that stops for the check.
-$(OUT)/stop%.iso: $(OUT)/main-%.o $(OBJS) $(GEN)/tiles.4bpp $(GEN)/tiles.plut
+$(OUT)/stop%.iso: $(OUT)/main-%.o $(OBJS) $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut
 	rm -rf $(OUT)/disc$*
-	mkdir -p $(OUT)/disc$*/m1 $(OUT)/disc$*/cities
+	mkdir -p $(OUT)/disc$*/m1 $(OUT)/disc$*/cities $(OUT)/disc$*/res
 	cp -a $(DK)/takeme/. $(OUT)/disc$*/
-	cp $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(OUT)/disc$*/m1/
+	cp $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(OUT)/disc$*/m1/
+	cp $(REF)/res/stri.301 $(OUT)/disc$*/res/
 	cp $(CITIES:%=$(REF)/cities/%.cty) $(OUT)/disc$*/cities/
 	armlink -o $(OUT)/disc$*/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
 	  $(OUT)/main-$*.o $(OBJS) > $(OUT)/link$*.log 2>&1 || { cat $(OUT)/link$*.log; exit 1; }
@@ -129,7 +140,7 @@ $(OUT)/layout: $(HERE)/layout.c $(HERE)/city.c $(HERE)/city.h $(VIDEO)/anim.c $(
 
 check: $(OUT)/stop$(STOP).iso $(OUT)/pc $(OUT)/original $(OUT)/animtest $(OUT)/layout
 	$(OUT)/animtest
-	$(OUT)/layout 20000 $(REF)/cities/*.cty $(REF)/res/snro.*
+	$(OUT)/layout 20000 $(REF)/res/stri.301 $(REF)/cities/*.cty $(REF)/res/snro.*
 	$(MAKE) -C $(UP)/tools/emu
 	sh $(HERE)/check.sh $(UP) $(OUT) $(OPERA_CORE) $(STOP) "$(CITIES)" $(VIEW)
 
@@ -140,9 +151,10 @@ $(OUT)/bench.o: $(HERE)/bench.c $(HERE)/city.h $(wildcard $(UP)/core/*.h)
 
 $(OUT)/bench.iso: $(OUT)/bench.o $(OBJS)
 	rm -rf $(OUT)/discbench
-	mkdir -p $(OUT)/discbench/cities
+	mkdir -p $(OUT)/discbench/cities $(OUT)/discbench/res
 	cp -a $(DK)/takeme/. $(OUT)/discbench/
 	cp $(CITIES:%=$(REF)/cities/%.cty) $(OUT)/discbench/cities/
+	cp $(REF)/res/stri.301 $(OUT)/discbench/res/
 	armlink -o $(OUT)/discbench/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) \
 	  $(OUT)/bench.o $(OUT)/city.o $(CORE:%=$(OUT)/core/%.o) \
 	  > $(OUT)/linkbench.log 2>&1 || { cat $(OUT)/linkbench.log; exit 1; }

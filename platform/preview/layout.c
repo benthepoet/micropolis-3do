@@ -8,7 +8,8 @@
  * last. It does this for the map, as the original draws it, and for what our
  * display shows (platform/video/anim.c). Exits with 1 if our display shows
  * anything wrong.
- *   layout STEPS CITY...
+ *   layout STEPS STRINGS CITY...
+ * STRINGS is res/stri.301, the messages.
  *
  * A building's tiles are numbered row by row. These also count as right:
  * - fire, flood, radiation and rubble (below ROADBASE), and explosions;
@@ -154,16 +155,25 @@ int
 main(int argc, char **argv)
 {
     static unsigned char data[CITY_BYTES];
-    long steps, i;
+    static char strings[16384];
+    long steps, i, size;
     int n, c, p, bad = 0, part, was;
     FILE *f;
 
-    if (argc < 3)
+    if (argc < 4)
         return 2;
     steps = atol(argv[1]);
     city_init();
+    f = fopen(argv[2], "rb");
+    size = f != NULL ? (long)fread(strings, 1, sizeof strings, f) : 0;
+    if (f == NULL || size <= 0 || size == (long)sizeof strings) {
+        fprintf(stderr, "layout: can't read %s\n", argv[2]);
+        return 2;
+    }
+    fclose(f);
+    city_strings(301, strings, size);
     anim_init();
-    for (n = 2; n < argc; n++) {
+    for (n = 3; n < argc; n++) {
         f = fopen(argv[n], "rb");
         if (f == NULL || fread(data, 1, (size_t)CITY_BYTES, f) != (size_t)CITY_BYTES) {
             fprintf(stderr, "layout: can't read %s\n", argv[n]);
@@ -189,7 +199,7 @@ main(int argc, char **argv)
                 look(0);
         }
     }
-    printf("layout: %d cities, %ld buildings looked at\n", argc - 2, checked);
+    printf("layout: %d cities, %ld buildings looked at\n", argc - 3, checked);
     for (c = 0; c < 1024; c++)
         for (p = 0; p < 36; p++)
             if (wrong[c][p][0].count || wrong[c][p][1].count) {

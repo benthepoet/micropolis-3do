@@ -1,7 +1,8 @@
 # Preview disc
 
-A city running on the 3DO, with what is ported of the simulation so far.
-It isn't a milestone. It goes when M2's main loop and M3's map replace it.
+A city running on the 3DO, with the port's main loop and its moving
+sprites. It isn't a milestone. It goes when M3's map and the game's own
+interface replace it.
 
     container/run.sh make -C platform/preview          # build/preview/micropolis-preview.iso
     container/run.sh make -C platform/preview check    # in Opera
@@ -11,41 +12,83 @@ It isn't a milestone. It goes when M2's main loop and M3's map replace it.
 | --- | --- |
 | D-pad | Scrolls. Hold A to go faster |
 | L, R | Previous or next of six cities, starting again from the file |
+| X (Stop) | Moves the view to the next sprite: a train, helicopter, plane, ship, monster, tornado or explosion |
 | P (Play/Pause) | Pauses the city |
 | B | What moves the animated tiles: the display's clock at 10 or 20 frames a second, or the city |
 | C | Hides or shows the status lines. "Worst" is the slowest picture of the last second |
 
-**Runs:** zones growing and emptying, traffic, power, pollution, crime,
-land value, fires, smoke and the other animated tiles.
+**Runs:** the whole simulation as the port has it: zones growing and
+emptying, demand, traffic, power, pollution, crime, land value, the yearly
+budget and tax, the evaluation, disasters (fires, floods, tornadoes,
+earthquakes, monsters, plane and ship crashes), the moving sprites, and the
+animated tiles.
 
-**Missing:** changing demand (it stays as the city file has it), money,
-taxes, messages, disasters, sound, the sprites (trains, ships and so on),
-and building. So a city drifts from what the full game would do. With
-demand never falling, Deadwood grows from 6,580 people to 24,260 in its
-first 640 frames.
+**Missing:** sound, building, and the windows: the budget, the evaluation,
+the graphs and the messages are worked out but not shown. The screen
+doesn't shake in an earthquake.
 
-**Speed:** on the FZ-1, with the map drawn 20 times a second, the status line
-showed 22 ms a frame in Deadwood and 42 ms in Kobe. The original's normal
-speed is 25 ms. `docs/OPTIMIZATIONS.md` lists what can be made faster. Frames
-run one after another, without the spacing in `docs/TIMEBASE.md`. That comes
-with M2's main loop.
+**Differs from the file:** the city always runs at the fastest speed, and
+the budget starts automatic. When a city runs out of money, the original
+turns the automatic budget off and pauses for the budget window, which
+cancels itself if nobody touches it (`micropolis.tcl`, `StartBudgetTimer`).
+Here the city resumes at once.
+
+**Speed:** before the main loop, on the FZ-1, with the map drawn 20 times a
+second, the status line showed 22 ms a frame in Deadwood and 42 ms in Kobe.
+The original's normal speed is 25 ms. In Opera, with the main loop, it shows
+20 to 28 ms in Deadwood. `docs/OPTIMIZATIONS.md` lists what can be made
+faster. Frames run one after another, without the spacing in
+`docs/TIMEBASE.md`.
 
 The city and the display are two tasks, as `docs/TIMESLICE.md` describes.
-`city.c` stands in for the parts of the core that are missing. It is plain
-C89 and runs on the PC too. `make check` does three things:
+After each frame the city task copies the sprites that show, and the display
+draws that copy. `city.c` stands in for the parts of the game that aren't
+ported: loading a city (`loadFile` and `InitWillStuff`) and the loop around a
+frame (`sim_loop`). Each frame is the port's `SimFrame` and `MoveObjects`.
+It is plain C89 and runs on the PC too. `make check` does three things:
 
 - On the PC it runs `city.c` on the port's functions and on the original's,
-  for 8,000 frames in all six cities. The results must be identical.
+  for 8,000 frames in all six cities. The results must be identical. The
+  original's interface commands (`Eval`) do nothing there, as `city.c`'s
+  stand-ins do, except that a monster's roar draws its speed.
 - On the PC it looks for buildings drawn wrong (`layout.c`): every bundled
   city and scenario, 20,000 frames each, with power cuts and fires. It lists
   what the original gets wrong, and fails if our display shows any of it.
 - In Opera it runs Deadwood for 640 frames. The state and the picture must be
   the PC's, with two of the four factories in view. So must what every tile
   shows at all 8 animation frames, also with the power the other way round and
-  fires added. The status lines must be drawn properly over the map.
+  fires added. The status lines must be drawn properly over the map. Then X
+  moves the view to a sprite, which must be drawn exactly as
+  `tools/m1/render.py` draws it.
 
-Nothing compares `city.c`'s own steps (loading, and the order of a frame)
+Nothing compares `city.c`'s own steps (loading, and the loop around a frame)
 with the original. They were checked by reading.
+
+## Sprites
+
+`tools/m1/sprites4.py` converts the original's 61 sprite pictures
+(`images/obj*.xpm`) to 4-bit coded cels that share one palette. They use 12
+colours, and entry 0 of the palette is see-through. Black would be
+see-through too, as the cel engine doesn't draw a pixel whose colour comes
+out as 0, so it is drawn as blue 1 of 31. `platform/video/spriteview.c`
+makes a cel for each sprite on the screen, placed as the original's
+`DrawSprite` places it. The cels follow the map's in the same `DrawCels`
+call, and only the first loads the palette (`docs/DRAWING.md`, section 3).
+
+Their cost, in Opera, with the view still, in four runs of 500 pictures,
+pressing X every 200 frames (`make DRAW_LOG=1`, `2` or `3`; the disc then
+logs the time):
+
+| Sprites drawn | On screen | Map and sprites, average | Worst |
+| --- | --- | --- | --- |
+| None (`DRAW_LOG=2`) | | 12.01 to 12.12 ms | 12.5 ms |
+| Deadwood's (`DRAW_LOG=1`) | 0.06 to 0.73 a picture | 12.03 to 12.17 ms | 12.5 ms |
+| 16 monsters, the most there can be (`DRAW_LOG=3`) | 16 | 13.31 to 13.43 ms | 13.8 ms |
+
+In play a picture costs at most about 0.04 ms more. The original makes at
+most one sprite of each type, besides explosions, so 16 large ones never
+show at once. Even then the cost is 1.3 ms, which still leaves the picture
+well inside a 60 Hz frame. These are Opera's numbers. The FZ-1 decides.
 
 ## Animation on the display's own clock
 

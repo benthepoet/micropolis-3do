@@ -143,6 +143,16 @@ int main(int argc, char **argv)
     (void)argv;
     timer = GetTimerIOReq();
     city_init();
+    {
+        s32 size = 0;
+        void *strings = LoadFile("res/stri.301", &size, MEMTYPE_ANY);
+
+        if (strings == NULL) {
+            kprintf("bench: can't load res/stri.301\n");
+            return 1;
+        }
+        city_strings(301, (char *)strings, (long)size);
+    }
     bench("cities/kobe.cty");
     bench("cities/deadwood.cty");
     kprintf("bench: done\n");
