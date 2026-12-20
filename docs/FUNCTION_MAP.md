@@ -726,34 +726,34 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [ ] | `ResetLastKeys` | w_keys.c:82 | core |  | clears PunishCnt, which is hashed |
-| [ ] | `SimCmdCreateIsland` | w_sim.c | split | `SetCreateIsland` |  |
-| [ ] | `SimCmdCurveLevel` | w_sim.c | split | `SetCurveLevel` |  |
-| [ ] | `SimCmdLakeLevel` | w_sim.c | split | `SetLakeLevel` |  |
-| [ ] | `SimCmdOverRide` | w_sim.c | split | `SetOverRide` |  |
-| [ ] | `SimCmdPendingTool` | w_sim.c | split | `SetPendingTool` |  |
-| [ ] | `SimCmdPendingX` | w_sim.c | split | `SetPendingX` |  |
-| [ ] | `SimCmdPendingY` | w_sim.c | split | `SetPendingY` |  |
-| [ ] | `SimCmdTreeLevel` | w_sim.c | split | `SetTreeLevel` |  |
+| [x] | `SimCmdCreateIsland` | w_sim.c | split | `SetCreateIsland` |  |
+| [x] | `SimCmdCurveLevel` | w_sim.c | split | `SetCurveLevel` |  |
+| [x] | `SimCmdLakeLevel` | w_sim.c | split | `SetLakeLevel` |  |
+| [x] | `SimCmdOverRide` | w_sim.c | split | `SetOverRide` |  |
+| [x] | `SimCmdPendingTool` | w_sim.c | split | `SetPendingTool` |  |
+| [x] | `SimCmdPendingX` | w_sim.c | split | `SetPendingX` |  |
+| [x] | `SimCmdPendingY` | w_sim.c | split | `SetPendingY` |  |
+| [x] | `SimCmdTreeLevel` | w_sim.c | split | `SetTreeLevel` |  |
 | [ ] | `SimCmdCityFileName` | w_sim.c:197 | split | `MemFree`, `MemAlloc`, `SetCityFileName` |  |
-| [ ] | `SimCmdSkip` | w_sim.c:283 | split | `SetSkip` |  |
-| [ ] | `SimCmdDelay` | w_sim.c:305 | split | `SetDelay` |  |
-| [ ] | `SimCmdFunds` | w_sim.c:487 | split | `SetFundsTo` | writes TotalFunds without SetFunds |
-| [ ] | `SimCmdTaxRate` | w_sim.c:510 | split | `SetTaxRate` |  |
-| [ ] | `SimCmdFireFund` | w_sim.c:532 | split | `SetFireFund` |  |
-| [ ] | `SimCmdPoliceFund` | w_sim.c:555 | split | `SetPoliceFund` |  |
-| [ ] | `SimCmdRoadFund` | w_sim.c:578 | split | `SetRoadFund` |  |
-| [ ] | `SimCmdAutoBudget` | w_sim.c:621 | split | `SetAutoBudget` |  |
-| [ ] | `SimCmdAutoGoto` | w_sim.c:644 | split | `SetAutoGoto` |  |
-| [ ] | `SimCmdAutoBulldoze` | w_sim.c:666 | split | `SetAutoBulldoze` |  |
-| [ ] | `SimCmdDisasters` | w_sim.c:688 | split | `SetDisasters` |  |
-| [ ] | `SimCmdSound` | w_sim.c:710 | split | `SetSound` |  |
-| [ ] | `SimCmdFill` | w_sim.c:916 | split | `FillMap` | a failed city load fills the map with tile 0 through it (UIDidntLoadCity, res/micropolis.tcl:5192) |
-| [ ] | `SimCmdDynamicData` | w_sim.c:936 | split | `SetDynamicData` | sets NewMapFlags, which is hashed |
-| [ ] | `SimCmdResetDynamic` | w_sim.c:966 | split | `ResetDynamicData` |  |
-| [ ] | `SimCmdDoAnimation` | w_sim.c:1293 | split | `SetDoAnimation` |  |
-| [ ] | `SimCmdDoMessages` | w_sim.c:1314 | split | `SetDoMessages` |  |
-| [ ] | `SimCmdDoNotices` | w_sim.c:1335 | split | `SetDoNotices` |  |
-| [ ] | `SimCmdNeedRest` | w_sim.c:1466 | split | `SetNeedRest` |  |
+| [x] | `SimCmdSkip` | w_sim.c:283 | split | `SetSkip` |  |
+| [x] | `SimCmdDelay` | w_sim.c:305 | split | `SetDelay` |  |
+| [x] | `SimCmdFunds` | w_sim.c:487 | split | `SetFundsTo` | writes TotalFunds without SetFunds |
+| [x] | `SimCmdTaxRate` | w_sim.c:510 | split | `SetTaxRate` |  |
+| [x] | `SimCmdFireFund` | w_sim.c:532 | split | `SetFireFund` |  |
+| [x] | `SimCmdPoliceFund` | w_sim.c:555 | split | `SetPoliceFund` |  |
+| [x] | `SimCmdRoadFund` | w_sim.c:578 | split | `SetRoadFund` |  |
+| [x] | `SimCmdAutoBudget` | w_sim.c:621 | split | `SetAutoBudget` |  |
+| [x] | `SimCmdAutoGoto` | w_sim.c:644 | split | `SetAutoGoto` |  |
+| [x] | `SimCmdAutoBulldoze` | w_sim.c:666 | split | `SetAutoBulldoze` |  |
+| [x] | `SimCmdDisasters` | w_sim.c:688 | split | `SetDisasters` |  |
+| [x] | `SimCmdSound` | w_sim.c:710 | split | `SetSound` |  |
+| [x] | `SimCmdFill` | w_sim.c:916 | split | `FillMap` | a failed city load fills the map with tile 0 through it (UIDidntLoadCity, res/micropolis.tcl:5192) |
+| [x] | `SimCmdDynamicData` | w_sim.c:936 | split | `SetDynamicData` | sets NewMapFlags, which is hashed |
+| [x] | `SimCmdResetDynamic` | w_sim.c:966 | split | `ResetDynamicData` |  |
+| [x] | `SimCmdDoAnimation` | w_sim.c:1293 | split | `SetDoAnimation` |  |
+| [x] | `SimCmdDoMessages` | w_sim.c:1314 | split | `SetDoMessages` |  |
+| [x] | `SimCmdDoNotices` | w_sim.c:1335 | split | `SetDoNotices` |  |
+| [x] | `SimCmdNeedRest` | w_sim.c:1466 | split | `SetNeedRest` |  |
 
 ## Functions not ported
 
