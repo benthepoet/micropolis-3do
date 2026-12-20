@@ -173,7 +173,29 @@ run_##name(void) \
 
 RUN(EvalInit, 200)
 RUN(GetAssValue, 4000)
-RUN(DoPopNum, 6000)
+/* Populations that put CityPop on and beside each class edge. */
+static void
+run_DoPopNum(void)
+{
+    static const long edges[] = { 100, 500, 2500, 5000, 25000 };
+    int i;
+
+    state_start();
+    for (i = 0; i < 6000; i++) {
+        all_state();
+        if (i & 1) {
+            ref_ComPop = (short)state_random(0, 200);
+            ref_IndPop = (short)state_random(0, 200);
+            ref_ResPop = (short)(edges[state_random(0, 4)] +
+                                 state_random(-1, 1) -
+                                 8 * (ref_ComPop + ref_IndPop));
+        }
+        cmp_sync();
+        ref_DoPopNum();
+        DoPopNum();
+        cmp_check("try", i, 0);
+    }
+}
 RUN(VoteProblems, 8000)
 RUN(GetScore, 20000)
 RUN(DoVotes, 4000)
@@ -182,23 +204,24 @@ RUN(ChangeEval, 100)
 RUN(scoreDoer, 3000)
 RUN(UpdateEvaluation, 100)
 
-#define RESULT_RUN(name, count) \
-static void \
-run_##name(void) \
-{ \
-    int i, r, p; \
-    state_start(); \
-    for (i = 0; i < (count); i++) { \
-        all_state(); \
-        cmp_sync(); \
-        r = ref_##name(); \
-        p = name(); \
-        cmp_result("try", i, 0, r, p); \
-        cmp_check("try", i, 0); \
-    } \
-}
+/* Every FirePop: some wrap the short to just over 255. */
+static void
+run_GetFire(void)
+{
+    long f;
+    int r, p;
 
-RESULT_RUN(GetFire, 3000)
+    state_start();
+    for (f = -32768; f <= 32767; f++) {
+        all_state();
+        ref_FirePop = (short)f;
+        cmp_sync();
+        r = ref_GetFire();
+        p = GetFire();
+        cmp_result("FirePop", f, 0, r, p);
+        cmp_check("FirePop", f, 0);
+    }
+}
 
 /* Every population that play reaches for the ratio, and the shifts that
  * wrap a short. */
@@ -241,6 +264,28 @@ run_AverageTrf(void)
     }
 }
 
+/* Every average: all land valued, every traffic cell the same. */
+static void
+run_AverageTrf_each(void)
+{
+    int v, x, y, r, p;
+
+    state_start();
+    for (v = 0; v < 256; v++) {
+        all_state();
+        for (x = 0; x < HWLDX; x++)
+            for (y = 0; y < HWLDY; y++) {
+                ref_LandValueMem[x][y] = 1;
+                ref_TrfDensity[x][y] = (unsigned char)v;
+            }
+        cmp_sync();
+        r = ref_AverageTrf();
+        p = AverageTrf();
+        cmp_result("value", v, 0, r, p);
+        cmp_check("value", v, 0);
+    }
+}
+
 /* DoProblems and the whole evaluation, on the overlays too. */
 static void
 run_DoProblems(void)
@@ -275,7 +320,7 @@ run_CityEvaluation(void)
 }
 
 /* Twice in a row: the second VoteProblems reads the ProblemTaken[0] the
- * first DoProblems left (BUG-016). */
+ * first DoProblems left (BUG-001). */
 static void
 run_CityEvaluation_twice(void)
 {
@@ -331,6 +376,7 @@ const CmpCase cases_eval[] = {
     { "DoProblems", run_DoProblems },
     { "VoteProblems", run_VoteProblems },
     { "AverageTrf", run_AverageTrf },
+    { "AverageTrf", run_AverageTrf_each },
     { "GetUnemployment", run_GetUnemployment },
     { "GetFire", run_GetFire },
     { "GetScore", run_GetScore },

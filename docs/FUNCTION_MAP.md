@@ -461,21 +461,21 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `CityEvaluation` | s_eval.c:82 | core |  |  |
-| [ ] | `EvalInit` | s_eval.c:101 | core |  |  |
-| [ ] | `GetAssValue` | s_eval.c:123 | core |  |  |
-| [ ] | `DoPopNum` | s_eval.c:142 | core |  |  |
-| [ ] | `DoProblems` | s_eval.c:163 | core |  |  |
-| [ ] | `VoteProblems` | s_eval.c:201 | core |  |  |
-| [ ] | `AverageTrf` | s_eval.c:224 | core |  |  |
-| [ ] | `GetUnemployment` | s_eval.c:244 | core |  |  |
-| [ ] | `GetFire` | s_eval.c:263 | core |  |  |
-| [ ] | `GetScore` | s_eval.c:276 | core |  |  |
-| [ ] | `DoVotes` | s_eval.c:332 | core |  |  |
-| [ ] | `doScoreCard` | w_eval.c:80 | core |  |  |
-| [ ] | `ChangeEval` | w_eval.c:129 | core |  |  |
-| [ ] | `scoreDoer` | w_eval.c:135 | core |  |  |
-| [ ] | `SetEvaluation` | w_eval.c:144 | split | `UISetEvaluation` |  |
+| [x] | `CityEvaluation` | s_eval.c:82 | core |  |  |
+| [x] | `EvalInit` | s_eval.c:101 | core |  |  |
+| [x] | `GetAssValue` | s_eval.c:123 | core |  |  |
+| [x] | `DoPopNum` | s_eval.c:142 | core |  |  |
+| [x] | `DoProblems` | s_eval.c:163 | core |  |  |
+| [x] | `VoteProblems` | s_eval.c:201 | core |  |  |
+| [x] | `AverageTrf` | s_eval.c:224 | core |  |  |
+| [x] | `GetUnemployment` | s_eval.c:244 | core |  |  |
+| [x] | `GetFire` | s_eval.c:263 | core |  |  |
+| [x] | `GetScore` | s_eval.c:276 | core |  |  |
+| [x] | `DoVotes` | s_eval.c:332 | core |  |  |
+| [x] | `doScoreCard` | w_eval.c:80 | core |  |  |
+| [x] | `ChangeEval` | w_eval.c:129 | core |  |  |
+| [x] | `scoreDoer` | w_eval.c:135 | core |  |  |
+| [x] | `SetEvaluation` | w_eval.c:144 | split | `UISetEvaluation` |  |
 
 ### Disasters
 
@@ -693,7 +693,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `UpdateEditors` | w_update.c:88 | core |  |  |
 | [ ] | `UpdateMaps` | w_update.c:95 | core |  |  |
 | [x] | `UpdateGraphs` | w_update.c:101 | core |  |  |
-| [ ] | `UpdateEvaluation` | w_update.c:107 | core |  |  |
+| [x] | `UpdateEvaluation` | w_update.c:107 | core |  |  |
 | [x] | `UpdateHeads` | w_update.c:113 | core |  |  |
 | [x] | `UpdateFunds` | w_update.c:120 | core |  |  |
 | [x] | `ReallyUpdateFunds` | w_update.c:127 | split | `UISetFunds` | clamps TotalFunds to 0 when it is negative |

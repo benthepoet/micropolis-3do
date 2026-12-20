@@ -81,9 +81,9 @@ short CityScore, deltaCityScore, AverageCityScore;
 short TrafficAverage;
 
 /* VoteProblems reads ProblemTable[PROBNUM] and adds to
- * ProblemVotes[PROBNUM], one past each end (BUG-016). In every build of
- * the original these are ProblemTaken[0] and ProblemOrder[0], the globals
- * that follow, so the port names those. */
+ * ProblemVotes[PROBNUM], one past each end (BUG-001). In the reference
+ * these are ProblemTaken[0] and ProblemOrder[0], the globals that follow,
+ * so the port names those rather than rely on the compiler's layout. */
 #define VOTE_TABLE(x)	((x) < PROBNUM ? ProblemTable[x] : ProblemTaken[0])
 #define VOTE_COUNT(x)	(*((x) < PROBNUM ? &ProblemVotes[x] : &ProblemOrder[0]))
 
@@ -220,7 +220,7 @@ DoProblems(void)
 
 /* from s_eval.c: VoteProblems */
 /* comefrom: DoProblems */
-/* x reaches PROBNUM, one past the tables (BUG-016): see VOTE_TABLE. */
+/* x reaches PROBNUM, one past the tables (BUG-001): see VOTE_TABLE. */
 void
 VoteProblems(void)
 {
@@ -269,7 +269,8 @@ AverageTrf(void)
 
 /* from s_eval.c: GetUnemployment */
 /* comefrom: DoProblems */
-/* The float steps are pinned as docs/FLOATS.md gives them. */
+/* The float steps are pinned as docs/FLOATS.md gives them. A ratio above
+ * about 129.5 wraps the short, as in the original (BUG-016). */
 int
 GetUnemployment(void)
 {
