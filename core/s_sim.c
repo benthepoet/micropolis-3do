@@ -92,7 +92,7 @@ short MeltX, MeltY;
 
 /* comefrom: doEditWindow scoreDoer doMapInFront graphDoer doNilEvent */
 /* from s_sim.c: SimFrame */
-/* i is unused, as in the original. */
+/* The original declares a local i that it never uses; left out (-Wall). */
 void
 SimFrame(void)
 {
