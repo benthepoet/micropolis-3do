@@ -154,6 +154,27 @@ UIDidTool(const char *name, const void *view, int x, int y)
     cmp_ui(text);
 }
 
+void
+UIShowZoneStatus(const char *str, const char *s0, const char *s1,
+                 const char *s2, const char *s3, const char *s4, int x, int y)
+{
+    char text[1024];
+
+    sprintf(text, "UIShowZoneStatus {%s} {%s} {%s} {%s} {%s} {%s} %d %d",
+            str, s0, s1, s2, s3, s4, x, y);
+    cmp_ui(text);
+}
+
+void
+UISetToolState(const void *view, int state)
+{
+    char text[256];
+
+    sprintf(text, "UISetToolState %s %d",
+            view != NULL && view == cmp_view ? cmp_view_name : "?", state);
+    cmp_ui(text);
+}
+
 /* The original's doAllGraphs isn't a UI call: it only fills the graphs'
  * pictures, which the port leaves to the platform. */
 void

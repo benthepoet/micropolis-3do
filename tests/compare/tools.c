@@ -133,20 +133,39 @@ place(int n, int *x, int *y)
                             any_tile());
 }
 
+/* Half the time, the n by n square from (x - 1, y - 1) cleared, so that
+ * the zone can go there. */
+static void
+clear(int n, int x, int y)
+{
+    int dx, dy;
+
+    if (state_random(0, 1))
+        for (dx = -1; dx < n - 1; dx++)
+            for (dy = -1; dy < n - 1; dy++)
+                if (x + dx >= 0 && x + dx < WORLD_X &&
+                    y + dy >= 0 && y + dy < WORLD_Y)
+                    ref_Map[x + dx][y + dy] = 0;
+}
+
 static void
 other_state(void)
 {
-    static const int expensive[] = { 0, 1, 100, 1000, 3000, 100000 };
+    static const int expensive[] = {
+        0, 1, 99, 100, 101, 500, 501, 3000, 3009, 10036, 100000
+    };
 
-    ref_TotalFunds = funds();
+    /* Often a rich city, so that zones get built, and the refusal for
+     * another player (-3) can come. */
+    ref_TotalFunds = state_random(0, 1) ? 100000 : funds();
     ref_autoBulldoze = (short)state_random(0, 1);
     ref_UserSoundOn = (short)state_random(0, 1);
     ref_SoundInitialized = state_random(0, 1);
     ref_MustUpdateFunds = (short)state_random(0, 1);
     ref_DoAnimation = state_random(0, 1);
-    ref_Players = state_random(0, 2) ? 1 : state_random(0, 3);
-    ref_OverRide = state_random(0, 2) ? 0 : 1;
-    ref_Expensive = expensive[state_random(0, 5)];
+    ref_Players = state_random(0, 1) ? 1 : state_random(0, 3);
+    ref_OverRide = state_random(0, 3) ? 0 : 1;
+    ref_Expensive = expensive[state_random(0, 10)];
     ref_rand__next = cmp_random();
 }
 
@@ -170,6 +189,7 @@ run_check3x3(void)
         int a, b;
 
         place(3, &x, &y);
+        clear(3, x, y);
         other_state();
         views(state_random(0, 3) == 0, tool, (short)state_random(0, 1),
               &rv, &pv);
@@ -192,6 +212,7 @@ run_check4x4(void)
         int a, b;
 
         place(4, &x, &y);
+        clear(4, x, y);
         other_state();
         views(state_random(0, 3) == 0, tool, (short)state_random(0, 1),
               &rv, &pv);
@@ -213,6 +234,7 @@ run_check6x6(void)
         int a, b;
 
         place(6, &x, &y);
+        clear(6, x, y);
         other_state();
         views(state_random(0, 3) == 0, tool, (short)state_random(0, 1),
               &rv, &pv);
