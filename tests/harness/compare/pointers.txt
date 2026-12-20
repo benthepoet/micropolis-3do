@@ -64,3 +64,7 @@ array strings 652 1080 5488 728
 # and cmp_sync leaves the port's own addresses (README.md).
 # w_update.c: the months' names
 text dateStr
+# w_eval.c: the city classes, the game levels and the problems
+text cityClassStr
+text cityLevelStr
+text probStr
