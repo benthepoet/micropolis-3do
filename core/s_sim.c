@@ -90,6 +90,161 @@ short DoInitialEval = 0;
 short MeltX, MeltY;
 
 
+/* comefrom: doEditWindow scoreDoer doMapInFront graphDoer doNilEvent */
+/* from s_sim.c: SimFrame */
+/* i is unused, as in the original. */
+void
+SimFrame(void)
+{
+  if (SimSpeed == 0)
+    return;
+
+  if (++Spdcycle > 1023)
+    Spdcycle = 0;
+
+  if (SimSpeed == 1 && Spdcycle % 5)
+    return;
+
+  if (SimSpeed == 2 && Spdcycle % 3)
+    return;
+
+  if (++Fcycle > 1023) Fcycle = 0;
+/*  if (InitSimLoad) Fcycle = 0; */
+  Simulate(Fcycle & 15);
+}
+
+
+/* comefrom: SimFrame */
+/* from s_sim.c: Simulate */
+void
+Simulate(int mod16)
+{
+  static short SpdPwr[4] = { 1,  2,  4,  5 };
+  static short SpdPtl[4] = { 1,  2,  7, 17 };
+  static short SpdCri[4] = { 1,  1,  8, 18 };
+  static short SpdPop[4] = { 1,  1,  9, 19 };
+  static short SpdFir[4] = { 1,  1, 10, 20 };
+  short x;
+
+  x = SimSpeed;
+  if (x > 3) x = 3;
+
+  switch (mod16)  {
+    case 0:
+      if (++Scycle > 1023) Scycle = 0;	/* this is cosmic */
+      if (DoInitialEval) {
+	DoInitialEval = 0;
+	CityEvaluation();
+      }
+      CityTime++;
+      AvCityTax += CityTax;		/* post */
+      if (!(Scycle & 1)) SetValves();
+      ClearCensus();
+      break;
+    case 1:
+      MapScan(0, 1 * WORLD_X / 8);
+      break;
+    case 2:
+      MapScan(1 * WORLD_X / 8, 2 * WORLD_X / 8);
+      break;
+    case 3:
+      MapScan(2 * WORLD_X / 8, 3 * WORLD_X / 8);
+      break;
+    case 4:
+      MapScan(3 * WORLD_X / 8, 4 * WORLD_X / 8);
+      break;
+    case 5:
+      MapScan(4 * WORLD_X / 8, 5 * WORLD_X / 8);
+      break;
+    case 6:
+      MapScan(5 * WORLD_X / 8, 6 * WORLD_X / 8);
+      break;
+    case 7:
+      MapScan(6 * WORLD_X / 8, 7 * WORLD_X / 8);
+      break;
+    case 8:
+      MapScan(7 * WORLD_X / 8, WORLD_X);
+      break;
+    case 9:
+      if (!(CityTime % CENSUSRATE)) TakeCensus();
+      if (!(CityTime % (CENSUSRATE * 12))) Take2Census();
+
+      if (!(CityTime % TAXFREQ))  {
+	CollectTax();
+	CityEvaluation();
+      }
+      break;
+    case 10:
+      if (!(Scycle % 5)) DecROGMem();
+      DecTrafficMem();
+      NewMapFlags[TDMAP] = 1;
+      NewMapFlags[RDMAP] = 1;
+      NewMapFlags[ALMAP] = 1;
+      NewMapFlags[REMAP] = 1;
+      NewMapFlags[COMAP] = 1;
+      NewMapFlags[INMAP] = 1;
+      NewMapFlags[DYMAP] = 1;
+      SendMessages();
+      break;
+    case 11:
+      if (!(Scycle % SpdPwr[x])) {
+	DoPowerScan();
+	NewMapFlags[PRMAP] = 1;
+	NewPower = 1; /* post-release change */
+      }
+      break;
+    case 12:
+      if (!(Scycle % SpdPtl[x])) PTLScan();
+      break;
+    case 13:
+      if (!(Scycle % SpdCri[x])) CrimeScan();
+      break;
+    case 14:
+      if (!(Scycle % SpdPop[x])) PopDenScan();
+      break;
+    case 15:
+      if (!(Scycle % SpdFir[x])) FireAnalysis();
+      DoDisasters();	
+      break;
+  }
+}
+
+
+/* comefrom: Simulate */
+/* from s_sim.c: DoSimInit */
+/* Split: the original's doAllGraphs, which draws the graphs, is
+ * DrawGraphs. */
+void
+DoSimInit(void)
+{
+  Fcycle = 0;
+  Scycle = 0;
+
+  if (InitSimLoad == 2) 			/* if new city    */
+    InitSimMemory();
+
+  if (InitSimLoad == 1)  			/* if city just loaded  */
+    SimLoadInit();
+
+  SetValves();
+  ClearCensus();
+#if 1
+  MapScan(0, WORLD_X); /* XXX are you sure ??? */
+#endif
+  DoPowerScan();
+  NewPower = 1;		/* post rel */
+  PTLScan();
+  CrimeScan();
+  PopDenScan();
+  FireAnalysis();
+  NewMap = 1;
+  DrawGraphs();
+  NewGraph = 1;
+  TotalPop = 1;
+  DoInitialEval = 1;
+}
+
+
 /* comefrom: SimLoadInit */
 /* from s_sim.c: DoNilPower */
 void
@@ -153,6 +308,254 @@ DecROGMem(void)
 }
 
 
+/* comefrom: DoSimInit */
+/* from s_sim.c: InitSimMemory */
+void
+InitSimMemory(void)
+{	
+  register short x, z;
+
+  z = 0;
+  SetCommonInits();
+  for (x = 0; x < 240; x++)  {
+    ResHis[x] = z;
+    ComHis[x] = z;
+    IndHis[x] = z;
+    MoneyHis[x] = 128;
+    CrimeHis[x] = z;
+    PollutionHis[x] = z;
+  }
+  CrimeRamp = z;
+  PolluteRamp = z;
+  TotalPop = z;
+  RValve = z;
+  CValve = z;
+  IValve = z;
+  ResCap = z;
+  ComCap = z;
+  IndCap = z;
+
+  EMarket = 6.0;
+  DisasterEvent = 0;
+  ScoreType = 0;
+
+  /* This clears powermem */
+  PowerStackNum = z;		
+  DoPowerScan();
+  NewPower = 1;		/* post rel */	
+
+  InitSimLoad = 0;
+}
+
+
+/* comefrom: DoSimInit */
+/* from s_sim.c: SimLoadInit */
+void
+SimLoadInit(void)
+{
+  static short DisTab[9] = { 0, 2, 10, 5, 20, 3, 5, 5, 2 * 48};
+  static short ScoreWaitTab[9] = { 0, 30 * 48, 5 * 48, 5 * 48, 10 * 48,
+				   5 * 48, 10 * 48, 5 * 48, 10 * 48 };
+  register int z;
+
+  z = 0;
+  EMarket = (float)MiscHis[1];
+  ResPop = MiscHis[2];
+  ComPop = MiscHis[3];
+  IndPop = MiscHis[4];
+  RValve = MiscHis[5];
+  CValve = MiscHis[6];
+  IValve = MiscHis[7];
+  CrimeRamp = MiscHis[10];
+  PolluteRamp = MiscHis[11];
+  LVAverage = MiscHis[12];
+  CrimeAverage = MiscHis[13];
+  PolluteAverage = MiscHis[14];
+  GameLevel = MiscHis[15];
+
+  if (CityTime < 0) CityTime = 0;
+  if (!EMarket) EMarket = 4.0;
+  if ((GameLevel > 2) || (GameLevel < 0)) GameLevel = 0;
+  SetGameLevel(GameLevel);
+
+  SetCommonInits();
+
+  CityClass = MiscHis[16];
+  CityScore = MiscHis[17];
+
+  if ((CityClass > 5) || (CityClass < 0)) CityClass = 0;
+  if ((CityScore > 999) || (CityScore < 1)) CityScore = 500;
+
+  ResCap = 0;
+  ComCap = 0;
+  IndCap = 0;
+
+  AvCityTax = (short)((CityTime % 48) * 7);  /* post */
+
+  for (z = 0; z < PWRMAPSIZE; z++)
+    PowerMap[z] = ~0; /* set power Map */
+
+  DoNilPower();
+
+  if (ScenarioID > 8) ScenarioID = 0;
+
+  if (ScenarioID) {
+    DisasterEvent = ScenarioID;
+    DisasterWait = DisTab[DisasterEvent];
+    ScoreType = DisasterEvent;
+    ScoreWait = ScoreWaitTab[DisasterEvent];
+  } else {
+    DisasterEvent = 0;
+    ScoreType = 0;
+  }
+
+  RoadEffect = 32;
+  PoliceEffect = 1000; /*post*/
+  FireEffect = 1000;
+  InitSimLoad = 0;
+}
+
+
+/* comefrom: InitSimMemory SimLoadInit */
+/* from s_sim.c: SetCommonInits */
+void
+SetCommonInits(void)
+{
+  EvalInit();
+  RoadEffect = 32;
+  PoliceEffect = 1000;
+  FireEffect = 1000;
+  TaxFlag = 0;
+  TaxFund = 0;
+/*
+  if ((GameLevel > 2) || (GameLevel < 0)) GameLevel = 0;
+  setGameLevel(GameLevel);
+*/
+}
+
+
+/* comefrom: Simulate DoSimInit */
+/* from s_sim.c: SetValves */
+/* The float steps are pinned as docs/FLOATS.md gives them. */
+void
+SetValves(void)
+{
+  static short TaxTable[21] = {
+    200, 150, 120, 100, 80, 50, 30, 0, -10, -40, -100,
+    -150, -200, -250, -300, -350, -400, -450, -500, -550, -600 };
+  float Employment, Migration, Births, LaborBase, IntMarket;
+  float Rratio, Cratio, Iratio, temp;
+  float NormResPop, PjResPop, PjComPop, PjIndPop;
+  register short z;
+
+  MiscHis[1] = (short)(int)EMarket;
+  MiscHis[2] = ResPop;
+  MiscHis[3] = ComPop;
+  MiscHis[4] = IndPop;
+  MiscHis[5] = RValve;
+  MiscHis[6] = CValve;
+  MiscHis[7] = IValve;
+  MiscHis[10] = CrimeRamp;
+  MiscHis[11] = PolluteRamp;
+  MiscHis[12] = LVAverage;
+  MiscHis[13] = CrimeAverage;
+  MiscHis[14] = PolluteAverage;
+  MiscHis[15] = GameLevel;
+  MiscHis[16] = CityClass;
+  MiscHis[17] = CityScore;
+
+  NormResPop = (float)(ResPop / 8);
+  LastTotalPop = TotalPop;
+  TotalPop = (short)(int)(float)((float)(NormResPop + (float)ComPop) +
+				 (float)IndPop);
+
+  if (NormResPop) Employment = (float)((float)(ComHis[1] + IndHis[1]) /
+				       NormResPop);
+  else Employment = 1;
+
+  Migration = (float)(NormResPop * (float)(Employment - 1));
+  Births = (float)((double)NormResPop * (.02)); 	/* Birth Rate  */
+  PjResPop = (float)((float)(NormResPop + Migration) + Births);
+					/* Projected Res.Pop  */
+
+  if ((temp = (float)(ComHis[1] + IndHis[1])))
+    LaborBase = (float)((float)ResHis[1] / temp);
+  else LaborBase = 1;
+  if ((double)LaborBase > 1.3) LaborBase = (float)1.3;
+  if (LaborBase < 0) LaborBase = 0;  /* LB > 1 - .1  */
+
+  for (z = 0; z < 2; z++)
+    temp = (float)(ResHis[z] + ComHis[z] + IndHis[z]);
+
+  IntMarket = (float)((double)(float)((float)(NormResPop + (float)ComPop) +
+				      (float)IndPop) / 3.7);
+
+  PjComPop = (float)(IntMarket * LaborBase);			
+
+  z = GameLevel;			/* New ExtMarket */
+  temp = 1;
+  switch (z)  {
+  case 0:
+    temp = (float)1.2;
+    break;
+  case 1:
+    temp = (float)1.1;
+    break;
+  case 2:
+    temp = (float).98;
+    break;
+  }
+
+  PjIndPop = (float)((float)((float)IndPop * LaborBase) * temp);
+  if (PjIndPop < 5) PjIndPop = 5;
+
+  if (NormResPop) Rratio = (float)(PjResPop / NormResPop);
+					/* projected -vs- actual */
+  else Rratio = (float)1.3;
+  if (ComPop) Cratio = (float)(PjComPop / (float)ComPop);
+  else Cratio = PjComPop;
+  if (IndPop) Iratio = (float)(PjIndPop / (float)IndPop);
+  else Iratio = PjIndPop;
+
+  if (Rratio > 2) Rratio = 2;
+  if (Cratio > 2) Cratio = 2;
+  if (Iratio > 2) Iratio = 2;
+
+  z = (short)(CityTax + GameLevel);
+  if (z > 20) z = 20;
+  Rratio = (float)((float)((float)(Rratio - 1) * 600) + (float)TaxTable[z]);
+					/* global tax/Glevel effects */
+  Cratio = (float)((float)((float)(Cratio - 1) * 600) + (float)TaxTable[z]);
+  Iratio = (float)((float)((float)(Iratio - 1) * 600) + (float)TaxTable[z]);
+
+  if (Rratio > 0)		/* ratios are velocity changes to valves  */
+    if (RValve <  2000) RValve = (short)(int)(float)((float)RValve + Rratio);
+  if (Rratio < 0)
+    if (RValve > -2000) RValve = (short)(int)(float)((float)RValve + Rratio);
+  if (Cratio > 0)
+    if (CValve <  1500) CValve = (short)(int)(float)((float)CValve + Cratio);
+  if (Cratio < 0)
+    if (CValve > -1500) CValve = (short)(int)(float)((float)CValve + Cratio);
+  if (Iratio > 0)
+    if (IValve <  1500) IValve = (short)(int)(float)((float)IValve + Iratio);
+  if (Iratio < 0)
+    if (IValve > -1500) IValve = (short)(int)(float)((float)IValve + Iratio);
+
+  if (RValve >  2000) RValve =  2000;
+  if (RValve < -2000) RValve = -2000;
+  if (CValve >  1500) CValve =  1500;
+  if (CValve < -1500) CValve = -1500;
+  if (IValve >  1500) IValve =  1500;
+  if (IValve < -1500) IValve = -1500;
+
+  if ((ResCap) && (RValve > 0)) RValve = 0;	/* Stad, Prt, Airprt  */
+  if ((ComCap) && (CValve > 0)) CValve = 0;
+  if ((IndCap) && (IValve > 0)) IValve = 0;
+
+  ValveFlag = 1;
+}
+
+
 /* comefrom: Simulate DoSimInit */
 /* from s_sim.c: ClearCensus */
 void
@@ -187,6 +590,93 @@ ClearCensus(void)
       FireStMap[x][y] = z;
       PoliceMap[x][y] = z;
     }
+}
+
+
+/* comefrom: Simulate */
+/* from s_sim.c: TakeCensus */
+void
+TakeCensus(void)
+{
+  short x;
+
+  /* put census#s in Historical Graphs and scroll data  */
+  ResHisMax = 0;
+  ComHisMax = 0;
+  IndHisMax = 0;
+  for (x = 118; x >= 0; x--)	{
+    if ((ResHis[x + 1] = ResHis[x]) > ResHisMax) ResHisMax = ResHis[x];
+    if ((ComHis[x + 1] = ComHis[x]) > ComHisMax) ComHisMax = ComHis[x];
+    if ((IndHis[x + 1] = IndHis[x]) > IndHisMax) IndHisMax = IndHis[x];
+    CrimeHis[x + 1] = CrimeHis[x];
+    PollutionHis[x + 1] = PollutionHis[x];
+    MoneyHis[x + 1] = MoneyHis[x];
+  }
+
+  Graph10Max = ResHisMax;
+  if (ComHisMax > Graph10Max) Graph10Max = ComHisMax;
+  if (IndHisMax > Graph10Max) Graph10Max = IndHisMax;
+
+  ResHis[0] = ResPop / 8;
+  ComHis[0] = ComPop;
+  IndHis[0] = IndPop;
+
+  CrimeRamp += (CrimeAverage - CrimeRamp) / 4;
+  CrimeHis[0] = CrimeRamp;
+
+  PolluteRamp += (PolluteAverage - PolluteRamp) / 4;
+  PollutionHis[0] = PolluteRamp;
+
+  x = (short)((CashFlow / 20) + 128);	/* scale to 0..255  */
+  if (x < 0) x = 0;
+  if (x > 255) x = 255;
+
+  MoneyHis[0] = x;
+  if (CrimeHis[0] > 255) CrimeHis[0] = 255;
+  if (PollutionHis[0] > 255) PollutionHis[0] = 255;
+
+  ChangeCensus(); /* XXX: if 10 year graph view */
+
+  if (HospPop < (ResPop >>8)) NeedHosp = TRUE;
+  if (HospPop > (ResPop >>8)) NeedHosp = -1;
+  if (HospPop == (ResPop >>8)) NeedHosp = FALSE;
+
+  if (ChurchPop < (ResPop >>8)) NeedChurch = TRUE;
+  if (ChurchPop > (ResPop >>8)) NeedChurch = -1;
+  if (ChurchPop == (ResPop >>8)) NeedChurch = FALSE;
+}
+
+
+/* comefrom: Simulate */
+/* from s_sim.c: Take2Census */
+void
+Take2Census(void)    /* Long Term Graphs */
+{
+  short x;
+
+  Res2HisMax = 0;
+  Com2HisMax = 0;
+  Ind2HisMax = 0;
+  for (x = 238; x >= 120; x--)	{
+    if ((ResHis[x + 1] = ResHis[x]) > Res2HisMax) Res2HisMax = ResHis[x];
+    if ((ComHis[x + 1] = ComHis[x]) > Com2HisMax) Com2HisMax = ComHis[x];
+    if ((IndHis[x + 1] = IndHis[x]) > Ind2HisMax) Ind2HisMax = IndHis[x];
+    CrimeHis[x + 1] = CrimeHis[x];
+    PollutionHis[x + 1] = PollutionHis[x];
+    MoneyHis[x + 1] = MoneyHis[x];
+  }
+
+  Graph120Max = Res2HisMax;
+  if (Com2HisMax > Graph120Max) Graph120Max = Com2HisMax;
+  if (Ind2HisMax > Graph120Max) Graph120Max = Ind2HisMax;
+
+  ResHis[120] = ResPop / 8;
+  ComHis[120] = ComPop;
+  IndHis[120] = IndPop;
+  CrimeHis[120] = CrimeHis[0] ;
+  PollutionHis[120] = PollutionHis[0];
+  MoneyHis[120] = MoneyHis[0];
+  ChangeCensus(); /* XXX: if 120 year graph view */
 }
 
 

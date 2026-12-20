@@ -108,6 +108,10 @@ void UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
                        int police, const char *fireGot,
                        const char *fireWant, int fire);
 
+/* DrawGraphs: the platform redraws the graphs from ResHis and the other
+ * histories (the original's doAllGraphs). It changes no core state. */
+void DrawGraphs(void);
+
 /* UISetEvaluation {changed} {score} {problem0} .. {problem3} {votes0} ..
  * {votes3} {population} {delta} {assessed} {class} {level} {yes} {no}
  * {title}: the evaluation screen's eighteen texts, in that order. */

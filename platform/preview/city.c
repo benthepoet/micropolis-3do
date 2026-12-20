@@ -107,6 +107,11 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
 }
 
 void
+DrawGraphs(void)
+{
+}
+
+void
 UISetEvaluation(const char *changed, const char *score, const char *ps0,
                 const char *ps1, const char *ps2, const char *ps3,
                 const char *pv0, const char *pv1, const char *pv2,

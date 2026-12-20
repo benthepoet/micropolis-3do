@@ -65,6 +65,10 @@
 #include "sim.h"
 
 
+short NewGraph = 0;
+short Graph10Max, Graph120Max;
+
+
 /* from w_graph.c: ChangeCensus */
 void
 ChangeCensus(void)

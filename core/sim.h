@@ -595,6 +595,10 @@ extern short CityClass;
 extern short CityScore, deltaCityScore, AverageCityScore;
 extern short TrafficAverage;
 
+/* Globals: w_graph.c */
+extern short NewGraph;
+extern short Graph10Max, Graph120Max;
+
 /* Globals: w_eval.c */
 extern char *cityClassStr[6];
 extern char *cityLevelStr[3];
@@ -658,6 +662,15 @@ int sim_rand(void);
 void sim_srand(unsigned int seed);
 
 /* s_sim.c */
+void SimFrame(void);
+void Simulate(int mod16);
+void DoSimInit(void);
+void InitSimMemory(void);
+void SimLoadInit(void);
+void SetCommonInits(void);
+void SetValves(void);
+void TakeCensus(void);
+void Take2Census(void);
 void CollectTax(void);
 void UpdateFundEffects(void);
 void DecTrafficMem(void);

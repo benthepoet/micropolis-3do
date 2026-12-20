@@ -138,6 +138,13 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
     cmp_ui(text);
 }
 
+/* The original's doAllGraphs isn't a UI call: it only fills the graphs'
+ * pictures, which the port leaves to the platform. */
+void
+DrawGraphs(void)
+{
+}
+
 void
 UISetEvaluation(const char *changed, const char *score, const char *ps0,
                 const char *ps1, const char *ps2, const char *ps3,
