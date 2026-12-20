@@ -295,6 +295,42 @@ run_DidTool(void)
     }
 }
 
+/* With a view, as the editor's tools call it. The original names the view
+ * by its Tk window's path (Tk_PathName). Its view is 360 bytes with the
+ * window at byte 216, and a window has its path at byte 32 (the pinned
+ * headers, 32-bit). The port's view is named through seams.c. Neither is
+ * in the engine's memory, and DidTool keeps neither. */
+extern const void *cmp_view;
+extern const char *cmp_view_name;
+
+static void
+run_DidTool_view(void)
+{
+    static const char *const names[] = { "Dozr", "Road", "Rail", "Wire" };
+    static const char *const paths[] = { ".editor0.view", ".head0.editor1",
+                                         "" };
+    static void *ref_view[360 / 4], *ref_win[196 / 4];
+    static int view;
+    int i;
+
+    state_start();
+    for (i = 0; i < 48; i++) {
+        const char *path = paths[i % 3];
+        short x = (short)(i % 5 == 0 ? -1 - i : i * 7 % 130);
+        short y = (short)(i % 7 == 0 ? 32767 - i : i * 11 % 110);
+
+        ref_win[32 / 4] = (void *)path;
+        ref_view[216 / 4] = ref_win;
+        cmp_view = &view;
+        cmp_view_name = path;
+        cmp_sync();
+        ref_DidTool(ref_view, (char *)names[i % 4], x, y);
+        DidTool(&view, (char *)names[i % 4], x, y);
+        cmp_check("try", i, 0);
+    }
+    cmp_view = 0;
+}
+
 /* Every kind of place: zone centres, the other parts of big zones, water,
  * the rest; and off the map. */
 static void
@@ -341,6 +377,7 @@ const CmpCase cases_con[] = {
     { "put4x4Rubble", run_put4x4Rubble },
     { "put6x6Rubble", run_put6x6Rubble },
     { "DidTool", run_DidTool },
+    { "DidTool", run_DidTool_view },
     { "bulldozer_tool", run_bulldozer_tool },
     { 0, 0 }
 };
