@@ -117,6 +117,17 @@ void DrawGraphs(void);
  * there is none, as for a bus. */
 void UIDidTool(const char *name, const void *view, int x, int y);
 
+/* UIShowZoneStatus {what} {density} {value} {crime} {pollution} {growth}
+ * x y: the query tool's report on a tile, as texts from res/stri.219 and
+ * stri.202. */
+void UIShowZoneStatus(const char *str, const char *s0, const char *s1,
+                      const char *s2, const char *s3, const char *s4,
+                      int x, int y);
+
+/* UISetToolState <view> state: the view's tool changed. view is the core's
+ * SimView, which the platform names. */
+void UISetToolState(const void *view, int state);
+
 /* UISetEvaluation {changed} {score} {problem0} .. {problem3} {votes0} ..
  * {votes3} {population} {delta} {assessed} {class} {level} {yes} {no}
  * {title}: the evaluation screen's eighteen texts, in that order. */

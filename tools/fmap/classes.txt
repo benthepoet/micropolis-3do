@@ -371,3 +371,10 @@ done SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund
 done SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland
 done SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdSkip
 done SimCmdDynamicData SimCmdResetDynamic SimCmdFill
+done setWandState putDownPark putDownNetwork check3x3border check3x3
+done check4x4border check4x4 check6x6border check6x6 getDensityStr
+done doZoneStatus DoShowZoneStatus DoSetWandState query_tool road_tool
+done rail_tool wire_tool park_tool residential_tool commercial_tool
+done industrial_tool police_dept_tool fire_dept_tool stadium_tool
+done coal_power_plant_tool nuclear_power_plant_tool seaport_tool
+done airport_tool network_tool

@@ -117,6 +117,27 @@ UIDidTool(const char *name, const void *view, int x, int y)
 }
 
 void
+UIShowZoneStatus(const char *str, const char *s0, const char *s1,
+                 const char *s2, const char *s3, const char *s4, int x, int y)
+{
+    (void)str;
+    (void)s0;
+    (void)s1;
+    (void)s2;
+    (void)s3;
+    (void)s4;
+    (void)x;
+    (void)y;
+}
+
+void
+UISetToolState(const void *view, int state)
+{
+    (void)view;
+    (void)state;
+}
+
+void
 DrawGraphs(void)
 {
 }

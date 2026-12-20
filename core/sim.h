@@ -437,6 +437,8 @@ typedef struct SimSprite {
 typedef struct SimView {
   struct SimView *next;
   struct SimSprite *follow;
+  short tool_state;
+  short super_user;
 } SimView;
 
 /* As the original's, with CAM not defined. */
@@ -968,6 +970,9 @@ extern int OverRide;
 extern int PendingTool;
 extern int PendingX;
 extern int PendingY;
+extern int Players;
+extern int Expensive;
+extern QUAD CostOf[];
 short checkBigZone(short id, short *deltaHPtr, short *deltaVPtr);
 int tally(short tileValue);
 short checkSize(short temp);
@@ -976,6 +981,37 @@ void put4x4Rubble(short x, short y);
 void put6x6Rubble(short x, short y);
 void DidTool(SimView *view, char *name, short x, short y);
 int bulldozer_tool(SimView *view, short x, short y);
+void setWandState(SimView *view, short state);
+int putDownPark(SimView *view, short mapH, short mapV);
+int putDownNetwork(SimView *view, short mapH, short mapV);
+void check3x3border(short xMap, short yMap);
+int check3x3(SimView *view, short mapH, short mapV, short base, short tool);
+void check4x4border(short xMap, short yMap);
+short check4x4(SimView *view, short mapH, short mapV,
+	       short base, short aniFlag, short tool);
+void check6x6border(short xMap, short yMap);
+short check6x6(SimView *view, short mapH, short mapV, short base, short tool);
+int getDensityStr(short catNo, short mapH, short mapV);
+void doZoneStatus(short mapH, short mapV);
+void DoShowZoneStatus(char *str, char *s0, char *s1, char *s2, char *s3,
+		      char *s4, int x, int y);
+void DoSetWandState(SimView *view, short state);
+int query_tool(SimView *view, short x, short y);
+int road_tool(SimView *view, short x, short y);
+int rail_tool(SimView *view, short x, short y);
+int wire_tool(SimView *view, short x, short y);
+int park_tool(SimView *view, short x, short y);
+int residential_tool(SimView *view, short x, short y);
+int commercial_tool(SimView *view, short x, short y);
+int industrial_tool(SimView *view, short x, short y);
+int police_dept_tool(SimView *view, short x, short y);
+int fire_dept_tool(SimView *view, short x, short y);
+int stadium_tool(SimView *view, short x, short y);
+int coal_power_plant_tool(SimView *view, short x, short y);
+int nuclear_power_plant_tool(SimView *view, short x, short y);
+int seaport_tool(SimView *view, short x, short y);
+int airport_tool(SimView *view, short x, short y);
+int network_tool(SimView *view, short x, short y);
 
 /* w_con.c */
 extern short _RoadTable[16];

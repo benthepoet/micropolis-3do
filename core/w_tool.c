@@ -70,6 +70,17 @@ int OverRide = 0;
 int PendingTool = -1;
 int PendingX;
 int PendingY;
+int Players = 1;
+int Expensive = 1000;
+
+
+QUAD CostOf[] = {
+    100,    100,    100,    500,
+      0,    500,      5,      1,
+     20,     10,      0,      0,
+   5000,     10,   3000,   3000,
+   5000,  10000,    100,      0,
+};
 
 
 /* from w_tool.c: checkBigZone */
@@ -348,6 +359,904 @@ bulldozer_tool(SimView *view, short x, short y)
   UpdateFunds();
   if (result == 1) {
     DidTool(view, "Dozr", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: setWandState */
+void
+setWandState(SimView *view, short state)
+{
+#if 0
+  if (state < 0) {
+    specialBase = -state;
+    state = specialState;
+  }
+#endif
+
+  view->tool_state = state;
+  DoUpdateHeads();
+  DoSetWandState(view, state);
+}
+
+
+/* from w_tool.c: putDownPark */
+int
+putDownPark(SimView *view, short mapH, short mapV)
+{
+  short value, tile;
+
+  (void)view;			/* unused, as in the original */
+
+  if (TotalFunds - CostOf[parkState] >= 0) {
+    value = Rand(4);
+
+    if (value == 4)
+      tile = FOUNTAIN | BURNBIT | BULLBIT | ANIMBIT;
+    else
+      tile = (value + WOODS2) | BURNBIT | BULLBIT;
+
+    if (Map[mapH][mapV] == 0) {
+      Spend(CostOf[parkState]);
+      UpdateFunds();
+      Map[mapH][mapV] = tile;
+      return 1;
+    }
+    return -1;
+  }
+  return -2;
+}
+
+
+/* from w_tool.c: putDownNetwork */
+int
+putDownNetwork(SimView *view, short mapH, short mapV)
+{
+  int tile = Map[mapH][mapV] & LOMASK;
+
+  if ((TotalFunds > 0) && tally(tile)) {
+    Map[mapH][mapV] = tile = 0;
+    Spend(1);
+  }
+
+  if (tile == 0) {
+    if ((TotalFunds - CostOf[view->tool_state]) >= 0) {
+      Map[mapH][mapV] = TELEBASE | CONDBIT | BURNBIT | BULLBIT | ANIMBIT;
+      Spend(CostOf[view->tool_state]);
+      return 1;
+    } else {
+      return -2;
+    }
+  } else {
+    return -1;
+  }
+}
+
+
+/* from w_tool.c: check3x3border */
+void
+check3x3border(short xMap, short yMap)
+{
+  short xPos, yPos;
+  short cnt;
+
+  xPos = xMap; yPos = yMap - 1;
+  for (cnt = 0; cnt < 3; cnt++) {
+    /*** this will do the upper bordering row ***/
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    xPos++;
+  }
+
+  xPos = xMap - 1; yPos = yMap;
+  for (cnt = 0; cnt < 3; cnt++) {
+    /*** this will do the left bordering row ***/
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    yPos++;
+  }
+
+  xPos = xMap; yPos = yMap + 3;
+  for (cnt = 0; cnt < 3; cnt++) {
+    /*** this will do the bottom bordering row ***/
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    xPos++;
+  }
+	
+  xPos = xMap + 3; yPos = yMap;
+  for (cnt = 0; cnt < 3; cnt++) {
+    /*** this will do the right bordering row ***/
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    yPos++;
+  }
+}
+
+
+/* from w_tool.c: check3x3 */
+int
+check3x3(SimView *view, short mapH, short mapV, short base, short tool)
+{
+  register short rowNum, columnNum;
+  register short holdMapH, holdMapV;
+  short xPos, yPos;
+  short cost = 0;
+  short tileValue;
+  short flag;
+
+  mapH--; mapV--;
+  if ((mapH < 0) || (mapH > (WORLD_X - 3)) ||
+      (mapV < 0) || (mapV > (WORLD_Y - 3))) {
+    return -1;
+  }
+
+  xPos = holdMapH = mapH;
+  yPos = holdMapV = mapV;
+
+  flag = 1;
+
+  for (rowNum = 0; rowNum <= 2; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 2; columnNum++) {
+      tileValue = Map[mapH++][mapV] & LOMASK;
+
+      if (autoBulldoze) {
+	/* if autoDoze is enabled, add up the cost of bulldozed tiles */
+	if (tileValue != 0) {
+	  if (tally(tileValue)) {
+	    cost++;
+	  } else {
+	    flag = 0;
+	  }
+	}
+      } else {
+	/* check and see if the tile is clear or not  */
+	if (tileValue != 0) {
+	  flag = 0;
+	}
+      }
+    }
+    mapV++;
+  }
+
+  if (flag == 0) {
+    return -1;
+  }
+
+  cost += CostOf[tool];
+
+  if ((TotalFunds - cost) < 0) {
+    return -2;
+  }
+
+  if ((Players > 1) &&
+      (OverRide == 0) &&
+      (cost >= Expensive) &&
+      (view != NULL) &&
+      (view->super_user == 0)) {
+    return -3;
+  }
+
+  /* take care of the money situtation here */
+  Spend(cost);
+  UpdateFunds();
+
+  mapV = holdMapV;
+
+  for (rowNum = 0; rowNum <= 2; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 2; columnNum++) {
+      if (columnNum == 1 && rowNum == 1) {
+	Map[mapH++][mapV] = base + BNCNBIT + ZONEBIT;
+      } else {
+	Map[mapH++][mapV] = base + BNCNBIT;
+      }
+      base++;
+    }
+    mapV++;
+  }
+  check3x3border(xPos, yPos);
+  return 1;
+}
+
+
+/* from w_tool.c: check4x4border */
+/* ConnecTile takes a short *, which the original converts tilePtr to
+ * without a cast. */
+void
+check4x4border(short xMap, short yMap)
+{
+  Ptr tilePtr;
+  short xPos, yPos;
+  short cnt;
+
+  xPos = xMap; yPos = yMap - 1;
+  for (cnt = 0; cnt < 4; cnt++) {
+    /* this will do the upper bordering row */
+    tilePtr = (Ptr) &Map[xPos][yPos];
+    ConnecTile(xPos, yPos, (short *) tilePtr, 0);
+    xPos++;
+  }
+
+  xPos = xMap - 1; yPos = yMap;
+  for (cnt = 0; cnt < 4; cnt++) {
+    /* this will do the left bordering row */
+    tilePtr = (Ptr) &Map[xPos][yPos];
+    ConnecTile(xPos, yPos, (short *) tilePtr, 0);
+    yPos++;
+  }
+
+  xPos = xMap; yPos = yMap + 4;
+  for (cnt = 0; cnt < 4;cnt++) {
+    /* this will do the bottom bordering row */
+    tilePtr = (Ptr) &Map[xPos][yPos];
+    ConnecTile(xPos, yPos, (short *) tilePtr, 0);
+    xPos++;
+  }
+	
+  xPos = xMap + 4; yPos = yMap;
+  for (cnt = 0; cnt < 4; cnt++) {
+    /* this will do the right bordering row */
+    tilePtr = (Ptr) &Map[xPos][yPos];
+    ConnecTile(xPos, yPos, (short *) tilePtr, 0);
+    yPos++;
+  }
+}
+
+
+/* from w_tool.c: check4x4 */
+short
+check4x4(SimView *view, short mapH, short mapV,
+	 short base, short aniFlag, short tool)
+{
+  register short rowNum, columnNum;
+  short h, v;
+  short holdMapH;
+  short xMap, yMap;
+  short tileValue;
+  short flag;
+  short cost = 0;
+
+  mapH--; mapV--;
+  if ((mapH < 0) || (mapH > (WORLD_X - 4)) ||
+      (mapV < 0) || (mapV > (WORLD_Y - 4))) {
+    return -1;
+  }
+
+  h = xMap = holdMapH = mapH;
+  v = yMap = mapV;
+
+  flag = 1;
+
+  for (rowNum = 0; rowNum <= 3; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 3; columnNum++) {
+      tileValue = Map[mapH++][mapV] & LOMASK;
+
+      if (autoBulldoze) {
+	/* if autoDoze is enabled, add up the cost of bulldozed tiles */
+	if (tileValue != 0) {
+	  if (tally(tileValue)) {
+	    cost++;
+	  } else {
+	    flag = 0;
+	  }
+	}
+      } else {
+	/* check and see if the tile is clear or not  */
+	if (tileValue != 0) {
+	  flag = 0;
+	}
+      }
+    }
+    mapV++;
+  }
+
+  if (flag == 0) {
+    return -1;
+  }
+
+  cost += CostOf[tool];
+
+  if ((TotalFunds - cost) < 0) {
+    return -2;
+  }
+
+  if ((Players > 1) &&
+      (OverRide == 0) &&
+      (cost >= Expensive) &&
+      (view != NULL) &&
+      (view->super_user == 0)) {
+    return -3;
+  }
+
+  /* take care of the money situtation here */
+  Spend(cost);
+  UpdateFunds();
+
+  mapV = v; holdMapH = h;
+
+  for (rowNum = 0; rowNum <= 3; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 3; columnNum++) {
+      if (columnNum == 1 && rowNum == 1)
+	Map[mapH++][mapV] = base + BNCNBIT + ZONEBIT;
+      else if (columnNum == 1 && rowNum == 2 && aniFlag)
+	Map[mapH++][mapV] = base + BNCNBIT + ANIMBIT;
+      else
+	Map[mapH++][mapV] = base + BNCNBIT;
+      base++;
+    }
+    mapV++;
+  }
+  check4x4border(xMap, yMap);
+  return 1;
+}
+
+
+/* from w_tool.c: check6x6border */
+void
+check6x6border(short xMap, short yMap)
+{
+  short xPos, yPos;
+  short cnt;
+
+  xPos = xMap; yPos = yMap - 1;
+  for (cnt = 0; cnt < 6; cnt++) {
+    /* this will do the upper bordering row */
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    xPos++;
+  }
+
+  xPos = xMap - 1; yPos = yMap;
+  for (cnt=0; cnt < 6; cnt++) {
+    /* this will do the left bordering row */
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    yPos++;
+  }
+
+  xPos = xMap; yPos = yMap + 6;
+  for (cnt = 0; cnt < 6; cnt++) {
+    /* this will do the bottom bordering row */
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    xPos++;
+  }
+	
+  xPos = xMap + 6; yPos = yMap;
+  for (cnt = 0; cnt < 6; cnt++) {
+    /* this will do the right bordering row */
+    ConnecTile(xPos, yPos, &Map[xPos][yPos], 0);
+    yPos++;
+  }
+}
+
+
+/* from w_tool.c: check6x6 */
+/* The braces around the autoDoze test are added for -Wall: the else
+ * already belongs to the inner if. */
+short
+check6x6(SimView *view, short mapH, short mapV, short base, short tool)
+{
+  register short rowNum, columnNum;
+  short h, v;
+  short holdMapH;
+  short xMap, yMap;
+  short flag;
+  short tileValue;
+  short cost = 0;
+
+  mapH--; mapV--;
+  if ((mapH < 0) || (mapH > (WORLD_X - 6)) ||
+      (mapV < 0) || (mapV > (WORLD_Y - 6)))
+    return -1;
+
+  h = xMap = holdMapH = mapH;
+  v = yMap = mapV;
+
+  flag = 1;
+
+  for (rowNum = 0; rowNum <= 5; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 5; columnNum++) {
+      tileValue = Map[mapH++][mapV] & LOMASK;
+
+      if (autoBulldoze) {
+	/* if autoDoze is enabled, add up the cost of bulldozed tiles */
+	if (tileValue != 0) {
+	  if (tally(tileValue)) {
+	    cost++;
+	  } else {
+	    flag = 0;
+	  }
+	}
+      } else {
+	/* check and see if the tile is clear or not  */
+	if (tileValue != 0) {
+	  flag = 0;
+	}
+      }
+    }
+    mapV++;
+  }
+
+  if (flag == 0) {
+    return -1;
+  }
+
+  cost += CostOf[tool];
+
+  if ((TotalFunds - cost) < 0) {
+    return -2;
+  }
+
+  if ((Players > 1) &&
+      (OverRide == 0) &&
+      (cost >= Expensive) &&
+      (view != NULL) &&
+      (view->super_user == 0)) {
+    return -3;
+  }
+
+  /* take care of the money situtation here */
+  Spend(cost);
+  UpdateFunds();
+
+  mapV = v; holdMapH = h;
+
+  for (rowNum = 0; rowNum <= 5; rowNum++) {
+    mapH = holdMapH;
+
+    for (columnNum = 0; columnNum <= 5; columnNum++) {
+      if (columnNum == 1 && rowNum == 1) {
+	Map[mapH++][mapV] = base + BNCNBIT + ZONEBIT;
+      } else {
+	Map[mapH++][mapV] = base + BNCNBIT;
+      }
+      base++;
+    }
+    mapV++;
+  }
+  check6x6border(xMap, yMap);
+  return 1;
+}
+
+
+/* search table for zone status string match */
+static short idArray[28] = {
+  DIRT, RIVER, TREEBASE, RUBBLE,
+  FLOOD, RADTILE, FIRE, ROADBASE,
+  POWERBASE, RAILBASE, RESBASE, COMBASE,
+  INDBASE, PORTBASE, AIRPORTBASE, COALBASE,
+  FIRESTBASE, POLICESTBASE, STADIUMBASE, NUCLEARBASE,
+  827, 832, FOUNTAIN, INDBASE2,
+  FOOTBALLGAME1, VBRDG0, 952, 956
+};
+
+/*
+  0, 2, 21, 44, 
+  48, 52, 53, 64,
+  208, 224, 240, 423, 
+  612, 693, 709, 745,
+  761, 770, 779, 811, 
+  827, 832, 840, 844,
+  932, 948, 952, 956
+
+  Clear, Water, Trees, Rubble, 
+  Flood, Radioactive Waste, Fire, Road,
+  Power, Rail, Residential, Commercial,
+  Industrial, Port, AirPort, Coal Power,
+  Fire Department, Police Department, Stadium, Nuclear Power, 
+  Draw Bridge, Radar Dish, Fountain, Industrial,
+  49er's 38  Bears 3, Draw Bridge, Ur 238
+*/
+
+
+/* from w_tool.c: getDensityStr */
+int getDensityStr(short catNo, short mapH, short mapV)
+{
+  int z;
+
+  switch(catNo) {
+  case 0:
+    z = PopDensity[mapH >>1][mapV >>1];
+    z = z >> 6;
+    z = z & 3;
+    return (z);
+  case 1:
+    z = LandValueMem[mapH >>1][mapV >>1];
+    if (z < 30) return (4);
+    if (z < 80) return (5);
+    if (z < 150) return (6);
+    return (7);
+  case 2:
+    z = CrimeMem[mapH >>1][mapV >>1];
+    z = z >> 6;
+    z = z & 3;
+    return (z + 8);
+  case 3:
+    z = PollutionMem[mapH >>1][mapV >>1];
+    if ((z < 64) && (z > 0)) return (13);
+    z = z >> 6;
+    z = z & 3;
+    return (z + 12);
+  case 4:
+    z = RateOGMem[mapH >>3][mapV >>3];
+    if (z < 0) return (16);
+    if  (z == 0) return (17);
+    if  (z > 100) return (19);
+    return (18);
+  }
+  /* The original falls off the end here. No caller reaches it: catNo is
+   * 0 to 4. A return keeps -Wall quiet. */
+  return (0);
+}
+
+
+/* from w_tool.c: doZoneStatus */
+/* The search reads idArray[28], one past the end, for the highest tiles;
+ * x comes out as 28 whatever it holds (BUG-019). */
+void
+doZoneStatus(short mapH, short mapV)
+{
+  char localStr[256];
+  char statusStr[5][256];
+  short id;
+  short x;
+  short tileNum;
+  short found;
+
+  tileNum = Map[mapH][mapV] & LOMASK;
+
+  if (tileNum >= COALSMOKE1 && tileNum < FOOTBALLGAME1)
+    tileNum = COALBASE;
+
+  found = 1;
+  for (x = 1; x < 29 && found; x++) {
+    if (tileNum < idArray[x]) {
+      found = 0;
+    }
+  }
+  x--;
+
+  if (x < 1 || x > 28)
+    x = 28;
+
+  GetIndString(localStr, 219, x);
+
+  for (x = 0; x < 5; x++) {
+    id = getDensityStr(x, mapH, mapV);
+    id++;
+    if (id <= 0) id = 1;
+    if (id > 20) id = 20;
+    GetIndString(statusStr[x], 202, id);
+  }
+
+  DoShowZoneStatus(localStr, statusStr[0], statusStr[1],
+		   statusStr[2], statusStr[3], statusStr[4], mapH, mapV);
+}
+
+
+/* from w_tool.c: DoShowZoneStatus */
+/* Split: the original's Eval of "UIShowZoneStatus {str} {s0} .. {s4} x y"
+ * is UIShowZoneStatus. */
+void
+DoShowZoneStatus(char *str, char *s0, char *s1, char *s2, char *s3, char *s4,
+		 int x, int y)
+{
+  UIShowZoneStatus(str, s0, s1, s2, s3, s4, x, y);
+}
+
+
+/* from w_tool.c: DoSetWandState */
+/* Split: the original's Eval of "UISetToolState <view> state" is
+ * UISetToolState, which is given the view to name. */
+void
+DoSetWandState(SimView *view, short state)
+{
+  UISetToolState(view, state);
+}
+
+
+/* from w_tool.c: query_tool */
+int
+query_tool(SimView *view, short x, short y)
+{
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  doZoneStatus(x, y);
+  DidTool(view, "Qry", x, y);
+  return 1;
+}
+
+
+/* from w_tool.c: road_tool */
+int
+road_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = ConnecTile(x, y, &Map[x][y], 2);
+  UpdateFunds();
+  if (result == 1) {
+    DidTool(view, "Road", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: rail_tool */
+int
+rail_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = ConnecTile(x, y, &Map[x][y], 3);
+  UpdateFunds();
+  if (result == 1) {
+    DidTool(view, "Rail", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: wire_tool */
+int
+wire_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = ConnecTile(x, y, &Map[x][y], 4);
+  UpdateFunds();
+  if (result == 1) {
+    DidTool(view, "Wire", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: park_tool */
+int
+park_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1)))
+    return -1;
+
+  result = putDownPark(view, x, y);
+  if (result == 1) {
+    DidTool(view, "Park", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: residential_tool */
+int
+residential_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check3x3(view, x, y, RESBASE, residentialState);
+  if (result == 1) {
+    DidTool(view, "Res", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: commercial_tool */
+int
+commercial_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check3x3(view, x, y, COMBASE, commercialState);
+  if (result == 1) {
+    DidTool(view, "Com", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: industrial_tool */
+int
+industrial_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check3x3(view, x, y, INDBASE, industrialState);
+  if (result == 1) {
+    DidTool(view, "Ind", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: police_dept_tool */
+int
+police_dept_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check3x3(view, x, y, POLICESTBASE, policeState);
+  if (result == 1) {
+    DidTool(view, "Pol", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: fire_dept_tool */
+int
+fire_dept_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check3x3(view, x, y, FIRESTBASE, fireState);
+  if (result == 1) {
+    DidTool(view, "Fire", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: stadium_tool */
+int
+stadium_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check4x4(view, x, y, STADIUMBASE, 0, stadiumState);
+  if (result == 1) {
+    DidTool(view, "Stad", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: coal_power_plant_tool */
+int
+coal_power_plant_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check4x4(view, x, y, COALBASE, 1, powerState);
+  if (result == 1) {
+    DidTool(view, "Coal", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: nuclear_power_plant_tool */
+int
+nuclear_power_plant_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check4x4(view, x, y, NUCLEARBASE, 1, nuclearState);
+  if (result == 1) {
+    DidTool(view, "Nuc", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: seaport_tool */
+int
+seaport_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check4x4(view, x, y, PORTBASE, 0, seaportState);
+  if (result == 1) {
+    DidTool(view, "Seap", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: airport_tool */
+int
+airport_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = check6x6(view, x, y, AIRPORTBASE, airportState);
+  if (result == 1) {
+    DidTool(view, "Airp", x, y);
+  }
+  return result;
+}
+
+
+/* from w_tool.c: network_tool */
+int
+network_tool(SimView *view, short x, short y)
+{
+  int result;
+
+  if ((x < 0) || (x > (WORLD_X - 1)) ||
+      (y < 0) || (y > (WORLD_Y - 1))) {
+    return -1;
+  }
+
+  result = putDownNetwork(view, x, y);
+  if (result == 1) {
+    DidTool(view, "Net", x, y);
   }
   return result;
 }
