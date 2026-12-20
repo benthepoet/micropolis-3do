@@ -249,6 +249,93 @@ run_SetValves(void)
     }
 }
 
+/* The valve a population gives, as SetValves works it out (docs/FLOATS.md),
+ * with one step done the other way: the birth rate in float, or the
+ * internal market divided in float. Where the two answers differ, the
+ * precision of that step shows in a valve. */
+static int
+res_valve(int n, int jobs, int float_births)
+{
+    float nf = (float)n, e, migration, births, projected, r;
+
+    e = (float)((float)jobs / nf);
+    migration = (float)(nf * (float)(e - 1));
+    births = float_births ? (float)(nf * (float).02) :
+        (float)((double)nf * .02);
+    projected = (float)((float)(nf + migration) + births);
+    r = (float)(projected / nf);
+    if (r > 2)
+        r = 2;
+    r = (float)((float)(r - 1) * 600);
+    return (int)r;
+}
+
+static int
+com_valve(int n, int com, float labor, int float_market)
+{
+    float market, r;
+
+    market = float_market ? (float)((float)(n + com) / (float)3.7) :
+        (float)((double)(float)(n + com) / 3.7);
+    r = (float)((float)(market * labor) / (float)com);
+    if (r > 2)
+        r = 2;
+    r = (float)((float)(r - 1) * 600);
+    return (int)r;
+}
+
+/* The populations where the precision of the birth rate or of the market's
+ * division changes a valve: none of the random states reach them. */
+static void
+run_SetValves_precision(void)
+{
+    int n, jobs, com, l, found = 0;
+
+    start();
+    for (n = 1; n < 4096; n++)
+        for (jobs = 0; jobs <= 6000; jobs++)
+            if (res_valve(n, jobs, 0) != res_valve(n, jobs, 1)) {
+                all_state();
+                ref_ResPop = (short)(8 * n);
+                ref_ComHis[1] = (short)jobs;
+                ref_IndHis[1] = 0;
+                ref_RValve = 0;
+                ref_ResCap = 0;
+                ref_CityTax = 7;
+                ref_GameLevel = 0;
+                cmp_sync();
+                ref_SetValves();
+                SetValves();
+                cmp_check("births: n, jobs", n, jobs);
+                found++;
+            }
+    for (l = 0; l < 2; l++)
+        for (com = 1; com <= 6000; com++)
+            for (n = 0; n < 4096; n++)
+                if (com_valve(n, com, l ? (float)1.3 : 1, 0) !=
+                    com_valve(n, com, l ? (float)1.3 : 1, 1)) {
+                    all_state();
+                    ref_ResPop = (short)(8 * n);
+                    ref_ComPop = (short)com;
+                    ref_IndPop = 0;
+                    /* LaborBase 1 with no jobs, or 1.3 with twice as many
+                     * workers as jobs. */
+                    ref_ComHis[1] = (short)l;
+                    ref_IndHis[1] = 0;
+                    ref_ResHis[1] = (short)(2 * l);
+                    ref_CValve = 0;
+                    ref_ComCap = 0;
+                    ref_CityTax = 7;
+                    ref_GameLevel = 0;
+                    cmp_sync();
+                    ref_SetValves();
+                    SetValves();
+                    cmp_check("market: n, com", n, com);
+                    found++;
+                }
+    cmp_result("populations found", 0, 0, found > 0, 1);
+}
+
 #define RUN(name, count) \
 static void \
 run_##name(void) \
@@ -433,6 +520,7 @@ const CmpCase cases_loop[] = {
     { "SimLoadInit", run_SimLoadInit },
     { "SetCommonInits", run_SetCommonInits },
     { "SetValves", run_SetValves },
+    { "SetValves", run_SetValves_precision },
     { "TakeCensus", run_TakeCensus },
     { "Take2Census", run_Take2Census },
     { 0, 0 }

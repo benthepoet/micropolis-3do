@@ -141,6 +141,8 @@ done SetBudgetValues CollectTax UpdateFundEffects
 done CityEvaluation EvalInit GetAssValue DoPopNum DoProblems VoteProblems
 done AverageTrf GetUnemployment GetFire GetScore DoVotes doScoreCard ChangeEval
 done scoreDoer SetEvaluation UpdateEvaluation
+done SimFrame Simulate DoSimInit InitSimMemory SimLoadInit SetCommonInits
+done SetValves TakeCensus Take2Census
 note RandomlySeedRand: the seed comes from the platform (or a script) instead of the clock
 file s_zone.c core zones
 file s_traf.c core traffic
