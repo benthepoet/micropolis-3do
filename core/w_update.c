@@ -99,6 +99,13 @@ void UpdateGraphs(void)
 }
 
 
+/* from w_update.c: UpdateEvaluation */
+void UpdateEvaluation(void)
+{
+  ChangeEval();
+}
+
+
 /* from w_update.c: UpdateHeads */
 /* As in the original, LastC and LastI are not reset. */
 void UpdateHeads(void)

@@ -108,6 +108,18 @@ void UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
                        int police, const char *fireGot,
                        const char *fireWant, int fire);
 
+/* UISetEvaluation {changed} {score} {problem0} .. {problem3} {votes0} ..
+ * {votes3} {population} {delta} {assessed} {class} {level} {yes} {no}
+ * {title}: the evaluation screen's eighteen texts, in that order. */
+void UISetEvaluation(const char *changed, const char *score,
+                     const char *ps0, const char *ps1, const char *ps2,
+                     const char *ps3, const char *pv0, const char *pv1,
+                     const char *pv2, const char *pv3, const char *pop,
+                     const char *delta, const char *assessed_dollars,
+                     const char *cityclass, const char *citylevel,
+                     const char *goodyes, const char *goodno,
+                     const char *title);
+
 /* UIPopUpMessage {text} (never called) */
 void UIPopUpMessage(const char *text);
 

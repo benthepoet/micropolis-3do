@@ -583,9 +583,22 @@ extern short HaveLastMessage;
 extern char LastMessage[256];
 
 /* Globals: s_eval.c */
+extern short EvalValid;
+extern short CityYes, CityNo;
+extern short ProblemTable[PROBNUM];
+extern short ProblemTaken[PROBNUM];
+extern short ProblemVotes[PROBNUM];
+extern short ProblemOrder[4];
+extern QUAD CityPop, deltaCityPop;
+extern QUAD CityAssValue;
 extern short CityClass;
-extern short CityScore;
+extern short CityScore, deltaCityScore, AverageCityScore;
 extern short TrafficAverage;
+
+/* Globals: w_eval.c */
+extern char *cityClassStr[6];
+extern char *cityLevelStr[3];
+extern char *probStr[10];
 
 /* Globals: s_traf.c */
 extern short PosStackN, SMapXStack[], SMapYStack[];
@@ -723,9 +736,34 @@ void SetBudgetValues(char *roadGot, char *roadWant,
                      char *policeGot, char *policeWant,
                      char *fireGot, char *fireWant);
 
+/* s_eval.c */
+void CityEvaluation(void);
+void EvalInit(void);
+void GetAssValue(void);
+void DoPopNum(void);
+void DoProblems(void);
+void VoteProblems(void);
+int AverageTrf(void);
+int GetUnemployment(void);
+int GetFire(void);
+void GetScore(void);
+void DoVotes(void);
+
+/* w_eval.c */
+void doScoreCard(void);
+void ChangeEval(void);
+void scoreDoer(void);
+void SetEvaluation(char *changed, char *score,
+                   char *ps0, char *ps1, char *ps2, char *ps3,
+                   char *pv0, char *pv1, char *pv2, char *pv3,
+                   char *pop, char *delta, char *assessed_dollars,
+                   char *cityclass, char *citylevel,
+                   char *goodyes, char *goodno, char *title);
+
 /* w_update.c */
 void DoUpdateHeads(void);
 void UpdateGraphs(void);
+void UpdateEvaluation(void);
 void UpdateHeads(void);
 void doTimeStuff(void);
 void updateDate(void);

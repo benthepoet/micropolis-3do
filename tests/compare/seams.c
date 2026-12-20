@@ -139,6 +139,25 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
 }
 
 void
+UISetEvaluation(const char *changed, const char *score, const char *ps0,
+                const char *ps1, const char *ps2, const char *ps3,
+                const char *pv0, const char *pv1, const char *pv2,
+                const char *pv3, const char *pop, const char *delta,
+                const char *assessed_dollars, const char *cityclass,
+                const char *citylevel, const char *goodyes,
+                const char *goodno, const char *title)
+{
+    char text[2048];
+
+    sprintf(text, "UISetEvaluation {%s} {%s} {%s} {%s} {%s} {%s} {%s} {%s} "
+            "{%s} {%s} {%s} {%s} {%s} {%s} {%s} {%s} {%s} {%s}",
+            changed, score, ps0, ps1, ps2, ps3, pv0, pv1, pv2, pv3, pop,
+            delta, assessed_dollars, cityclass, citylevel, goodyes, goodno,
+            title);
+    cmp_ui(text);
+}
+
+void
 UIPopUpMessage(const char *text)
 {
     char line[1024];
