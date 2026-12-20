@@ -23,7 +23,7 @@ typedef struct CitySprite {
 void city_init(void);
 /* The bytes of res/stri.<id>, which the core reads and writes into
  * (core/platform_api.h, StringData). Give 301, the messages, before
- * city_load. */
+ * city_load. It holds 4 files: a fifth id is ignored. */
 void city_strings(long id, char *data, long size);
 /* data: a city file, big-endian as on disc. */
 void city_load(const unsigned char *data);

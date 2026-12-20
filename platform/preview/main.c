@@ -254,6 +254,9 @@ static void display(void)
     static char rows[ST_ROWS][64];
     static SvSprite seen[SV_MAX];
     int nseen = 0, next = 0, i;
+#if STOP_AFTER
+    int every_type = 0;
+#endif
     Item vbl, timer;
     unsigned long t, worst = 0, shown_worst = 0, since = 0;
     int cur = 0, city = 0, show = STOP_AFTER == 0, count = ST_EVERY;
@@ -324,6 +327,28 @@ static void display(void)
         }
         if (pressed & ControlX)
             to_sprite(seen, nseen, &next, &sx, &sy);
+#if STOP_AFTER
+        /* For check.sh: A shows one sprite of every type, the last half
+         * off the screen's left edge, in place of the city's. */
+        if (pressed & ControlA)
+            every_type = 1;
+        if (every_type) {
+            for (nseen = 0; nseen < 9; nseen++) {
+                seen[nseen].type = nseen % 8 + 1;
+                seen[nseen].frame = 1 + nseen % 3;
+                seen[nseen].x = sx + nseen % 4 * 72 + 8;
+                seen[nseen].y = sy + nseen / 4 * 80 + 8;
+                if (nseen == 8)
+                    seen[nseen].x = sx - 20;
+                if (every_type == 1)
+                    /* kprintf prints at most three values properly. */
+                    kprintf("preview: sprite %d %d %d\n",
+                            seen[nseen].type * 100 + seen[nseen].frame,
+                            seen[nseen].x, seen[nseen].y);
+            }
+            every_type = 2;
+        }
+#endif
 #if DRAW_LOG == 3
         for (nseen = 0; nseen < SV_MAX; nseen++) {
             seen[nseen].x = sx + (nseen % 6) * 50;

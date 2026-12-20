@@ -59,7 +59,9 @@ It is plain C89 and runs on the PC too. `make check` does three things:
   shows at all 8 animation frames, also with the power the other way round and
   fires added. The status lines must be drawn properly over the map. Then X
   moves the view to a sprite, which must be drawn exactly as
-  `tools/m1/render.py` draws it.
+  `tools/m1/render.py` draws it. Then A (on the check's disc only) shows one
+  sprite of every type, 32 and 48 pixels, one of them half off the screen,
+  and those must be drawn as `render.py` draws them too.
 
 Nothing compares `city.c`'s own steps (loading, and the loop around a frame)
 with the original. They were checked by reading.
@@ -72,7 +74,9 @@ colours, and entry 0 of the palette is see-through. Black would be
 see-through too, as the cel engine doesn't draw a pixel whose colour comes
 out as 0, so it is drawn as blue 1 of 31. `platform/video/spriteview.c`
 makes a cel for each sprite on the screen, placed as the original's
-`DrawSprite` places it. The cels follow the map's in the same `DrawCels`
+`DrawSprite` places it. At most 16 are drawn: past that, more
+explosions than the screen can hold would be left out, which only the picture
+would show. The cels follow the map's in the same `DrawCels`
 call, and only the first loads the palette (`docs/DRAWING.md`, section 3).
 
 Their cost, in Opera, with the view still, in four runs of 500 pictures,
