@@ -7,6 +7,7 @@
 #define MAPVIEW_H
 
 #include "types.h"
+#include "graphics.h"
 
 struct Anim;
 
@@ -30,6 +31,11 @@ Err mv_init(const char **what);
 /* From now on mv_draw shows tiles as a says (anim.h), at this frame. NULL,
    as at the start: as the map has them. */
 void mv_animate(const struct Anim *a, int frame);
+
+/* From now on mv_draw draws these cels after the map, in the same list:
+   the first of a list whose last has CCB_LAST set. NULL, as at the start:
+   none. */
+void mv_follow(CCB *more);
 
 /* Draws the view of map (Map[x][y] at map[x * MV_WORLD_Y + y]) whose top
    left corner is map pixel (sx, sy) into bitmap. sx and sy may be in

@@ -54,6 +54,7 @@
 static unsigned char *tiles;
 static u16 *plut;
 static CCB cels[COLS * ROWS];
+static CCB *follow;
 static const Anim *anim_now;
 static int anim_frame;
 
@@ -61,6 +62,11 @@ void mv_animate(const Anim *a, int frame)
 {
     anim_now = a;
     anim_frame = frame & (ANIM_FRAMES - 1);
+}
+
+void mv_follow(CCB *more)
+{
+    follow = more;
 }
 
 Err mv_init(const char **what)
@@ -171,6 +177,14 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
             cel->ccb_XPos = (Coord)x;
             cel->ccb_YPos = (Coord)y;
         }
+    }
+    cel = &cels[COLS * ROWS - 1];
+    if (follow != NULL) {
+        cel->ccb_Flags &= ~CCB_LAST;
+        cel->ccb_NextPtr = follow;
+    } else {
+        cel->ccb_Flags |= CCB_LAST;
+        cel->ccb_NextPtr = NULL;
     }
     DrawCels(bitmap, &cels[0]);
 }

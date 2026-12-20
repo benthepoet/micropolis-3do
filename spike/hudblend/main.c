@@ -214,11 +214,7 @@ static void set_mode(int m)
             cels[i].ccb_Flags |= CCB_LDPLUT;
     }
     /* Tiles, dark parts and text go to the cel engine as one list. */
-    if (is_dark)
-        cels[COLS * ROWS - 1].ccb_Flags &= ~CCB_LAST;
-    else
-        cels[COLS * ROWS - 1].ccb_Flags |= CCB_LAST;
-    cels[COLS * ROWS - 1].ccb_NextPtr = is_dark ? &halves[0][0] : NULL;
+    mv_follow(is_dark ? &halves[0][0] : NULL);
 }
 
 static void window_draw(Item bitmap, CCB *list)
