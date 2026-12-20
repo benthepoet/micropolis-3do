@@ -281,16 +281,16 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `InitWillStuff` | s_init.c:69 | core |  |  |
 | [ ] | `ResetMapState` | s_init.c:134 | core |  |  |
 | [ ] | `ResetEditorState` | s_init.c:144 | core |  |  |
-| [ ] | `SimFrame` | s_sim.c:90 | core |  |  |
-| [ ] | `Simulate` | s_sim.c:113 | core |  |  |
-| [ ] | `DoSimInit` | s_sim.c:207 | split | `DrawGraphs` | the seam replaces doAllGraphs |
-| [ ] | `InitSimMemory` | s_sim.c:295 | core |  |  |
-| [ ] | `SimLoadInit` | s_sim.c:333 | core |  |  |
-| [ ] | `SetCommonInits` | s_sim.c:398 | core |  |  |
-| [ ] | `SetValves` | s_sim.c:414 | core |  |  |
+| [x] | `SimFrame` | s_sim.c:90 | core |  |  |
+| [x] | `Simulate` | s_sim.c:113 | core |  |  |
+| [x] | `DoSimInit` | s_sim.c:207 | split | `DrawGraphs` | the seam replaces doAllGraphs |
+| [x] | `InitSimMemory` | s_sim.c:295 | core |  |  |
+| [x] | `SimLoadInit` | s_sim.c:333 | core |  |  |
+| [x] | `SetCommonInits` | s_sim.c:398 | core |  |  |
+| [x] | `SetValves` | s_sim.c:414 | core |  |  |
 | [x] | `ClearCensus` | s_sim.c:524 | core |  |  |
-| [ ] | `TakeCensus` | s_sim.c:559 | core |  |  |
-| [ ] | `Take2Census` | s_sim.c:611 | core |  |  |
+| [x] | `TakeCensus` | s_sim.c:559 | core |  |  |
+| [x] | `Take2Census` | s_sim.c:611 | core |  |  |
 | [ ] | `sim_init` | sim.c:167 | split | `ClockNow`, `PlatformInit` | tkMustExit and signal_init are the process's business; the seam replaces initGraphs, setUpMapProcs, signal_init |
 | [ ] | `sim_update` | sim.c:249 | split | `ClockNow` |  |
 | [ ] | `sim_update_editors` | sim.c:270 | split | `ViewRedrawCancel` |  |
