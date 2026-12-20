@@ -250,17 +250,18 @@ run_SetValves(void)
 }
 
 /* The valve a population gives, as SetValves works it out (docs/FLOATS.md),
- * with one step done the other way: the birth rate in float, or the
- * internal market divided in float. Where the two answers differ, the
+ * or with one step done the other way. how: 0 as SetValves, 1 the birth
+ * rate in float, 2 migration in double. Where two answers differ, the
  * precision of that step shows in a valve. */
 static int
-res_valve(int n, int jobs, int float_births)
+res_valve(int n, int jobs, int how)
 {
     float nf = (float)n, e, migration, births, projected, r;
 
     e = (float)((float)jobs / nf);
-    migration = (float)(nf * (float)(e - 1));
-    births = float_births ? (float)(nf * (float).02) :
+    migration = how == 2 ? (float)((double)nf * (e - 1.0)) :
+        (float)(nf * (float)(e - 1));
+    births = how == 1 ? (float)(nf * (float).02) :
         (float)((double)nf * .02);
     projected = (float)((float)(nf + migration) + births);
     r = (float)(projected / nf);
@@ -270,6 +271,8 @@ res_valve(int n, int jobs, int float_births)
     return (int)r;
 }
 
+/* As res_valve, for the commercial valve: the internal market divided in
+ * double, as SetValves does, or in float. */
 static int
 com_valve(int n, int com, float labor, int float_market)
 {
@@ -284,8 +287,9 @@ com_valve(int n, int com, float labor, int float_market)
     return (int)r;
 }
 
-/* The populations where the precision of the birth rate or of the market's
- * division changes a valve: none of the random states reach them. */
+/* The populations where the precision of the birth rate, of migration or
+ * of the market's division changes a valve: none of the random states
+ * reach them. */
 static void
 run_SetValves_precision(void)
 {
@@ -294,7 +298,8 @@ run_SetValves_precision(void)
     start();
     for (n = 1; n < 4096; n++)
         for (jobs = 0; jobs <= 6000; jobs++)
-            if (res_valve(n, jobs, 0) != res_valve(n, jobs, 1)) {
+            if (res_valve(n, jobs, 0) != res_valve(n, jobs, 1) ||
+                res_valve(n, jobs, 0) != res_valve(n, jobs, 2)) {
                 all_state();
                 ref_ResPop = (short)(8 * n);
                 ref_ComHis[1] = (short)jobs;
@@ -306,7 +311,7 @@ run_SetValves_precision(void)
                 cmp_sync();
                 ref_SetValves();
                 SetValves();
-                cmp_check("births: n, jobs", n, jobs);
+                cmp_check("residents: n, jobs", n, jobs);
                 found++;
             }
     for (l = 0; l < 2; l++)
