@@ -157,6 +157,7 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number, map memory, sprite list, sound and string table functions,
-and one static function of `s_fileio.c`, compiled again by clang `-O2`, as
-the port. They must match, and fifty-five planted mistakes, six of them in
-the engine itself, must each be caught. Tier 1 runs it.
+one static function of `s_fileio.c`, and two that set the city's names
+(`setAnyCityName`, `SimCmdCityFileName`), compiled again by clang `-O2`, as
+the port. They must match, and sixty-five planted mistakes, eight of them
+in the engine itself, must each be caught. Tier 1 runs it.
