@@ -803,6 +803,27 @@ run_InkInBox(void)
 
                     x = ri[7] + state_random(-30, 30);
                     y = ri[8] + state_random(-30, 30);
+                } else if (state_random(0, 1)) {
+                    /* A box of no width or height with an edge on one of
+                     * the line's points, or next to it. */
+                    int *ri = (int *)r;
+                    short *pts = *(short **)((char *)r + 24);
+                    int n = state_random(0, ri[4] - 1), m;
+
+                    x = ri[1];
+                    y = ri[2];
+                    for (m = 1; m <= n; m++) {
+                        x += pts[2 * m];
+                        y += pts[2 * m + 1];
+                    }
+                    x += state_random(-1, 1);
+                    y += state_random(-1, 1);
+                    w = state_random(0, 1) ? 0 : state_random(0, 3);
+                    h = state_random(0, 1) ? 0 : state_random(0, 3);
+                    if (state_random(0, 1))
+                        x -= w;
+                    if (state_random(0, 1))
+                        y -= h;
                 }
                 cmp_result("line, box", line, i,
                            ref_InkInBox(r, x, y, x + w, y + h),
@@ -949,7 +970,14 @@ run_press(void)
             n = tool == chalkState ? state_random(0, 25) :
                 state_random(0, 5);
             for (j = 0; j <= n; j++) {
-                if (state_random(0, 4)) {
+                if (state_random(0, 3) == 0) {
+                    /* Exactly diagonal, in whole tiles: the corners are
+                     * filled where dtx equals dty. */
+                    int d = 16 * state_random(1, 6);
+
+                    x += state_random(0, 1) ? d : -d;
+                    y += state_random(0, 1) ? d : -d;
+                } else if (state_random(0, 4)) {
                     x += state_random(-48, 48);
                     y += state_random(-48, 48);
                 } else {

@@ -593,20 +593,20 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `seaport_tool` | w_tool.c:1225 | core |  |  |
 | [x] | `airport_tool` | w_tool.c:1243 | core |  |  |
 | [x] | `network_tool` | w_tool.c:1261 | core |  |  |
-| [ ] | `ChalkTool` | w_tool.c:1298 | core |  |  |
-| [ ] | `ChalkStart` | w_tool.c:1310 | split | `InkStart` | the seam replaces NewInk, StartInk |
-| [ ] | `ChalkTo` | w_tool.c:1329 | split | `InkAdd` | ink is never read by the simulation, but the chalk and eraser calls are in the call log; the seam replaces AddInk |
-| [ ] | `EraserTool` | w_tool.c:1382 | core |  |  |
-| [ ] | `InkInBox` | w_tool.c:1394 | core |  |  |
-| [ ] | `EraserStart` | w_tool.c:1428 | core |  |  |
-| [ ] | `EraserTo` | w_tool.c:1434 | split | `ViewRedraw`, `InkErase` | the seam replaces FreeInk |
-| [ ] | `do_tool` | w_tool.c:1466 | core |  |  |
-| [ ] | `current_tool` | w_tool.c:1539 | core |  |  |
-| [ ] | `DoTool` | w_tool.c:1545 | core |  |  |
-| [ ] | `ToolDown` | w_tool.c:1567 | split | `ViewPixel` | the seam replaces ViewToPixelCoords |
-| [ ] | `ToolUp` | w_tool.c:1595 | core |  |  |
-| [ ] | `ToolDrag` | w_tool.c:1605 | split | `ViewPixel` | the seam replaces ViewToPixelCoords |
-| [ ] | `DoPendTool` | w_tool.c:1688 | split | `DoPendTool` |  |
+| [x] | `ChalkTool` | w_tool.c:1298 | core |  |  |
+| [x] | `ChalkStart` | w_tool.c:1310 | split | `InkStart` | the seam replaces NewInk, StartInk |
+| [x] | `ChalkTo` | w_tool.c:1329 | split | `InkAdd` | ink is never read by the simulation, but the chalk and eraser calls are in the call log; the seam replaces AddInk |
+| [x] | `EraserTool` | w_tool.c:1382 | core |  |  |
+| [x] | `InkInBox` | w_tool.c:1394 | core |  |  |
+| [x] | `EraserStart` | w_tool.c:1428 | core |  |  |
+| [x] | `EraserTo` | w_tool.c:1434 | split | `ViewRedraw`, `InkErase` | the seam replaces FreeInk |
+| [x] | `do_tool` | w_tool.c:1466 | core |  |  |
+| [x] | `current_tool` | w_tool.c:1539 | core |  |  |
+| [x] | `DoTool` | w_tool.c:1545 | core |  |  |
+| [x] | `ToolDown` | w_tool.c:1567 | split | `ViewPixel` | the seam replaces ViewToPixelCoords |
+| [x] | `ToolUp` | w_tool.c:1595 | core |  |  |
+| [x] | `ToolDrag` | w_tool.c:1605 | split | `ViewPixel` | the seam replaces ViewToPixelCoords |
+| [x] | `DoPendTool` | w_tool.c:1688 | split | `DoPendTool` | the seam is the whole function; not reached with one player (STUB_SPEC, section 7) |
 
 ### Messages and scenario win/lose checks
 
@@ -686,7 +686,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `ChangeCensus` | w_graph.c:523 | core |  |  |
 | [ ] | `graphDoer` | w_graph.c:530 | split | `DrawGraphs` | clears CensusChanged and NewGraph, which are hashed; the seam replaces doAllGraphs, EventuallyRedrawGraph |
 | [ ] | `InvalidateMaps` | w_tk.c:244 | split | `ViewRedraw` |  |
-| [ ] | `InvalidateEditors` | w_tk.c:258 | split | `ViewRedraw` |  |
+| [x] | `InvalidateEditors` | w_tk.c:258 | split | `ViewRedraw` |  |
 | [ ] | `RedrawMaps` | w_tk.c:272 | split | `ViewRedraw` |  |
 | [ ] | `RedrawEditors` | w_tk.c:286 | split | `ViewRedraw` |  |
 | [x] | `DoUpdateHeads` | w_update.c:79 | core |  |  |
@@ -714,7 +714,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `InitializeSound` | w_sound.c:72 | split | `UIInitializeSound` |  |
 | [ ] | `ShutDownSound` | w_sound.c:84 | split | `UIShutDownSound` | never called |
 | [x] | `MakeSound` | w_sound.c:93 | split | `UIMakeSound` |  |
-| [ ] | `MakeSoundOn` | w_sound.c:105 | split | `UIMakeSoundOn` |  |
+| [x] | `MakeSoundOn` | w_sound.c:105 | split | `UIMakeSoundOn` |  |
 | [ ] | `StartBulldozer` | w_sound.c:118 | core |  |  |
 | [ ] | `StopBulldozer` | w_sound.c:129 | core |  |  |
 | [ ] | `SoundOff` | w_sound.c:138 | split | `UISoundOff` |  |
