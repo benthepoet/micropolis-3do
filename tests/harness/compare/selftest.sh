@@ -5,7 +5,8 @@
 #
 # In place of a port it uses the original's random-number, map memory,
 # sprite list and string table functions, some of its sound functions and
-# one static function of s_fileio.c, compiled a second time (clang -O2). They must match. Copies with one
+# one static function of s_fileio.c, and two that set the city's names,
+# compiled a second time (clang -O2). They must match. Copies with one
 # planted mistake each must not, nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
@@ -62,10 +63,20 @@ try() {
     echo 'void'
     sed -n '/^_half_swap_longs(/,/^}/p' $S/sim/s_fileio.c
   } > "$d/s_fileio.c"
+  # The city's names.
+  { echo '#include "sim.h"'
+    echo 'char *CityName;'
+    sed -n '/^setAnyCityName(/,/^}/p' $S/sim/w_util.c
+  } > "$d/w_util.c"
+  { echo '#include "sim.h"'
+    echo 'char *CityFileName = NULL;'
+    sed -n '/^int SimCmdCityFileName(/,/^}/p' $S/sim/w_sim.c
+  } > "$d/w_sim.c"
   cp tests/compare/rand.c tests/compare/alloc.c \
     tests/harness/compare/selftest_ui.c tests/harness/compare/selftest_sprite.c \
     tests/harness/compare/selftest_string.c \
-    tests/harness/compare/selftest_static.c "$d/cases/"
+    tests/harness/compare/selftest_static.c \
+    tests/harness/compare/selftest_names.c "$d/cases/"
   cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
@@ -79,23 +90,25 @@ try() {
   fi
   # Without builtins clang -O2 keeps GetIndString's strcpy of a string
   # constant a call, and gives the constant no symbol of its own.
-  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound w_resrc s_fileio; do
+  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound w_resrc s_fileio \
+      w_util w_sim; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       $(test $f = w_resrc && echo -fno-builtin) \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
   for f in rand alloc selftest_sprite selftest_ui selftest_string \
-      selftest_static; do
+      selftest_static selftest_names; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
   $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
     "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" \
     "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" "$d/w_resrc.o" \
-    "$d/s_fileio.o" -- \
+    "$d/s_fileio.o" "$d/w_util.o" "$d/w_sim.o" -- \
     "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" \
     "$d/cases/selftest_ui.o" "$d/cases/selftest_string.o" \
-    "$d/cases/selftest_static.o" -- "$d/compare.o" \
+    "$d/cases/selftest_static.o" "$d/cases/selftest_names.o" -- \
+    "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -219,6 +232,27 @@ caught text-differs 's/"Jan"/"Jam"/' w_stubs.c \
   'initial values.*dateStr\[0\] is different text'
 caught text-null 's/"Dec"/0/' w_stubs.c \
   'initial values.*dateStr\[11\] is null on one side only'
+# The city's names: allocated, or constant text.
+caught name-not-freed 's/^      ckfree(CityFileName);/      ;/' w_sim.c \
+  'allocation 0 differs: original [0-9]* bytes, freed, port' SimCmdCityFileName
+caught name-place 's/^      strcpy(CityFileName, argv\[2\]);/&  CityFileName++;/' w_sim.c \
+  'CityFileName\[0\] points to a different place' SimCmdCityFileName
+caught name-unlisted '/^CityFileName$/d' pointers.txt \
+  'CityFileName holds an address' SimCmdCityFileName
+caught name-differs 's/text\[\] = "Tokyo";/text[] = "Kyoto";/' \
+  cases/selftest_names.c 'constant (0, 0): .*\[0\] is different text' \
+  setAnyCityName
+caught name-other-copy 's/^  CityName = name;/  CityName = strcmp(name, "kobe") ? name : "kobe";/' \
+  w_util.c 'allocated (0, 0): CityName\[0\] points to a different place' \
+  setAnyCityName
+caught name-null 's/^  CityName = name;/  CityName = 0;/' w_util.c \
+  'CityName\[0\] is null on one side only' setAnyCityName
+caught engine-name-sync 's/if (known || g->pointers != 2)/if (g->pointers != 2)/' \
+  compare.c 'allocated, after cmp_sync (0, 0): CityName\[0\] points to a different place' \
+  setAnyCityName
+caught engine-text-sync 's/^                if (known || g->pointers != 2)/                if (1)/' \
+  compare.c "leaves the port's own (0, 0): original returns 1, port 0" \
+  setAnyCityName
 # A static function of the original's.
 caught static-differs 's/<< 16/<< 15/' s_fileio.c \
   '^_half_swap_longs, swapped .*original returns' _half_swap_longs
