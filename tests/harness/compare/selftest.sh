@@ -4,8 +4,8 @@
 #   container/run.sh sh tests/harness/compare/selftest.sh
 #
 # In place of a port it uses the original's random-number, map memory,
-# sprite list and string table functions and some of its sound functions,
-# compiled a second time (clang -O2). They must match. Copies with one
+# sprite list and string table functions, some of its sound functions and
+# one static function of s_fileio.c, compiled a second time (clang -O2). They must match. Copies with one
 # planted mistake each must not, nor an engine with one.
 set -e
 cd "$(dirname "$0")/../../.."
@@ -224,6 +224,9 @@ caught static-differs 's/<< 16/<< 15/' s_fileio.c \
   '^_half_swap_longs, swapped .*original returns' _half_swap_longs
 caught static-no-case '/"_half_swap_longs", run/d' cases/selftest_static.c \
   '_half_swap_longs: ported, but no case tests it'
-caught static-left 's/^void$/static void/' s_fileio.c \
-  'undefined reference to .cmp_count__half_swap_longs\|undefined reference to ._half_swap_longs'
+# Left static, and kept by the compiler: the engine's call counter for it,
+# in tables.s, has nothing to jump to.
+caught static-left 's/^void$/static __attribute__((used)) void/' s_fileio.c \
+  'tables.o: in function .cmp_count__half_swap_longs' \
+  _half_swap_longs
 echo "selftest: OK"
