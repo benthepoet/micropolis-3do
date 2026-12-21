@@ -410,7 +410,9 @@ void
 UINewGame(void)
 {
     InitGame();
+    Kick();
     UpdateMaps();
+    Kick();
 }
 
 void

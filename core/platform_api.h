@@ -7,6 +7,12 @@
 #ifndef PLATFORM_API_H
 #define PLATFORM_API_H
 
+/* Where a comment below says that the platform calls a core function because
+ * the original's script does, it calls Kick straight after it if the
+ * script's command does. Most of them do (SIMCMD_CALL_KICK in w_sim.c), and
+ * the core function of the same name doesn't. Kick sets UpdateDelayed,
+ * which is hashed, and queues an update. */
+
 /* Stands in for the clock when the random-number generator is seeded:
  * the script's seed in a test, a varying number in play. */
 int SeedValue(void);
@@ -75,10 +81,11 @@ void UIStopSound(const char *id);
 void UISoundOff(void);
 
 /* UINewGame
- * The platform sets its OldBudget to 0, calls InitGame, erases the chalk
- * from sim->overlay, gives the views their starting values, runs the idle
- * jobs and calls UpdateMaps, in that order (section 11; the exact calls
- * are UINewGame's in ref/patches/headless/headless.tcl). */
+ * The platform sets its OldBudget to 0, calls InitGame and Kick, erases the
+ * chalk from sim->overlay, gives the views their starting values, runs the
+ * idle jobs, and calls UpdateMaps and Kick, in that order (section 11; the
+ * exact calls are UINewGame's in ref/patches/headless/headless.tcl, and
+ * the views' commands Kick too). So one update is waiting afterwards. */
 void UINewGame(void);
 
 /* sim_init's own start of the platform: the graphs' pictures and the map
@@ -118,7 +125,9 @@ void UISetOptions(int a, int b, int c, int d, int e, int f, int g, int h);
 /* UIUpdateBudget */
 void UIUpdateBudget(void);
 
-/* UIShowBudgetAndWait: returns at once (docs/STUB_SPEC.md section 3). */
+/* UIShowBudgetAndWait: returns at once (docs/STUB_SPEC.md section 3). The
+ * platform calls Pause, UpdateBudget and UpdateBudgetWindow, each with
+ * Kick. */
 void UIShowBudgetAndWait(void);
 
 /* UISetBudget {flow} {previous} {current} {collected} {tax} */
@@ -240,7 +249,7 @@ void UIAutoGoto(int x, int y);
 void UIShowPicture(int id);
 
 /* UILoseGame
- * The platform calls Pause (section 4). */
+ * The platform calls Pause and Kick (section 4). */
 void UILoseGame(void);
 
 /* UIWinGame (never called) */

@@ -19,7 +19,7 @@ extern int ref_Pause(void);
 extern void Pause(void);
 extern int ref_UpdateBudget(void), ref_UpdateBudgetWindow(void);
 extern void UpdateBudget(void), UpdateBudgetWindow(void);
-extern int ref_InitGame(void);
+extern int ref_InitGame(void), ref_Kick(void);
 extern void ref_UpdateMaps(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
@@ -27,10 +27,11 @@ extern void ref_UpdateMaps(void);
  * once (the other three come on the clock, which no case moves), and
  * losing a scenario pauses, and the budget screen pauses and brings its
  * figures up to date (section 3; remembering the funding is the
- * platform's own and changes nothing here). A new game
- * runs InitGame and UpdateMaps; the chalk, the views' starting values and
- * the idle jobs are left to the script suite. UIAutoGoto does nothing: the editor's own
- * auto-goto starts off (section 7). */
+ * platform's own and changes nothing here). A new game runs InitGame and
+ * UpdateMaps; the chalk, the views' starting values and the idle jobs are
+ * left to the script suite. Each of these is a script's command, which
+ * also calls Kick. UIAutoGoto does nothing: the editor's own auto-goto
+ * starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
 {
@@ -38,16 +39,23 @@ cmp_ui_effect(const char *text)
         ref_Rand(40);
     if (strcmp(text, "DropFireBombs") == 0)
         ref_FireBomb();
-    if (strcmp(text, "UILoseGame") == 0)
+    if (strcmp(text, "UILoseGame") == 0) {
         ref_Pause();
+        ref_Kick();
+    }
     if (strcmp(text, "UINewGame") == 0) {
         ref_InitGame();
+        ref_Kick();
         ref_UpdateMaps();
+        ref_Kick();
     }
     if (strcmp(text, "UIShowBudgetAndWait") == 0) {
         ref_Pause();
+        ref_Kick();
         ref_UpdateBudget();
+        ref_Kick();
         ref_UpdateBudgetWindow();
+        ref_Kick();
     }
 }
 
@@ -103,7 +111,9 @@ UINewGame(void)
 {
     cmp_ui("UINewGame");
     InitGame();
+    Kick();
     UpdateMaps();
+    Kick();
 }
 
 int cmp_platform_inits;
@@ -166,8 +176,11 @@ UIShowBudgetAndWait(void)
 {
     cmp_ui("UIShowBudgetAndWait");
     Pause();
+    Kick();
     UpdateBudget();
+    Kick();
     UpdateBudgetWindow();
+    Kick();
 }
 
 void
@@ -525,6 +538,7 @@ UILoseGame(void)
 {
     cmp_ui("UILoseGame");
     Pause();
+    Kick();
 }
 
 void
