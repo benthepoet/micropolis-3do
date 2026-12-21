@@ -211,7 +211,9 @@ run_InitWillStuff(void)
 
     sim_start();
     screen_start();
-    cmp_sync();
+    /* Closes sim_start's sync: until the next one, the original's calls
+     * alone are setting up. */
+    cmp_check("start", 0, 0);
     for (i = 0; i < 128; i++) {
         old_game(i);
         /* The heads often show what they will show again: only the resets
