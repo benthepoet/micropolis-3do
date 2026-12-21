@@ -384,6 +384,115 @@ ClockNow(long *sec, long *usec)
  * sounds, so nothing below is reached. A game that calls the core's
  * sim_init and InitWillStuff must do what core/platform_api.h says. */
 void
+UIPlayNewCity(void)
+{
+}
+
+void
+UIReallyStartGame(void)
+{
+}
+
+void
+UIStartLoad(void)
+{
+}
+
+void
+UIDidLoadScenario(void)
+{
+}
+
+void
+UIDidLoadCity(void)
+{
+}
+
+void
+UISaveCityAs(void)
+{
+}
+
+void
+UIDidSaveCity(void)
+{
+}
+
+void
+UIDidGenerateNewCity(void)
+{
+}
+
+void
+UIStartScenario(int scenario)
+{
+    (void)scenario;
+}
+
+void
+UIDidntLoadCity(const char *msg)
+{
+    (void)msg;
+}
+
+void
+UIDidntSaveCity(const char *msg)
+{
+    (void)msg;
+}
+
+/* The preview reads its city itself: no file ever opens. */
+char *ResourceDir;
+
+void *
+FileOpen(const char *name, const char *mode)
+{
+    (void)name;
+    (void)mode;
+    return NULL;
+}
+
+int
+FileClose(void *f)
+{
+    (void)f;
+    return 0;
+}
+
+long
+FileSize(void *f)
+{
+    (void)f;
+    return 0;
+}
+
+int
+FileRead(void *buf, int size, int len, void *f)
+{
+    (void)buf;
+    (void)size;
+    (void)len;
+    (void)f;
+    return 0;
+}
+
+int
+FileWrite(const void *buf, int size, int len, void *f)
+{
+    (void)buf;
+    (void)size;
+    (void)len;
+    (void)f;
+    return 0;
+}
+
+const char *
+FileError(void)
+{
+    return "";
+}
+
+void
 UIShutDownSound(void)
 {
 }

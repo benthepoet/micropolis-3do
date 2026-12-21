@@ -678,7 +678,10 @@ extern int sim_delay;
 extern int sim_loops;
 extern int heat_steps;
 extern SimTime start_time, now_time, beat_time;
+extern char *CityFileName;
+extern int Startup;
 extern int StartupGameLevel;
+extern char *StartupName;
 extern int TilesAnimated;
 extern int sim_skips;
 extern int sim_skip;
@@ -935,6 +938,8 @@ extern int LakeLevel;
 extern int CurveLevel;
 extern int CreateIsland;
 int ERand(short limit);
+void GenerateNewCity(void);
+void GenerateSomeCity(int r);
 void GenerateMap(int r);
 void ClearMap(void);
 void ClearUnnatural(void);
@@ -1045,6 +1050,28 @@ void DoStopSound(char *id);
 /* w_keys.c */
 void ResetLastKeys(void);
 
+/* s_fileio.c */
+void _swap_shorts(short *buf, int len);
+void _swap_longs(long *buf, int len);
+void _half_swap_longs(long *buf, int len);
+int _load_short(short *buf, int len, void *f);
+int _load_long(long *buf, int len, void *f);
+int _save_short(short *buf, int len, void *f);
+int _save_long(long *buf, int len, void *f);
+int _load_file(char *filename, char *dir);
+int loadFile(char *filename);
+int saveFile(char *filename);
+void LoadScenario(short s);
+void DidLoadScenario(void);
+int LoadCity(char *filename);
+void DidLoadCity(void);
+void DidntLoadCity(char *msg);
+void SaveCity(void);
+void DoSaveCityAs(void);
+void DidSaveCity(void);
+void DidntSaveCity(char *msg);
+void SaveCityAs(char *filename);
+
 /* s_init.c */
 void InitWillStuff(void);
 void ResetMapState(void);
@@ -1052,6 +1079,11 @@ void ResetEditorState(void);
 
 /* w_stubs.c */
 void InitGame(void);
+void GameStarted(void);
+void DoPlayNewCity(void);
+void DoReallyStartGame(void);
+void DoStartLoad(void);
+void DoStartScenario(int scenario);
 
 /* w_tool.c */
 extern int OverRide;

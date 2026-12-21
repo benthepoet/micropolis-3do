@@ -11,7 +11,7 @@ extern void initMapArrays(void);
  * column, in big-endian 16-bit words. */
 #define MAP_OFFSET 3120L
 
-static const char *const cities[] = {
+const char *const state_cities[] = {
     "about.cty",
     "badnews.cty",
     "bluebird.cty",
@@ -37,7 +37,7 @@ static const char *const cities[] = {
     "wetcity.cty",
     "yokohama.cty"
 };
-typedef char check_cities[sizeof cities / sizeof cities[0] == CITIES ? 1 : -1];
+typedef char check_cities[sizeof state_cities / sizeof state_cities[0] == CITIES ? 1 : -1];
 
 int
 state_random(int low, int high)
@@ -129,7 +129,7 @@ state_set(int k)
     int x, y, how = k % 3;
 
     if (k < CITIES)
-        load_city(cities[k]);
+        load_city(state_cities[k]);
     else
         for (x = 0; x < WORLD_X; x++)
             for (y = 0; y < WORLD_Y; y++)

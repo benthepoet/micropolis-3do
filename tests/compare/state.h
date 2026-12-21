@@ -28,6 +28,8 @@ extern unsigned long ref_rand__next;
 #define CITIES 24
 #define STATES (CITIES + 40)
 
+extern const char *const state_cities[];        /* their files' names */
+
 /* Both sides get their memory. Once a case, before state_set. */
 void state_start(void);
 
@@ -110,6 +112,10 @@ void screen_views(void);
 void screen_attach(int editors, int maps);
 void screen_detach(void);
 void screen_same(long a, long b);
+
+/* State k's map, and everything a start sets, holding something else
+ * (start.c). */
+void old_game(int k);
 
 /* The jobs waiting in the original's idle queue against the port's: how
  * many, and nothing else is there but the drawing of views. Then both are

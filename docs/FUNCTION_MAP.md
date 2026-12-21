@@ -305,11 +305,11 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `DoNewMap` | w_map.c:335 | core |  |  |
 | [x] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
 | [x] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
-| [ ] | `GameStarted` | w_stubs.c:120 | split | `ClockNow` |  |
-| [ ] | `DoPlayNewCity` | w_stubs.c:153 | split | `UIPlayNewCity` |  |
-| [ ] | `DoReallyStartGame` | w_stubs.c:159 | split | `UIReallyStartGame` |  |
-| [ ] | `DoStartLoad` | w_stubs.c:165 | split | `UIStartLoad` |  |
-| [ ] | `DoStartScenario` | w_stubs.c:171 | split | `UIStartScenario` |  |
+| [x] | `GameStarted` | w_stubs.c:120 | split | `ClockNow` |  |
+| [x] | `DoPlayNewCity` | w_stubs.c:153 | split | `UIPlayNewCity` |  |
+| [x] | `DoReallyStartGame` | w_stubs.c:159 | split | `UIReallyStartGame` |  |
+| [x] | `DoStartLoad` | w_stubs.c:165 | split | `UIStartLoad` |  |
+| [x] | `DoStartScenario` | w_stubs.c:171 | split | `UIStartScenario` |  |
 | [x] | `InitGame` | w_stubs.c:186 | core |  |  |
 | [x] | `MicropolisTimerProc` | w_tk.c:581 | core |  |  |
 | [x] | `ReallyStartMicropolisTimer` | w_tk.c:600 | split | `ClockTimer` | the 50 ms rest applies whenever a display exists |
@@ -630,8 +630,8 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `GenerateNewCity` | s_gen.c:82 | core |  |  |
-| [ ] | `GenerateSomeCity` | s_gen.c:88 | split | `MemFree`, `ClockNow`, `UIDidGenerateNewCity` |  |
+| [x] | `GenerateNewCity` | s_gen.c:82 | core |  |  |
+| [x] | `GenerateSomeCity` | s_gen.c:88 | split | `MemFree`, `ClockNow`, `UIDidGenerateNewCity` |  |
 | [x] | `ERand` | s_gen.c:115 | core |  |  |
 | [x] | `GenerateMap` | s_gen.c:127 | core |  |  |
 | [x] | `ClearMap` | s_gen.c:157 | core |  |  |
@@ -658,26 +658,26 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `_swap_shorts` | s_fileio.c:72 | core |  |  |
-| [ ] | `_swap_longs` | s_fileio.c:86 | core |  |  |
-| [ ] | `_half_swap_longs` | s_fileio.c:105 | core |  |  |
-| [ ] | `_load_short` | s_fileio.c:123 | split | `FileRead` |  |
-| [ ] | `_load_long` | s_fileio.c:135 | split | `FileRead` | never called |
-| [ ] | `_save_short` | s_fileio.c:147 | split | `FileWrite` |  |
-| [ ] | `_save_long` | s_fileio.c:162 | split | `FileWrite` | never called |
-| [ ] | `_load_file` | s_fileio.c:178 | split | `FileOpen`, `FileSize`, `FileClose` |  |
-| [ ] | `loadFile` | s_fileio.c:239 | core |  |  |
-| [ ] | `saveFile` | s_fileio.c:311 | split | `FileOpen`, `FileClose` |  |
-| [ ] | `LoadScenario` | s_fileio.c:377 | split | `MemFree`, `ClockNow` |  |
-| [ ] | `DidLoadScenario` | s_fileio.c:472 | split | `UIDidLoadScenario` |  |
-| [ ] | `LoadCity` | s_fileio.c:478 | split | `MemFree`, `MemAlloc`, `ClockNow`, `FileError` |  |
-| [ ] | `DidLoadCity` | s_fileio.c:518 | split | `UIDidLoadCity` |  |
-| [ ] | `DidntLoadCity` | s_fileio.c:524 | split | `UIDidntLoadCity` |  |
-| [ ] | `SaveCity` | s_fileio.c:532 | split | `FileError` |  |
-| [ ] | `DoSaveCityAs` | s_fileio.c:551 | split | `UISaveCityAs` |  |
-| [ ] | `DidSaveCity` | s_fileio.c:557 | split | `UIDidSaveCity` |  |
-| [ ] | `DidntSaveCity` | s_fileio.c:563 | split | `UIDidntSaveCity` |  |
-| [ ] | `SaveCityAs` | s_fileio.c:571 | split | `MemFree`, `MemAlloc`, `FileError` |  |
+| [x] | `_swap_shorts` | s_fileio.c:72 | core |  |  |
+| [x] | `_swap_longs` | s_fileio.c:86 | core |  |  |
+| [x] | `_half_swap_longs` | s_fileio.c:105 | core |  |  |
+| [x] | `_load_short` | s_fileio.c:123 | split | `FileRead` |  |
+| [x] | `_load_long` | s_fileio.c:135 | split | `FileRead` | never called |
+| [x] | `_save_short` | s_fileio.c:147 | split | `FileWrite` |  |
+| [x] | `_save_long` | s_fileio.c:162 | split | `FileWrite` | never called |
+| [x] | `_load_file` | s_fileio.c:178 | split | `FileOpen`, `FileSize`, `FileClose` |  |
+| [x] | `loadFile` | s_fileio.c:239 | core |  |  |
+| [x] | `saveFile` | s_fileio.c:311 | split | `FileOpen`, `FileClose` |  |
+| [x] | `LoadScenario` | s_fileio.c:377 | split | `MemFree`, `ClockNow` |  |
+| [x] | `DidLoadScenario` | s_fileio.c:472 | split | `UIDidLoadScenario` |  |
+| [x] | `LoadCity` | s_fileio.c:478 | split | `MemFree`, `MemAlloc`, `ClockNow`, `FileError` |  |
+| [x] | `DidLoadCity` | s_fileio.c:518 | split | `UIDidLoadCity` |  |
+| [x] | `DidntLoadCity` | s_fileio.c:524 | split | `UIDidntLoadCity` |  |
+| [x] | `SaveCity` | s_fileio.c:532 | split | `FileError` |  |
+| [x] | `DoSaveCityAs` | s_fileio.c:551 | split | `UISaveCityAs` |  |
+| [x] | `DidSaveCity` | s_fileio.c:557 | split | `UIDidSaveCity` |  |
+| [x] | `DidntSaveCity` | s_fileio.c:563 | split | `UIDidntSaveCity` |  |
+| [x] | `SaveCityAs` | s_fileio.c:571 | split | `MemFree`, `MemAlloc`, `FileError` |  |
 
 ### Display state the simulation keeps (heads, options, redraw flags)
 

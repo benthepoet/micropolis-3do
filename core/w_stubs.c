@@ -135,3 +135,72 @@ InitGame(void)
   sim_skips = sim_skip = sim_paused = sim_paused_speed = heat_steps = 0;
   setSpeed(0);
 }
+
+
+/* from w_stubs.c: GameStarted */
+/* Split: gettimeofday is ClockNow. */
+void
+GameStarted(void)
+{
+  InvalidateMaps();
+  InvalidateEditors();
+  ClockNow(&start_time.tv_sec, &start_time.tv_usec);
+
+  switch (Startup) {
+  case -2: /* Load a city */
+    if (LoadCity(StartupName)) {
+      DoStartLoad();
+      StartupName = NULL;
+      break;
+    }
+    StartupName = NULL;
+    /* fall through */
+  case -1:
+    if (StartupName != NULL) {
+      setCityName(StartupName);
+      StartupName = NULL;
+    } else {
+      setCityName("NowHere");
+    }
+    DoPlayNewCity();
+    break;
+  case 0:
+    DoReallyStartGame();
+    break;
+  default: /* scenario number */
+    DoStartScenario(Startup);
+    break;
+  }
+}
+
+
+/* from w_stubs.c: DoPlayNewCity */
+void
+DoPlayNewCity(void)
+{
+  UIPlayNewCity();
+}
+
+
+/* from w_stubs.c: DoReallyStartGame */
+void
+DoReallyStartGame(void)
+{
+  UIReallyStartGame();
+}
+
+
+/* from w_stubs.c: DoStartLoad */
+void
+DoStartLoad(void)
+{
+  UIStartLoad();
+}
+
+
+/* from w_stubs.c: DoStartScenario */
+void
+DoStartScenario(int scenario)
+{
+  UIStartScenario(scenario);
+}
