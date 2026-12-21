@@ -40,6 +40,13 @@ Static variables become visible as `file__name`, so `next` in `rand.c` is
 file must have the original's name. A second static of the same name in one
 file is `file__name_2`.
 
+The original's static functions become visible as `ref_name`, such as
+`ref_DelayedUpdate`. The port's copy drops the word `static`: the platform
+calls some of them (the timer's), and the cases must be able to call all of
+them. A function left static in the port has no name a case can link to,
+and the compiler may fold it into its callers, where nothing would show
+that no case tests it. Review checks that none is left.
+
 ## Memory and pointers
 
 The simulation's `malloc`, `calloc` and `free` go to two areas of the
@@ -119,8 +126,6 @@ function its case. `compare Rand` runs the cases of one function.
 
 ## Not yet
 
-- **Static functions.** The original's `s_fileio.c` and `w_tk.c` have some.
-  They come before the file-loading group.
 - **Results that aren't integers.** `cmp_result` takes a `long`. The first
   group with a function that returns a `float` adds a comparison of its bits.
 - **Recorded states** from scenario runs, beside the made-up ones.
@@ -148,6 +153,6 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number, map memory, sprite list, sound and string table functions,
-compiled again by clang `-O2`, as the port. They must match, and fifty-two planted
-mistakes, six of them in the engine itself, must each be caught. Tier 1 runs
-it.
+and one static function of `s_fileio.c`, compiled again by clang `-O2`, as
+the port. They must match, and fifty-five planted mistakes, six of them in
+the engine itself, must each be caught. Tier 1 runs it.
