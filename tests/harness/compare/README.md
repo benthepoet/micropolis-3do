@@ -43,9 +43,7 @@ file is `file__name_2`.
 The original's static functions become visible as `ref_name`, such as
 `ref_DelayedUpdate`. The port's copy drops the word `static`: the platform
 calls some of them (the timer's), and the cases must be able to call all of
-them. A function left static in the port has no name a case can link to,
-and the compiler may fold it into its callers, where nothing would show
-that no case tests it. Review checks that none is left.
+them. A function left static in the port stops the build at the link.
 
 ## Memory and pointers
 
