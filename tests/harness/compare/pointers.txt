@@ -53,6 +53,8 @@ block Sim 44 4 12 20 28 36 40
 block StringTable 16 8 12
 # headers/mac.h: buf, next
 block Resource 20 0 16
+# headers/view.h: next, points (w_x.c's chalk lines)
+block Ink 52 0 24
 
 # Allocated blocks with an address in every word: array, a name, then each
 # size such a block has. GetIndString's list of lines is four bytes for each
