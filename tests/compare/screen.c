@@ -155,6 +155,8 @@ screen_start(void)
     cmp_view2_name = paths[1];
     cmp_map_name[0] = paths[2];
     cmp_map_name[1] = paths[3];
+    memset(cmp_pending, 0, sizeof cmp_pending);
+    cmp_draw_disorder = 0;
     ref_tk_events__idle_count = cmp_idle_count = 0;
 }
 
