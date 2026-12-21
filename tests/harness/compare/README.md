@@ -75,6 +75,11 @@ A global whose every word is the address of constant text, such as
 `dateStr`'s month names, is listed as `text`. Each side has its own copy of
 the text, so its words are compared by the text they point to: both null,
 or the same text. `cmp_sync` leaves the port's own addresses there.
+`CityName` is one too, though a loaded city's name is in allocated memory. A
+word that points there is translated and compared by place, as above.
+
+A name in allocated memory is a block like any other. A case must not use a
+name whose size, with its final zero, is one of a listed block's.
 
 Memory one side allocates to set up a case, such as a file the platform has
 read, the other side must allocate too, in the same order. The original's

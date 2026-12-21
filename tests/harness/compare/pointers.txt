@@ -42,6 +42,8 @@ FreeSprites
 # w_resrc.c: the string tables, and the files they were read from
 StringTables
 Resources
+# sim.c: the name of the city's file
+CityFileName
 
 # Allocated blocks that hold addresses: block, a name, the block's size, then
 # the byte each address starts at. Every block of that size counts as one.
@@ -63,10 +65,14 @@ array strings 652 1080 5488 728
 
 # Globals whose every word is the address of constant text: text, the
 # name. Each side has its own copy of the text, so they are compared by it,
-# and cmp_sync leaves the port's own addresses (README.md).
+# and cmp_sync leaves the port's own addresses (README.md). A word that
+# points to allocated memory is translated and compared as above.
 # w_update.c: the months' names
 text dateStr
 # w_eval.c: the city classes, the game levels and the problems
 text cityClassStr
 text cityLevelStr
 text probStr
+# w_stubs.c: the city's name, constant text for a scenario, allocated when a
+# city is loaded
+text CityName
