@@ -157,7 +157,12 @@ DoPendTool(const void *view, int tool, int x, int y)
     (void)y;
 }
 
-/* As ViewToPixelCoords, for a view that shows the whole map. */
+/* As ViewToPixelCoords, for a view that shows the whole map. The tools
+ * screen must add the original's other clamps (w_x.c:133-145): to the
+ * tiles the view shows (tile_x, tile_y, tile_width, tile_height), and to
+ * tool_x_const and tool_y_const when they are not -1. InkAdd below also
+ * leaves out AddInk's redraw of the views a line crosses, which is
+ * drawing. */
 void
 ViewPixel(const void *view, int x, int y, int *outx, int *outy)
 {
