@@ -56,9 +56,16 @@ try() {
     sed -n '/^ResourceSize(/,/^}/p' $S/sim/w_resrc.c
     sed -n '/^GetIndString(/,/^}/p' $S/sim/w_resrc.c
   } > "$d/w_resrc.c"
+  # A static function. The port drops the word static.
+  { echo '#include "sim.h"'
+    sed -n '/^#define NOOP_ON_BE/p' $S/sim/s_fileio.c
+    echo 'void'
+    sed -n '/^_half_swap_longs(/,/^}/p' $S/sim/s_fileio.c
+  } > "$d/s_fileio.c"
   cp tests/compare/rand.c tests/compare/alloc.c \
     tests/harness/compare/selftest_ui.c tests/harness/compare/selftest_sprite.c \
-    tests/harness/compare/selftest_string.c "$d/cases/"
+    tests/harness/compare/selftest_string.c \
+    tests/harness/compare/selftest_static.c "$d/cases/"
   cp tests/harness/compare/pointers.txt tests/harness/compare/compare.c "$d/"
   { echo '#include "sim.h"'
     sed -n '/^#define RANDOM_RANGE/,/^RandomlySeedRand/p' $S/sim/s_sim.c |
@@ -72,20 +79,23 @@ try() {
   fi
   # Without builtins clang -O2 keeps GetIndString's strcpy of a string
   # constant a call, and gives the constant no symbol of its own.
-  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound w_resrc; do
+  for f in rand s_sim s_alloc w_stubs w_x w_sprite w_sound w_resrc s_fileio; do
     clang $PIN -O2 -std=gnu89 -DIS_LINUX -DNO_AIRCRASH -w -Wno-return-type \
       $(test $f = w_resrc && echo -fno-builtin) \
       -I$S/sim/headers -I$S/tcl -I$S/tclx/src -I$S/tk -c "$d/$f.c" -o "$d/$f.o"
   done
-  for f in rand alloc selftest_sprite selftest_ui selftest_string; do
+  for f in rand alloc selftest_sprite selftest_ui selftest_string \
+      selftest_static; do
     $C89 -Wno-unused-function -c "$d/cases/$f.c" -o "$d/cases/$f.o"
   done
   $C89 -c "$d/compare.c" -o "$d/compare.o"
   CMP_POINTERS="$d/pointers.txt" python3 tests/harness/compare/build.py build/ref-gcc-O0 "$d/compare" \
     "$d/rand.o" "$d/s_sim.o" "$d/s_alloc.o" "$d/w_stubs.o" \
-    "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" "$d/w_resrc.o" -- \
+    "$d/w_x.o" "$d/w_sprite.o" "$d/w_sound.o" "$d/w_resrc.o" \
+    "$d/s_fileio.o" -- \
     "$d/cases/rand.o" "$d/cases/alloc.o" "$d/cases/selftest_sprite.o" \
-    "$d/cases/selftest_ui.o" "$d/cases/selftest_string.o" -- "$d/compare.o" \
+    "$d/cases/selftest_ui.o" "$d/cases/selftest_string.o" \
+    "$d/cases/selftest_static.o" -- "$d/compare.o" \
     > "$d/log" 2>&1 && "$d/compare" $4 >> "$d/log" 2>&1
 }
 # caught NAME SED FILE MESSAGE [FUNCTION]: the mistake must fail, with this message.
@@ -209,4 +219,11 @@ caught text-differs 's/"Jan"/"Jam"/' w_stubs.c \
   'initial values.*dateStr\[0\] is different text'
 caught text-null 's/"Dec"/0/' w_stubs.c \
   'initial values.*dateStr\[11\] is null on one side only'
+# A static function of the original's.
+caught static-differs 's/<< 16/<< 15/' s_fileio.c \
+  '^_half_swap_longs, swapped .*original returns' _half_swap_longs
+caught static-no-case '/"_half_swap_longs", run/d' cases/selftest_static.c \
+  '_half_swap_longs: ported, but no case tests it'
+caught static-left 's/^void$/static void/' s_fileio.c \
+  'undefined reference to .cmp_count__half_swap_longs\|undefined reference to ._half_swap_longs'
 echo "selftest: OK"

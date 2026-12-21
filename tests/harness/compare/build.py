@@ -68,6 +68,11 @@ def statics(obj):
     return names
 
 
+def static_functions(obj):
+    """The file's static functions, by name."""
+    return [name for name, kind, _ in symbols(obj) if kind == 't']
+
+
 def convert(obj, new, rename, globalize):
     # Two steps: objcopy matches --globalize-symbols by the old name. It
     # rejects an empty list file.
@@ -111,11 +116,23 @@ def main():
     # The reference build already renamed rand.c's static `next`.
     prefix['ref_rand_next'] = 'ref_rand__next'
 
+    # The original's static functions are made visible too, as ref_name. The
+    # port drops the word static, so its function has the plain name. The
+    # new name is given only in the function's own file: elsewhere the same
+    # name could be a C library function's.
+    ref_functions = set(prefix)
     ref_globals, linked = {}, []
     for obj in sim + rest:
         names = statics(obj) if obj != rest[0] else {}
         rename = dict(prefix)
         rename.update({a: 'ref_' + b for a, b in names.items()})
+        if obj in sim:
+            for name in static_functions(obj):
+                if name in ref_functions:
+                    sys.exit(f'compare: {name}: two functions of the '
+                             'original have this name')
+                ref_functions.add(name)
+                names[name] = rename[name] = 'ref_' + name
         if obj in sim:
             rename.update({a: 'cmp_ref_' + a for a in HEAP + (UI,)})
         new = f'{work}/ref_{stem(obj)}.o'
@@ -199,7 +216,7 @@ def main():
     # counter, so the engine knows that a case really calls both.
     counted = {}
     for name in functions:
-        if name not in prefix:
+        if name not in ref_functions:
             sys.exit(f'compare: {name}: the original has no such function')
         counted[name] = 'cmp_count_' + name
         counted['ref_' + name] = 'cmp_count_ref_' + name
