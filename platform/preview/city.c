@@ -137,6 +137,114 @@ UISetToolState(const void *view, int state)
     (void)state;
 }
 
+/* The preview has no tools: these are never reached, but the rest of
+ * w_tool.c needs them to link. They do the original's work, so they can
+ * stay when the tools arrive. */
+void
+UIMakeSoundOn(const void *view, const char *channel, const char *id)
+{
+    (void)view;
+    (void)channel;
+    (void)id;
+}
+
+void
+DoPendTool(const void *view, int tool, int x, int y)
+{
+    (void)view;
+    (void)tool;
+    (void)x;
+    (void)y;
+}
+
+/* As ViewToPixelCoords, for a view that shows the whole map. */
+void
+ViewPixel(const void *view, int x, int y, int *outx, int *outy)
+{
+    const SimView *v = (const SimView *)view;
+
+    x = v->pan_x - ((v->w_width >> 1) - x);
+    y = v->pan_y - ((v->w_height >> 1) - y);
+    if (x < 0) x = 0;
+    if (x >= (WORLD_X << 4)) x = (WORLD_X << 4) - 1;
+    if (y < 0) y = 0;
+    if (y >= (WORLD_Y << 4)) y = (WORLD_Y << 4) - 1;
+    *outx = x;
+    *outy = y;
+}
+
+void
+ViewRedraw(const void *view)
+{
+    (void)view;
+}
+
+/* The original's NewInk, StartInk, AddInk and FreeInk (w_x.c). Where
+ * AddInk calls realloc, a line grows by a new block and a copy. */
+static Ink *old_ink;
+
+Ink *
+InkStart(int x, int y)
+{
+    Ink *ink;
+
+    if (old_ink) {
+        ink = old_ink;
+        old_ink = old_ink->next;
+    } else {
+        ink = (Ink *)MemAlloc(sizeof(Ink));
+        ink->maxlength = 32;
+        ink->points = (XPoint *)MemAlloc(32 * sizeof(XPoint));
+    }
+    ink->color = COLOR_WHITE;
+    ink->next = NULL;
+    ink->length = 1;
+    ink->left = ink->right = ink->last_x = x;
+    ink->top = ink->bottom = ink->last_y = y;
+    ink->points[0].x = (short)x;
+    ink->points[0].y = (short)y;
+    return ink;
+}
+
+void
+InkAdd(Ink *ink, int x, int y)
+{
+    int dx = x - ink->last_x;
+    int dy = y - ink->last_y;
+
+    if ((dx != 0) || (dy != 0)) {
+        if (ink->length >= ink->maxlength) {
+            XPoint *points = (XPoint *)MemAlloc((ink->maxlength + 32) *
+                                                (int)sizeof(XPoint));
+
+            memcpy(points, ink->points, ink->length * sizeof(XPoint));
+            MemFree(ink->points);
+            ink->points = points;
+            ink->maxlength += 32;
+        }
+        ink->points[ink->length].x = (short)dx;
+        ink->points[ink->length].y = (short)dy;
+        ink->length++;
+        if (x < ink->left)
+            ink->left = x;
+        if (x > ink->right)
+            ink->right = x;
+        if (y < ink->top)
+            ink->top = y;
+        if (y > ink->bottom)
+            ink->bottom = y;
+        ink->last_x = x;
+        ink->last_y = y;
+    }
+}
+
+void
+InkErase(Ink *ink)
+{
+    ink->next = old_ink;
+    old_ink = ink;
+}
+
 void
 DrawGraphs(void)
 {

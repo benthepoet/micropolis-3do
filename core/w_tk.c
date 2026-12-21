@@ -153,3 +153,18 @@ DoEarthQuake(void)
   ClockTimer(earthquake_delay * 1000L, CLOCK_STOP_EARTHQUAKE);
   earthquake_timer_set = 1;
 }
+
+
+/* from w_tk.c: InvalidateEditors */
+void
+InvalidateEditors(void)
+{
+  SimView *view;
+
+  for (view = sim->editor; view != NULL; view = view->next) {
+    view->invalid = 1;
+    view->skip = 0;
+    ViewRedraw(view);
+  }
+  sim_skip = 0;
+}

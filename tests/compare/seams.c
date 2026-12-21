@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "compare.h"
+#include "../../core/sim.h"
+#include "../../core/platform_api.h"
 
 extern void *cmp_port_malloc(unsigned int n);
 extern void *cmp_port_calloc(unsigned int n, unsigned int size);
@@ -143,14 +145,26 @@ UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
  * Any other view is "?". */
 const void *cmp_view;
 const char *cmp_view_name;
+/* A second editor, for the cases that have two. */
+const void *cmp_view2;
+const char *cmp_view2_name;
+
+static const char *
+view_name(const void *view)
+{
+    if (view != NULL && view == cmp_view)
+        return cmp_view_name;
+    if (view != NULL && view == cmp_view2)
+        return cmp_view2_name;
+    return "?";
+}
 
 void
 UIDidTool(const char *name, const void *view, int x, int y)
 {
     char text[256];
 
-    sprintf(text, "UIDidTool%s %s %d %d", name,
-            view != NULL && view == cmp_view ? cmp_view_name : "?", x, y);
+    sprintf(text, "UIDidTool%s %s %d %d", name, view_name(view), x, y);
     cmp_ui(text);
 }
 
@@ -170,9 +184,140 @@ UISetToolState(const void *view, int state)
 {
     char text[256];
 
-    sprintf(text, "UISetToolState %s %d",
-            view != NULL && view == cmp_view ? cmp_view_name : "?", state);
+    sprintf(text, "UISetToolState %s %d", view_name(view), state);
     cmp_ui(text);
+}
+
+void
+UIMakeSoundOn(const void *view, const char *channel, const char *id)
+{
+    char text[256];
+
+    sprintf(text, "UIMakeSoundOn %s \"%s\" \"%s\"", view_name(view), channel,
+            id);
+    cmp_ui(text);
+}
+
+void
+DoPendTool(const void *view, int tool, int x, int y)
+{
+    char text[256];
+
+    sprintf(text, "DoPendTool %s %d %d %d", view_name(view), tool, x, y);
+    cmp_ui(text);
+}
+
+/* The original's ViewToPixelCoords, for a view that shows the whole map
+ * and has no tool_x_const or tool_y_const (-1): the cases give the
+ * original's view those. */
+void
+ViewPixel(const void *view, int x, int y, int *outx, int *outy)
+{
+    const SimView *v = (const SimView *)view;
+
+    x = v->pan_x - ((v->w_width >> 1) - x);
+    y = v->pan_y - ((v->w_height >> 1) - y);
+    if (x < 0) x = 0;
+    if (x >= (WORLD_X << 4)) x = (WORLD_X << 4) - 1;
+    if (y < 0) y = 0;
+    if (y >= (WORLD_Y << 4)) y = (WORLD_Y << 4) - 1;
+    *outx = x;
+    *outy = y;
+}
+
+/* The cases mark the original's views as already waiting to be drawn, so
+ * its EventuallyRedrawView queues nothing either. */
+void
+ViewRedraw(const void *view)
+{
+    (void)view;
+}
+
+/* The original's NewInk, StartInk, AddInk and FreeInk (w_x.c), with the
+ * same allocations in the port's area: the line, then 32 points. A line
+ * longer than that makes the original call realloc, outside the engine's
+ * memory, so the cases stay shorter and this stops. Reusing freed lines
+ * is the platform's own (OldInk is a platform global), so the cases empty
+ * the original's free list after every call (cmp_ink_forget, this one's):
+ * a new line is always a new block. Within a call, FreeInk links each line
+ * it frees to the one before. */
+static Ink *freed;
+
+void
+cmp_ink_forget(void)
+{
+    freed = NULL;
+}
+
+Ink *
+InkStart(int x, int y)
+{
+    Ink *ink;
+
+    ink = (Ink *)MemAlloc(sizeof(Ink));
+    ink->maxlength = 32;
+    ink->points = (XPoint *)MemAlloc(32 * sizeof(XPoint));
+    ink->length = 0;
+    ink->color = COLOR_WHITE;
+    ink->next = freed;
+    freed = ink;
+    ink->left = ink->right = ink->top = ink->bottom =
+        ink->last_x = ink->last_y = -1;
+    ink->length = 1;
+    ink->left = ink->right = ink->last_x = ink->points[0].x = (short)x;
+    ink->top = ink->bottom = ink->last_y = ink->points[0].y = (short)y;
+    return ink;
+}
+
+void
+InkAdd(Ink *ink, int x, int y)
+{
+    int dx = x - ink->last_x;
+    int dy = y - ink->last_y;
+
+    if ((dx != 0) || (dy != 0)) {
+        int left, right, top, bottom;
+        SimView *view;
+
+        if (ink->length >= ink->maxlength) {
+            fprintf(stderr, "InkAdd: a chalk line of over 32 points\n");
+            abort();
+        }
+        ink->points[ink->length].x = (short)dx;
+        ink->points[ink->length].y = (short)dy;
+        ink->length++;
+        if (x < ink->left)
+            ink->left = x;
+        if (x > ink->right)
+            ink->right = x;
+        if (y < ink->top)
+            ink->top = y;
+        if (y > ink->bottom)
+            ink->bottom = y;
+        if (ink->last_x < x) { left = ink->last_x; right = x; }
+        else { left = x; right = ink->last_x; }
+        if (ink->last_y < y) { top = ink->last_y; bottom = y; }
+        else { top = y; bottom = ink->last_y; }
+        left -= 5; right += 5; top -= 5; bottom += 5;
+        for (view = sim->editor; view != NULL; view = view->next) {
+            int vleft, vtop;
+
+            if ((right >= (vleft = view->pan_x - (view->w_width / 2))) &&
+                (left <= vleft + view->w_width) &&
+                (bottom >= (vtop = view->pan_y - (view->w_height / 2))) &&
+                (top <= vtop + view->w_height))
+                view->overlay_mode = 0;
+        }
+        ink->last_x = x;
+        ink->last_y = y;
+    }
+}
+
+void
+InkErase(Ink *ink)
+{
+    ink->next = freed;
+    freed = ink;
 }
 
 /* The original's doAllGraphs isn't a UI call: it only fills the graphs'

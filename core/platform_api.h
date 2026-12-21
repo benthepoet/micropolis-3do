@@ -128,6 +128,38 @@ void UIShowZoneStatus(const char *str, const char *s0, const char *s1,
  * SimView, which the platform names. */
 void UISetToolState(const void *view, int state);
 
+/* UIMakeSoundOn <view> "channel" "id": a sound on a view, such as a tool's
+ * refusal. view is the core's SimView, which the platform names. */
+void UIMakeSoundOn(const void *view, const char *channel, const char *id);
+
+/* DoPendTool <view> tool x y: another player must vote on the tool
+ * (STUB_SPEC, section 7). Not reached with one player. */
+void DoPendTool(const void *view, int tool, int x, int y);
+
+/* The map pixel under the point x, y of the view, as the original's
+ * ViewToPixelCoords works it out: clamped to the map and to the tiles the
+ * view shows. Scripts record tools at this layer. */
+void ViewPixel(const void *view, int x, int y, int *outx, int *outy);
+
+/* The view must be drawn again soon (the original's EventuallyRedrawView).
+ * It changes no core state. */
+void ViewRedraw(const void *view);
+
+/* A new chalk line, from the platform's free list or a new block of
+ * MemAlloc's (the original's NewInk, then StartInk): next null, color
+ * white, length 1 with its first point at x, y, and left, right, top,
+ * bottom, last_x and last_y at x, y. A line taken from the free list
+ * keeps its other fields. The core then sets x, y and color. */
+struct Ink *InkStart(int x, int y);
+
+/* The original's AddInk: the line goes on to x, y, and the platform
+ * redraws the views it crosses. */
+void InkAdd(struct Ink *ink, int x, int y);
+
+/* The original's FreeInk: the line goes on the platform's free list, for
+ * InkStart to use again. The core has already unlinked it. */
+void InkErase(struct Ink *ink);
+
 /* UISetEvaluation {changed} {score} {problem0} .. {problem3} {votes0} ..
  * {votes3} {population} {delta} {assessed} {class} {level} {yes} {no}
  * {title}: the evaluation screen's eighteen texts, in that order. */
