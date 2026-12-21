@@ -578,8 +578,11 @@ run_DoSetMapState(void)
 
 /* A new view, over whatever its memory held. The original finds its
  * display in the list, then can't make a picture without X and says so on
- * stderr and in tkMustExit, both the process's own; everything the port
- * keeps is set by then. It is left as if it had. */
+ * stderr and in tkMustExit, both the process's own, which are put back.
+ * An editor's last steps are never reached: DoAdjustPan would set invalid
+ * to 1, overlay_mode to 0, and every map's skip and sim_skip to 0. The
+ * first two are set again or already so (DoNewEditor); the port leaves the
+ * rest out (core/platform_api.h, ViewInit). */
 extern void *ref_InitNewView(void *, char *, int, int, int);
 extern void *InitNewView(void *, char *, int, int, int);
 extern void *ref_XDisplays;

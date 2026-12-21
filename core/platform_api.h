@@ -155,7 +155,9 @@ void ViewRedrawCancel(const void *view);
 /* A view is new: show it (the original's FindXDisplay, IncRefDisplay,
  * GetPixmaps and DoResizeView). class is the original's Editor_Class or
  * Map_Class. The platform sets the view's w_width and w_height to w and
- * h, or to the size of its own screen. */
+ * h, or to the size of its own screen. For an editor the original also
+ * calls RedrawMaps here (DoAdjustPan), which sets sim_skip and the maps'
+ * skip to 0; at the start of the program they are 0 already. */
 void ViewInit(struct SimView *view, int class, int w, int h);
 
 /* DoUpdateEditor's and DoUpdateMap's drawing, once for each update of a
