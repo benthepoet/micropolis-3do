@@ -380,6 +380,44 @@ ClockNow(long *sec, long *usec)
     *usec = 0;
 }
 
+/* The preview starts a city its own way (will_stuff) and has no other
+ * sounds, so nothing below is reached. A game that calls the core's
+ * sim_init and InitWillStuff must do what core/platform_api.h says. */
+void
+UIShutDownSound(void)
+{
+}
+
+void
+UIStartSound(const char *channel, const char *id)
+{
+    (void)channel;
+    (void)id;
+}
+
+void
+UIStopSound(const char *id)
+{
+    (void)id;
+}
+
+void
+UISoundOff(void)
+{
+}
+
+void
+UINewGame(void)
+{
+    InitGame();
+    UpdateMaps();
+}
+
+void
+PlatformInit(void)
+{
+}
+
 /* The preview draws the city itself and never calls the core's screen
  * update (sim_update), so these have nothing to do. A game that does must
  * give them their jobs (core/platform_api.h). */

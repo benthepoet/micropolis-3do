@@ -19,13 +19,17 @@ extern int ref_Pause(void);
 extern void Pause(void);
 extern int ref_UpdateBudget(void), ref_UpdateBudgetWindow(void);
 extern void UpdateBudget(void), UpdateBudgetWindow(void);
+extern int ref_InitGame(void);
+extern void ref_UpdateMaps(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
  * monster's roar draws its speed, DropFireBombs drops the first bomb at
  * once (the other three come on the clock, which no case moves), and
  * losing a scenario pauses, and the budget screen pauses and brings its
  * figures up to date (section 3; remembering the funding is the
- * platform's own and changes nothing here). UIAutoGoto does nothing: the editor's own
+ * platform's own and changes nothing here). A new game
+ * runs InitGame and UpdateMaps; the chalk, the views' starting values and
+ * the idle jobs are left to the script suite. UIAutoGoto does nothing: the editor's own
  * auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
@@ -36,6 +40,10 @@ cmp_ui_effect(const char *text)
         ref_FireBomb();
     if (strcmp(text, "UILoseGame") == 0)
         ref_Pause();
+    if (strcmp(text, "UINewGame") == 0) {
+        ref_InitGame();
+        ref_UpdateMaps();
+    }
     if (strcmp(text, "UIShowBudgetAndWait") == 0) {
         ref_Pause();
         ref_UpdateBudget();
@@ -58,6 +66,52 @@ UIMakeSound(const char *channel, const char *id)
     cmp_ui(text);
     if (strstr(id, "[MonsterSpeed]"))
         Rand(40);
+}
+
+void
+UIShutDownSound(void)
+{
+    cmp_ui("UIShutDownSound");
+}
+
+void
+UIStartSound(const char *channel, const char *id)
+{
+    char text[256];
+
+    sprintf(text, "UIStartSound %s %s", channel, id);
+    cmp_ui(text);
+}
+
+void
+UIStopSound(const char *id)
+{
+    char text[256];
+
+    sprintf(text, "UIStopSound %s", id);
+    cmp_ui(text);
+}
+
+void
+UISoundOff(void)
+{
+    cmp_ui("UISoundOff");
+}
+
+void
+UINewGame(void)
+{
+    cmp_ui("UINewGame");
+    InitGame();
+    UpdateMaps();
+}
+
+int cmp_platform_inits;
+
+void
+PlatformInit(void)
+{
+    cmp_platform_inits++;
 }
 
 void

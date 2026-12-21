@@ -96,3 +96,42 @@ graphDoer(void)
     NewGraph = 0;
   }
 }
+
+
+/* from w_graph.c: InitGraphMax */
+/* comefrom: InitWillStuff */
+void
+InitGraphMax(void)
+{
+  register int x;
+
+  ResHisMax = 0;
+  ComHisMax = 0;
+  IndHisMax = 0;
+  for (x = 118; x >= 0; x--) {
+    if (ResHis[x] > ResHisMax) ResHisMax = ResHis[x];
+    if (ComHis[x] > ComHisMax) ComHisMax = ComHis[x];
+    if (IndHis[x] > IndHisMax) IndHisMax = IndHis[x];
+    if (ResHis[x] < 0) ResHis[x] = 0;
+    if (ComHis[x] < 0) ComHis[x] = 0;
+    if (IndHis[x] < 0) IndHis[x] = 0;
+  }
+  Graph10Max = ResHisMax;
+  if (ComHisMax > Graph10Max) Graph10Max = ComHisMax;
+  if (IndHisMax > Graph10Max) Graph10Max = IndHisMax;
+
+  Res2HisMax = 0;
+  Com2HisMax = 0;
+  Ind2HisMax = 0;
+  for (x = 238; x >= 120; x--) {
+    if (ResHis[x] > Res2HisMax) Res2HisMax = ResHis[x];
+    if (ComHis[x] > Com2HisMax) Com2HisMax = ComHis[x];
+    if (IndHis[x] > Ind2HisMax) Ind2HisMax = IndHis[x];
+    if (ResHis[x] < 0) ResHis[x] = 0;
+    if (ComHis[x] < 0) ComHis[x] = 0;
+    if (IndHis[x] < 0) IndHis[x] = 0;
+  }
+  Graph120Max = Res2HisMax;
+  if (Com2HisMax > Graph120Max) Graph120Max = Com2HisMax;
+  if (Ind2HisMax > Graph120Max) Graph120Max = Ind2HisMax;
+}

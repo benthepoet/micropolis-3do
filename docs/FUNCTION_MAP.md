@@ -278,9 +278,9 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `InitWillStuff` | s_init.c:69 | core |  |  |
-| [ ] | `ResetMapState` | s_init.c:134 | core |  |  |
-| [ ] | `ResetEditorState` | s_init.c:144 | core |  |  |
+| [x] | `InitWillStuff` | s_init.c:69 | core |  |  |
+| [x] | `ResetMapState` | s_init.c:134 | core |  |  |
+| [x] | `ResetEditorState` | s_init.c:144 | core |  |  |
 | [x] | `SimFrame` | s_sim.c:90 | core |  |  |
 | [x] | `Simulate` | s_sim.c:113 | core |  |  |
 | [x] | `DoSimInit` | s_sim.c:207 | split | `DrawGraphs` | the seam replaces doAllGraphs |
@@ -291,7 +291,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `ClearCensus` | s_sim.c:524 | core |  |  |
 | [x] | `TakeCensus` | s_sim.c:559 | core |  |  |
 | [x] | `Take2Census` | s_sim.c:611 | core |  |  |
-| [ ] | `sim_init` | sim.c:167 | split | `ClockNow`, `PlatformInit` | tkMustExit and signal_init are the process's business; the seam replaces initGraphs, setUpMapProcs, signal_init |
+| [x] | `sim_init` | sim.c:167 | split | `ClockNow`, `PlatformInit` | tkMustExit and signal_init are the process's business; the seam replaces initGraphs, setUpMapProcs, signal_init |
 | [x] | `sim_update` | sim.c:249 | split | `ClockNow` |  |
 | [x] | `sim_update_editors` | sim.c:270 | split | `ViewRedrawCancel` |  |
 | [x] | `sim_update_maps` | sim.c:288 | core |  |  |
@@ -301,7 +301,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `sim_loop` | sim.c:560 | core |  | without its heat_steps branch |
 | [x] | `DoNewEditor` | w_editor.c:831 | core |  |  |
 | [x] | `DoUpdateEditor` | w_editor.c:838 | split | `DrawEditor` | keeps the skip and visibility tests, animateTiles, and the shake: 2 x ShakeNow Rand(16) calls for every editor view that passes those tests, so the number of views is a simulation input; the seam replaces HandleAutoGoto, MemDrawBeegMapRect, WireDrawBeegMapRect, DrawOutside, DrawPending, DrawObjects, DrawOverlay, DrawCursor |
-| [ ] | `InitGraphMax` | w_graph.c:571 | core |  | also sets negative history values to 0 |
+| [x] | `InitGraphMax` | w_graph.c:571 | core |  | also sets negative history values to 0 |
 | [x] | `DoNewMap` | w_map.c:335 | core |  |  |
 | [x] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
 | [x] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
@@ -310,7 +310,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `DoReallyStartGame` | w_stubs.c:159 | split | `UIReallyStartGame` |  |
 | [ ] | `DoStartLoad` | w_stubs.c:165 | split | `UIStartLoad` |  |
 | [ ] | `DoStartScenario` | w_stubs.c:171 | split | `UIStartScenario` |  |
-| [ ] | `InitGame` | w_stubs.c:186 | core |  |  |
+| [x] | `InitGame` | w_stubs.c:186 | core |  |  |
 | [x] | `MicropolisTimerProc` | w_tk.c:581 | core |  |  |
 | [x] | `ReallyStartMicropolisTimer` | w_tk.c:600 | split | `ClockTimer` | the 50 ms rest applies whenever a display exists |
 | [x] | `StartMicropolisTimer` | w_tk.c:632 | split | `ClockIdle` |  |
@@ -330,7 +330,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `setAnyCityName` | w_util.c:226 | split | `UISetCityName` |  |
 | [x] | `SetYear` | w_util.c:236 | core |  |  |
 | [x] | `CurrentYear` | w_util.c:250 | core |  |  |
-| [ ] | `DoNewGame` | w_util.c:269 | split | `UINewGame` |  |
+| [x] | `DoNewGame` | w_util.c:269 | split | `UINewGame` |  |
 | [x] | `UpdateFlush` | w_x.c:151 | split | `ShowFrame` | counts sim_skip down |
 
 ### Map scan
@@ -712,20 +712,20 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [x] | `InitializeSound` | w_sound.c:72 | split | `UIInitializeSound` |  |
-| [ ] | `ShutDownSound` | w_sound.c:84 | split | `UIShutDownSound` | never called |
+| [x] | `ShutDownSound` | w_sound.c:84 | split | `UIShutDownSound` | never called |
 | [x] | `MakeSound` | w_sound.c:93 | split | `UIMakeSound` |  |
 | [x] | `MakeSoundOn` | w_sound.c:105 | split | `UIMakeSoundOn` |  |
-| [ ] | `StartBulldozer` | w_sound.c:118 | core |  |  |
-| [ ] | `StopBulldozer` | w_sound.c:129 | core |  |  |
-| [ ] | `SoundOff` | w_sound.c:138 | split | `UISoundOff` |  |
-| [ ] | `DoStartSound` | w_sound.c:146 | split | `UIStartSound` |  |
-| [ ] | `DoStopSound` | w_sound.c:155 | split | `UIStopSound` |  |
+| [x] | `StartBulldozer` | w_sound.c:118 | core |  |  |
+| [x] | `StopBulldozer` | w_sound.c:129 | core |  |  |
+| [x] | `SoundOff` | w_sound.c:138 | split | `UISoundOff` |  |
+| [x] | `DoStartSound` | w_sound.c:146 | split | `UIStartSound` |  |
+| [x] | `DoStopSound` | w_sound.c:155 | split | `UIStopSound` |  |
 
 ### Settings and commands from the interface
 
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | `ResetLastKeys` | w_keys.c:82 | core |  | clears PunishCnt, which is hashed |
+| [x] | `ResetLastKeys` | w_keys.c:82 | core |  | clears PunishCnt, which is hashed |
 | [x] | `SimCmdCreateIsland` | w_sim.c | split | `SetCreateIsland` |  |
 | [x] | `SimCmdCurveLevel` | w_sim.c | split | `SetCurveLevel` |  |
 | [x] | `SimCmdLakeLevel` | w_sim.c | split | `SetLakeLevel` |  |

@@ -301,3 +301,12 @@ DoSetMapState(SimView *view, short state)
 
   UISetMapState(view, state);
 }
+
+
+/* from w_util.c: DoNewGame */
+/* Split: Eval("UINewGame") is UINewGame. */
+void
+DoNewGame(void)
+{
+  UINewGame();
+}

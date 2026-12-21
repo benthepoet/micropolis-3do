@@ -677,7 +677,8 @@ extern Sim *sim;
 extern int sim_delay;
 extern int sim_loops;
 extern int heat_steps;
-extern SimTime now_time;
+extern SimTime start_time, now_time, beat_time;
+extern int StartupGameLevel;
 extern int TilesAnimated;
 extern int sim_skips;
 extern int sim_skip;
@@ -778,6 +779,7 @@ void UpdateGameLevel(void);
 void setCityName(char *name);
 void setAnyCityName(char *name);
 void SetYear(int year);
+void DoNewGame(void);
 void DoSetMapState(SimView *view, short state);
 int CurrentYear(void);
 void DoPopUpMessage(char *msg);
@@ -799,6 +801,7 @@ void DelayedUpdate(void);
 /* w_graph.c */
 void ChangeCensus(void);
 void graphDoer(void);
+void InitGraphMax(void);
 
 /* w_budget.c */
 void InitFundingLevel(void);
@@ -1032,6 +1035,23 @@ void MakeExplosionAt(int x, int y);
 void InitializeSound(void);
 void MakeSound(char *channel, char *id);
 void MakeSoundOn(SimView *view, char *channel, char *id);
+void ShutDownSound(void);
+void StartBulldozer(void);
+void StopBulldozer(void);
+void SoundOff(void);
+void DoStartSound(char *channel, char *id);
+void DoStopSound(char *id);
+
+/* w_keys.c */
+void ResetLastKeys(void);
+
+/* s_init.c */
+void InitWillStuff(void);
+void ResetMapState(void);
+void ResetEditorState(void);
+
+/* w_stubs.c */
+void InitGame(void);
 
 /* w_tool.c */
 extern int OverRide;
@@ -1121,6 +1141,7 @@ void DoNewMap(SimView *view);
 int DoUpdateMap(SimView *view);
 
 /* sim.c */
+void sim_init(void);
 void sim_update(void);
 void sim_update_editors(void);
 void sim_update_maps(void);

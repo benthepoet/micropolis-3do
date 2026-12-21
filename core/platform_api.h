@@ -62,6 +62,29 @@ void DebugPrint(const char *text);
 /* UIInitializeSound */
 void UIInitializeSound(void);
 
+/* UIShutDownSound (never called) */
+void UIShutDownSound(void);
+
+/* UIStartSound channel id: a sound that goes on until UIStopSound id. */
+void UIStartSound(const char *channel, const char *id);
+
+/* UIStopSound id */
+void UIStopSound(const char *id);
+
+/* UISoundOff: every sound stops. */
+void UISoundOff(void);
+
+/* UINewGame
+ * The platform sets its OldBudget to 0, calls InitGame, erases the chalk
+ * from sim->overlay, gives the views their starting values, runs the idle
+ * jobs and calls UpdateMaps, in that order (section 11; the exact calls
+ * are UINewGame's in ref/patches/headless/headless.tcl). */
+void UINewGame(void);
+
+/* sim_init's own start of the platform: the graphs' pictures and the map
+ * views' drawing (the original's initGraphs and setUpMapProcs). */
+void PlatformInit(void);
+
 /* UIMakeSound "channel" "id"
  * An id may end in options, such as "HonkHonk-Low -speed 80". In
  * "Monster -speed [MonsterSpeed]" the speed is Rand(40) + 70, and the
