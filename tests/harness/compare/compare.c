@@ -485,6 +485,20 @@ cmp_sync(void)
     synced = 1;
 }
 
+/* Whether an address of the port's is in its allocated memory or globals. */
+static int
+in_port(unsigned long p)
+{
+    const CmpGlobal *g;
+
+    if (p - (unsigned long)port_heap.memory < port_heap.used)
+        return 1;
+    for (g = cmp_globals; g->name; g++)
+        if (g->port && p - (unsigned long)g->port < g->size)
+            return 1;
+    return 0;
+}
+
 /* A global of addresses of text: each word null on both sides, at the same
  * place in allocated memory, or pointing to the same constant text. Each
  * side has its own copy of constant text, so those addresses differ. */
@@ -501,11 +515,13 @@ compare_text(const CmpGlobal *g, const char *what, long a, long b)
         memcpy(&p, g->ref + k, 4);
         memcpy(&q, g->port + k, 4);
         want = translate((unsigned long)p, &known);
-        if (known ? want == (unsigned long)q : q && strcmp(p, q) == 0)
+        if (known ? want == (unsigned long)q :
+            q && !in_port((unsigned long)q) && strcmp(p, q) == 0)
             continue;
         printf("%s, %s (%ld, %ld): %s[%lu] %s\n", current, what, a, b,
                g->name, k / 4, !p || !q ? "is null on one side only" :
-               known ? "points to a different place" : "is different text");
+               known || in_port((unsigned long)q) ?
+               "points to a different place" : "is different text");
         return 1;
     }
     return 0;
