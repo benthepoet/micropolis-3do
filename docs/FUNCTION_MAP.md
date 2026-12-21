@@ -556,43 +556,43 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `_LayWire` | w_con.c:400 | core |  |  |
 | [x] | `_FixZone` | w_con.c:497 | core |  |  |
 | [x] | `_FixSingle` | w_con.c:521 | core |  |  |
-| [ ] | `setWandState` | w_tool.c:135 | core |  |  |
-| [ ] | `putDownPark` | w_tool.c:151 | core |  |  |
-| [ ] | `putDownNetwork` | w_tool.c:176 | core |  |  |
+| [x] | `setWandState` | w_tool.c:135 | core |  |  |
+| [x] | `putDownPark` | w_tool.c:151 | core |  |  |
+| [x] | `putDownNetwork` | w_tool.c:176 | core |  |  |
 | [x] | `checkBigZone` | w_tool.c:201 | core |  |  |
 | [x] | `tally` | w_tool.c:279 | core |  |  |
 | [x] | `checkSize` | w_tool.c:296 | core |  |  |
-| [ ] | `check3x3border` | w_tool.c:315 | core |  |  |
-| [ ] | `check3x3` | w_tool.c:351 | core |  |  |
-| [ ] | `check4x4border` | w_tool.c:442 | core |  |  |
-| [ ] | `check4x4` | w_tool.c:483 | core |  |  |
-| [ ] | `check6x6border` | w_tool.c:577 | core |  |  |
-| [ ] | `check6x6` | w_tool.c:613 | core |  |  |
-| [ ] | `getDensityStr` | w_tool.c:732 | core |  |  |
-| [ ] | `doZoneStatus` | w_tool.c:769 | core |  |  |
-| [ ] | `DoShowZoneStatus` | w_tool.c:809 | split | `UIShowZoneStatus` |  |
+| [x] | `check3x3border` | w_tool.c:315 | core |  |  |
+| [x] | `check3x3` | w_tool.c:351 | core |  |  |
+| [x] | `check4x4border` | w_tool.c:442 | core |  |  |
+| [x] | `check4x4` | w_tool.c:483 | core |  |  |
+| [x] | `check6x6border` | w_tool.c:577 | core |  |  |
+| [x] | `check6x6` | w_tool.c:613 | core |  |  |
+| [x] | `getDensityStr` | w_tool.c:732 | core |  |  |
+| [x] | `doZoneStatus` | w_tool.c:769 | core |  |  |
+| [x] | `DoShowZoneStatus` | w_tool.c:809 | split | `UIShowZoneStatus` |  |
 | [x] | `put3x3Rubble` | w_tool.c:821 | core |  |  |
 | [x] | `put4x4Rubble` | w_tool.c:843 | core |  |  |
 | [x] | `put6x6Rubble` | w_tool.c:865 | core |  |  |
 | [x] | `DidTool` | w_tool.c:886 | split | `UIDidTool` |  |
-| [ ] | `DoSetWandState` | w_tool.c:898 | split | `UISetToolState` |  |
-| [ ] | `query_tool` | w_tool.c:912 | core |  |  |
+| [x] | `DoSetWandState` | w_tool.c:898 | split | `UISetToolState` |  |
+| [x] | `query_tool` | w_tool.c:912 | core |  |  |
 | [x] | `bulldozer_tool` | w_tool.c:926 | core |  |  |
-| [ ] | `road_tool` | w_tool.c:1007 | core |  |  |
-| [ ] | `rail_tool` | w_tool.c:1026 | core |  |  |
-| [ ] | `wire_tool` | w_tool.c:1045 | core |  |  |
-| [ ] | `park_tool` | w_tool.c:1064 | core |  |  |
-| [ ] | `residential_tool` | w_tool.c:1081 | core |  |  |
-| [ ] | `commercial_tool` | w_tool.c:1099 | core |  |  |
-| [ ] | `industrial_tool` | w_tool.c:1117 | core |  |  |
-| [ ] | `police_dept_tool` | w_tool.c:1135 | core |  |  |
-| [ ] | `fire_dept_tool` | w_tool.c:1153 | core |  |  |
-| [ ] | `stadium_tool` | w_tool.c:1171 | core |  |  |
-| [ ] | `coal_power_plant_tool` | w_tool.c:1189 | core |  |  |
-| [ ] | `nuclear_power_plant_tool` | w_tool.c:1207 | core |  |  |
-| [ ] | `seaport_tool` | w_tool.c:1225 | core |  |  |
-| [ ] | `airport_tool` | w_tool.c:1243 | core |  |  |
-| [ ] | `network_tool` | w_tool.c:1261 | core |  |  |
+| [x] | `road_tool` | w_tool.c:1007 | core |  |  |
+| [x] | `rail_tool` | w_tool.c:1026 | core |  |  |
+| [x] | `wire_tool` | w_tool.c:1045 | core |  |  |
+| [x] | `park_tool` | w_tool.c:1064 | core |  |  |
+| [x] | `residential_tool` | w_tool.c:1081 | core |  |  |
+| [x] | `commercial_tool` | w_tool.c:1099 | core |  |  |
+| [x] | `industrial_tool` | w_tool.c:1117 | core |  |  |
+| [x] | `police_dept_tool` | w_tool.c:1135 | core |  |  |
+| [x] | `fire_dept_tool` | w_tool.c:1153 | core |  |  |
+| [x] | `stadium_tool` | w_tool.c:1171 | core |  |  |
+| [x] | `coal_power_plant_tool` | w_tool.c:1189 | core |  |  |
+| [x] | `nuclear_power_plant_tool` | w_tool.c:1207 | core |  |  |
+| [x] | `seaport_tool` | w_tool.c:1225 | core |  |  |
+| [x] | `airport_tool` | w_tool.c:1243 | core |  |  |
+| [x] | `network_tool` | w_tool.c:1261 | core |  |  |
 | [ ] | `ChalkTool` | w_tool.c:1298 | core |  |  |
 | [ ] | `ChalkStart` | w_tool.c:1310 | split | `InkStart` | the seam replaces NewInk, StartInk |
 | [ ] | `ChalkTo` | w_tool.c:1329 | split | `InkAdd` | ink is never read by the simulation, but the chalk and eraser calls are in the call log; the seam replaces AddInk |
