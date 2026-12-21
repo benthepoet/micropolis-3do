@@ -411,6 +411,9 @@ typedef char check_long_is_32_bits[sizeof(long) == 4 ? 1 : -1];
 #define STATE_OVERLAYS 2
 #define STATE_GRAPHS 3
 
+/* As headers/macros.h has it. */
+#define ABS(x)		(((x) < 0) ? (-(x)) : (x))
+
 #define TestBounds(x, y) \
 	(((x) >= 0) && ((x) < WORLD_X) && ((y) >= 0) && ((y) < WORLD_Y))
 
@@ -433,12 +436,44 @@ typedef struct SimSprite {
   int speed;
 } SimSprite;
 
-/* A view of the map: the fields the core reads. The rest is X11's. */
+/* A point of a chalk line, as X11's XPoint: the first is where the line
+ * starts, the rest are steps from the one before. */
+typedef struct XPoint {
+  short x, y;
+} XPoint;
+
+/* A chalk line, as the original's: 52 bytes on the PC and the 3DO. The
+ * platform makes, grows and frees it (InkStart, InkAdd, InkErase); the
+ * core links it into sim->overlay and reads it in InkInBox. */
+typedef struct Ink {
+  struct Ink *next;
+  int x, y;
+  int color;
+  int length;
+  int maxlength;
+  XPoint *points;
+  int left, top, right, bottom;
+  int last_x, last_y;
+} Ink;
+
+/* A view of the map: the fields the core reads or writes. The rest is
+ * X11's. The platform keeps w_width, w_height, pan_x and pan_y in step
+ * with its camera, as the original's window does (STATE_MANIFEST leaves
+ * them, and invalid, skip, tool_x, tool_y, track_info and overlay_mode,
+ * out of the state). */
 typedef struct SimView {
   struct SimView *next;
   struct SimSprite *follow;
   short tool_state;
   short super_user;
+  int invalid;
+  int skip;
+  short tool_x, tool_y;
+  int w_width, w_height;
+  int pan_x, pan_y;
+  int last_x, last_y;
+  char *track_info;
+  int overlay_mode;
 } SimView;
 
 /* As the original's, with CAM not defined. */
@@ -731,6 +766,7 @@ void StopMicropolisTimer(void);
 void Kick(void);
 void StopEarthquake(void);
 void DoEarthQuake(void);
+void InvalidateEditors(void);
 
 /* w_graph.c */
 void ChangeCensus(void);
@@ -964,6 +1000,7 @@ void MakeExplosionAt(int x, int y);
 /* w_sound.c */
 void InitializeSound(void);
 void MakeSound(char *channel, char *id);
+void MakeSoundOn(SimView *view, char *channel, char *id);
 
 /* w_tool.c */
 extern int OverRide;
@@ -973,6 +1010,7 @@ extern int PendingY;
 extern int Players;
 extern int Expensive;
 extern QUAD CostOf[];
+extern short toolSize[];
 short checkBigZone(short id, short *deltaHPtr, short *deltaVPtr);
 int tally(short tileValue);
 short checkSize(short temp);
@@ -1012,6 +1050,19 @@ int nuclear_power_plant_tool(SimView *view, short x, short y);
 int seaport_tool(SimView *view, short x, short y);
 int airport_tool(SimView *view, short x, short y);
 int network_tool(SimView *view, short x, short y);
+int ChalkTool(SimView *view, short x, short y, short color, short first);
+void ChalkStart(SimView *view, int x, int y, int color);
+void ChalkTo(SimView *view, int x, int y);
+int EraserTool(SimView *view, short x, short y, short first);
+int InkInBox(Ink *ink, int left, int top, int right, int bottom);
+void EraserStart(SimView *view, int x, int y);
+void EraserTo(SimView *view, int x, int y);
+int do_tool(SimView *view, short state, short x, short y, short first);
+int current_tool(SimView *view, short x, short y, short first);
+void DoTool(SimView *view, short tool, short x, short y);
+void ToolDown(SimView *view, int x, int y);
+void ToolUp(SimView *view, int x, int y);
+void ToolDrag(SimView *view, int px, int py);
 
 /* w_con.c */
 extern short _RoadTable[16];
