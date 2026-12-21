@@ -245,6 +245,9 @@ caught name-differs 's/text\[\] = "Tokyo";/text[] = "Kyoto";/' \
 caught name-other-copy 's/^  CityName = name;/  CityName = strcmp(name, "kobe") ? name : "kobe";/' \
   w_util.c 'allocated (0, 0): CityName\[0\] points to a different place' \
   setAnyCityName
+caught name-allocated 's/^    setAnyCityName(text);/    setAnyCityName(q);/' \
+  cases/selftest_names.c 'constant (0, 0): CityName\[0\] points to a different place' \
+  setAnyCityName
 caught name-null 's/^  CityName = name;/  CityName = 0;/' w_util.c \
   'CityName\[0\] is null on one side only' setAnyCityName
 caught engine-name-sync 's/if (known || g->pointers != 2)/if (g->pointers != 2)/' \

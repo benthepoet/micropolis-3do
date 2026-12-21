@@ -76,7 +76,8 @@ A global whose every word is the address of constant text, such as
 the text, so its words are compared by the text they point to: both null,
 or the same text. `cmp_sync` leaves the port's own addresses there.
 `CityName` is one too, though a loaded city's name is in allocated memory. A
-word that points there is translated and compared by place, as above.
+word that points there is translated and compared by place, as above, and the
+port's may not point there if the original's doesn't.
 
 A name in allocated memory is a block like any other. A case must not use a
 name whose size, with its final zero, is one of a listed block's.

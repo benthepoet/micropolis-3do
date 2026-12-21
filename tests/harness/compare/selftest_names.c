@@ -57,7 +57,8 @@ run_SimCmdCityFileName(void)
     cmp_check("alone", 0, 0);
 }
 
-/* Constant text, each side's own copy, then text in allocated memory, then
+/* Constant text, each side's own copy, with the same text allocated but not
+ * used, then text in allocated memory, then
  * a name the original alone was given there. */
 static void
 run_setAnyCityName(void)
@@ -65,6 +66,10 @@ run_setAnyCityName(void)
     static char ref_text[] = "Tokyo", text[] = "Tokyo";
     char *p, *q;
 
+    p = ref_NewPtr(32);
+    q = NewPtr(32);
+    strcpy(p, "Tokyo");
+    strcpy(q, "Tokyo");
     cmp_sync();
     ref_setAnyCityName(ref_text);
     setAnyCityName(text);
