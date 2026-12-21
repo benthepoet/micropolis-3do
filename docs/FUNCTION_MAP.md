@@ -260,7 +260,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `initMapArrays` | s_alloc.c:150 | core |  |  |
 | [x] | `NewPtr` | w_stubs.c:111 | split | `MemAllocZero` |  |
 | [x] | `MakeNewSim` | w_x.c:254 | split | `MemAlloc` |  |
-| [ ] | `InitNewView` | w_x.c:504 | split | `MemAlloc`, `ViewInit` | the core keeps the view fields it reads; the rest is X11; the seam replaces FindXDisplay, IncRefDisplay, GetPixmaps, DoResizeView |
+| [x] | `InitNewView` | w_x.c:504 | split | `MemAlloc`, `ViewInit` | the core keeps the view fields it reads; the rest is X11; the seam replaces FindXDisplay, IncRefDisplay, GetPixmaps, DoResizeView |
 
 ### Random number generator
 
@@ -292,18 +292,18 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `TakeCensus` | s_sim.c:559 | core |  |  |
 | [x] | `Take2Census` | s_sim.c:611 | core |  |  |
 | [ ] | `sim_init` | sim.c:167 | split | `ClockNow`, `PlatformInit` | tkMustExit and signal_init are the process's business; the seam replaces initGraphs, setUpMapProcs, signal_init |
-| [ ] | `sim_update` | sim.c:249 | split | `ClockNow` |  |
-| [ ] | `sim_update_editors` | sim.c:270 | split | `ViewRedrawCancel` |  |
-| [ ] | `sim_update_maps` | sim.c:288 | core |  |  |
-| [ ] | `sim_update_graphs` | sim.c:322 | core |  |  |
-| [ ] | `sim_update_budgets` | sim.c:328 | core |  |  |
-| [ ] | `sim_update_evaluations` | sim.c:339 | core |  |  |
-| [ ] | `sim_loop` | sim.c:560 | core |  | without its heat_steps branch |
-| [ ] | `DoNewEditor` | w_editor.c:831 | core |  |  |
-| [ ] | `DoUpdateEditor` | w_editor.c:838 | split | `DrawEditor` | keeps the skip and visibility tests, animateTiles, and the shake: 2 x ShakeNow Rand(16) calls for every editor view that passes those tests, so the number of views is a simulation input; the seam replaces HandleAutoGoto, MemDrawBeegMapRect, WireDrawBeegMapRect, DrawOutside, DrawPending, DrawObjects, DrawOverlay, DrawCursor |
+| [x] | `sim_update` | sim.c:249 | split | `ClockNow` |  |
+| [x] | `sim_update_editors` | sim.c:270 | split | `ViewRedrawCancel` |  |
+| [x] | `sim_update_maps` | sim.c:288 | core |  |  |
+| [x] | `sim_update_graphs` | sim.c:322 | core |  |  |
+| [x] | `sim_update_budgets` | sim.c:328 | core |  |  |
+| [x] | `sim_update_evaluations` | sim.c:339 | core |  |  |
+| [x] | `sim_loop` | sim.c:560 | core |  | without its heat_steps branch |
+| [x] | `DoNewEditor` | w_editor.c:831 | core |  |  |
+| [x] | `DoUpdateEditor` | w_editor.c:838 | split | `DrawEditor` | keeps the skip and visibility tests, animateTiles, and the shake: 2 x ShakeNow Rand(16) calls for every editor view that passes those tests, so the number of views is a simulation input; the seam replaces HandleAutoGoto, MemDrawBeegMapRect, WireDrawBeegMapRect, DrawOutside, DrawPending, DrawObjects, DrawOverlay, DrawCursor |
 | [ ] | `InitGraphMax` | w_graph.c:571 | core |  | also sets negative history values to 0 |
-| [ ] | `DoNewMap` | w_map.c:335 | core |  |  |
-| [ ] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
+| [x] | `DoNewMap` | w_map.c:335 | core |  |  |
+| [x] | `DoUpdateMap` | w_map.c:343 | split | `DrawMap` | keeps the skip and visibility tests, and the shake: 2 x ShakeNow Rand(16) calls for every map view that passes them; the seam replaces MemDrawMap, WireDrawMap, DrawMapInk, DrawMapEditorViews |
 | [x] | `TickCount` | w_stubs.c:100 | split | `ClockNow` |  |
 | [ ] | `GameStarted` | w_stubs.c:120 | split | `ClockNow` |  |
 | [ ] | `DoPlayNewCity` | w_stubs.c:153 | split | `UIPlayNewCity` |  |
@@ -311,11 +311,11 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [ ] | `DoStartLoad` | w_stubs.c:165 | split | `UIStartLoad` |  |
 | [ ] | `DoStartScenario` | w_stubs.c:171 | split | `UIStartScenario` |  |
 | [ ] | `InitGame` | w_stubs.c:186 | core |  |  |
-| [ ] | `MicropolisTimerProc` | w_tk.c:581 | core |  |  |
-| [ ] | `ReallyStartMicropolisTimer` | w_tk.c:600 | split | `ClockTimer` | the 50 ms rest applies whenever a display exists |
+| [x] | `MicropolisTimerProc` | w_tk.c:581 | core |  |  |
+| [x] | `ReallyStartMicropolisTimer` | w_tk.c:600 | split | `ClockTimer` | the 50 ms rest applies whenever a display exists |
 | [x] | `StartMicropolisTimer` | w_tk.c:632 | split | `ClockIdle` |  |
 | [x] | `StopMicropolisTimer` | w_tk.c:643 | split | `ClockIdleCancel`, `ClockCancel` |  |
-| [ ] | `DelayedUpdate` | w_tk.c:671 | core |  | runs a whole sim_update outside a frame, so Kick changes state |
+| [x] | `DelayedUpdate` | w_tk.c:671 | core |  | runs a whole sim_update outside a frame, so Kick changes state |
 | [x] | `Kick` | w_tk.c:680 | split | `ClockIdle` |  |
 | [x] | `StopEarthquake` | w_tk.c:690 | split | `ClockCancel` |  |
 | [x] | `DoEarthQuake` | w_tk.c:700 | split | `UIEarthQuake`, `ClockCancel`, `ClockTimer` |  |
@@ -331,7 +331,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `SetYear` | w_util.c:236 | core |  |  |
 | [x] | `CurrentYear` | w_util.c:250 | core |  |  |
 | [ ] | `DoNewGame` | w_util.c:269 | split | `UINewGame` |  |
-| [ ] | `UpdateFlush` | w_x.c:151 | split | `ShowFrame` | counts sim_skip down |
+| [x] | `UpdateFlush` | w_x.c:151 | split | `ShowFrame` | counts sim_skip down |
 
 ### Map scan
 
@@ -684,14 +684,14 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | Done | Function | Where | Class | Seams | Note |
 | --- | --- | --- | --- | --- | --- |
 | [x] | `ChangeCensus` | w_graph.c:523 | core |  |  |
-| [ ] | `graphDoer` | w_graph.c:530 | split | `DrawGraphs` | clears CensusChanged and NewGraph, which are hashed; the seam replaces doAllGraphs, EventuallyRedrawGraph |
-| [ ] | `InvalidateMaps` | w_tk.c:244 | split | `ViewRedraw` |  |
+| [x] | `graphDoer` | w_graph.c:530 | split | `DrawGraphs` | clears CensusChanged and NewGraph, which are hashed; the seam replaces doAllGraphs, EventuallyRedrawGraph |
+| [x] | `InvalidateMaps` | w_tk.c:244 | split | `ViewRedraw` |  |
 | [x] | `InvalidateEditors` | w_tk.c:258 | split | `ViewRedraw` |  |
-| [ ] | `RedrawMaps` | w_tk.c:272 | split | `ViewRedraw` |  |
-| [ ] | `RedrawEditors` | w_tk.c:286 | split | `ViewRedraw` |  |
+| [x] | `RedrawMaps` | w_tk.c:272 | split | `ViewRedraw` |  |
+| [x] | `RedrawEditors` | w_tk.c:286 | split | `ViewRedraw` |  |
 | [x] | `DoUpdateHeads` | w_update.c:79 | core |  |  |
-| [ ] | `UpdateEditors` | w_update.c:88 | core |  |  |
-| [ ] | `UpdateMaps` | w_update.c:95 | core |  |  |
+| [x] | `UpdateEditors` | w_update.c:88 | core |  |  |
+| [x] | `UpdateMaps` | w_update.c:95 | core |  |  |
 | [x] | `UpdateGraphs` | w_update.c:101 | core |  |  |
 | [x] | `UpdateEvaluation` | w_update.c:107 | core |  |  |
 | [x] | `UpdateHeads` | w_update.c:113 | core |  |  |
@@ -704,7 +704,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `SetDemand` | w_update.c:230 | split | `UISetDemand` |  |
 | [x] | `updateOptions` | w_update.c:240 | core |  |  |
 | [x] | `UpdateOptionsMenu` | w_update.c:261 | split | `UISetOptions` |  |
-| [ ] | `DoSetMapState` | w_util.c:256 | split | `ViewRedraw`, `UISetMapState` |  |
+| [x] | `DoSetMapState` | w_util.c:256 | split | `ViewRedraw`, `UISetMapState` |  |
 | [x] | `DoPopUpMessage` | w_util.c:287 | split | `UIPopUpMessage` | never called |
 
 ### Sound calls

@@ -62,6 +62,7 @@
 /* This file is part of a modified version of Micropolis: a port to the
  * 3DO, begun in 2026. It is translated from src/sim/w_x.c of the original. */
 
+#include "string.h"
 #include "sim.h"
 #include "platform_api.h"
 
@@ -83,4 +84,62 @@ MakeNewSim(void)
   sim->overlay = NULL;
 
   return (sim);
+}
+
+
+/* from w_x.c: InitNewView */
+/* Split: ViewInit replaces FindXDisplay, IncRefDisplay, GetPixmaps and
+ * DoResizeView. The fields left out are X11's, and those only the
+ * original's drawing and camera use. */
+SimView *
+InitNewView(SimView *view, char *title, int class, int w, int h)
+{
+  char *t;
+
+  t = (char *)MemAlloc((int)strlen(title) + 1);
+  strcpy(t, title);
+
+  view->next = NULL;
+  view->title = t;
+  view->visible = 0;
+  view->invalid = 0;
+  view->skips = view->skip = 0;
+  view->update = 0;
+  view->map_state = ALMAP;
+  view->tool_x = view->tool_y = 0;
+  view->tool_state = dozeState;
+  view->tool_state_save = -1;
+  view->super_user = 0;
+  view->w_width = view->w_height = 16;
+  view->pan_x = view->pan_y = 0;
+  view->last_x = view->last_y = 0;
+  view->track_info = NULL;
+  view->updates = 0;
+  view->follow = NULL;
+  view->overlay_mode = 0;
+
+  if (w == EDITOR_W) w = 256; /* XXX */
+  if (h == EDITOR_H) h = 256; /* XXX */
+
+  view->pan_x = w / 2; view->pan_y = h / 2;
+  ViewInit(view, class, w, h);
+
+  return (view);
+}
+
+
+/* from w_x.c: UpdateFlush */
+/* Split: ShowFrame replaces the flush of every X display. */
+void
+UpdateFlush(void)
+{
+  if (sim_skips > 0) {
+    if (sim_skip > 0) {
+      sim_skip--;
+      return;
+    }
+    sim_skip = sim_skips;
+  }
+
+  ShowFrame();
 }

@@ -284,3 +284,20 @@ UpdateOptionsMenu(int options)
 	       (options&16)?1:0, (options&32)?1:0,
 	       (options&64)?1:0, (options&128)?1:0);
 }
+
+
+/* from w_update.c: UpdateEditors */
+void
+UpdateEditors(void)
+{
+  InvalidateEditors();
+  DoUpdateHeads();
+}
+
+
+/* from w_update.c: UpdateMaps */
+void
+UpdateMaps(void)
+{
+  InvalidateMaps();
+}

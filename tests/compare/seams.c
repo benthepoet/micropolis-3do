@@ -149,9 +149,26 @@ const char *cmp_view_name;
 const void *cmp_view2;
 const char *cmp_view2_name;
 
+/* Two map views, for the cases of the screen's update (screen.c). */
+const void *cmp_map[2];
+const char *cmp_map_name[2];
+
+/* Whether each view waits to be drawn (the original's
+ * VIEW_REDRAW_PENDING): the two editors, then the two maps. */
+int cmp_pending[4];
+
+static int
+view_index(const void *view)
+{
+    return view == NULL ? -1 : view == cmp_view ? 0 : view == cmp_view2 ? 1 :
+        view == cmp_map[0] ? 2 : view == cmp_map[1] ? 3 : -1;
+}
+
 static const char *
 view_name(const void *view)
 {
+    if (view_index(view) >= 2)
+        return cmp_map_name[view_index(view) - 2];
     if (view != NULL && view == cmp_view)
         return cmp_view_name;
     if (view != NULL && view == cmp_view2)
@@ -225,12 +242,78 @@ ViewPixel(const void *view, int x, int y, int *outx, int *outy)
     *outy = y;
 }
 
-/* The cases mark the original's views as already waiting to be drawn, so
- * its EventuallyRedrawView queues nothing either. */
+/* The original's EventuallyRedrawView and CancelRedrawView mark the view.
+ * The drawing they queue is the platform's. */
 void
 ViewRedraw(const void *view)
 {
-    (void)view;
+    if (view_index(view) >= 0)
+        cmp_pending[view_index(view)] = 1;
+}
+
+void
+ViewRedrawCancel(const void *view)
+{
+    if (view_index(view) >= 0)
+        cmp_pending[view_index(view)] = 0;
+}
+
+/* The last drawing of a view, and how many there were, for the cases to
+ * check. */
+int cmp_draws, cmp_draw_view, cmp_draw_redraw, cmp_draw_dx, cmp_draw_dy;
+int cmp_frames, cmp_graphs;
+/* Whether a view was drawn after one that comes later in an update: the
+ * editors are first, then the maps, each list in its order. */
+int cmp_draw_disorder;
+
+static void
+draw(const void *view, int redraw, int dx, int dy)
+{
+    if (cmp_draws++ && view_index(view) < cmp_draw_view)
+        cmp_draw_disorder = 1;
+    cmp_draw_view = view_index(view);
+    cmp_draw_redraw = redraw;
+    cmp_draw_dx = dx;
+    cmp_draw_dy = dy;
+}
+
+void
+DrawEditor(const void *view, int redraw, int dx, int dy)
+{
+    draw(view, redraw, dx, dy);
+}
+
+void
+DrawMap(const void *view, int redraw, int dx, int dy)
+{
+    draw(view, redraw, dx, dy);
+}
+
+void
+ShowFrame(void)
+{
+    cmp_frames++;
+}
+
+/* The original's DoResizeView, which sets these before it makes any
+ * picture. */
+int cmp_view_class;
+
+void
+ViewInit(SimView *view, int class, int w, int h)
+{
+    cmp_view_class = class;
+    view->w_width = w;
+    view->w_height = h;
+}
+
+void
+UISetMapState(const void *view, int state)
+{
+    char text[256];
+
+    sprintf(text, "UISetMapState %s %d", view_name(view), state);
+    cmp_ui(text);
 }
 
 /* The original's NewInk, StartInk, AddInk and FreeInk (w_x.c), with the
@@ -325,6 +408,7 @@ InkErase(Ink *ink)
 void
 DrawGraphs(void)
 {
+    cmp_graphs++;
 }
 
 void

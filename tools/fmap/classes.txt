@@ -382,3 +382,9 @@ done airport_tool network_tool
 done ChalkTool ChalkStart ChalkTo EraserTool InkInBox EraserStart EraserTo
 done do_tool current_tool DoTool ToolDown ToolUp ToolDrag DoPendTool
 done MakeSoundOn InvalidateEditors
+done InvalidateMaps RedrawMaps RedrawEditors MicropolisTimerProc
+done ReallyStartMicropolisTimer DelayedUpdate graphDoer DoSetMapState
+done UpdateEditors UpdateMaps InitNewView UpdateFlush DoNewEditor
+done DoUpdateEditor DoNewMap DoUpdateMap sim_update sim_update_editors
+done sim_update_maps sim_update_graphs sim_update_budgets
+done sim_update_evaluations sim_loop

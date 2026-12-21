@@ -27,11 +27,7 @@ typedef struct { void (*proc)(void *); void *data; } RefIdle;
 extern RefIdle ref_tk_events__idles[];
 extern int ref_tk_events__idle_count;
 extern void *ref_Tk_CreateTimerHandler(int, void (*)(void *), void *);
-extern void ref_ReallyStartMicropolisTimer(void *);
 
-/* w_tk.c's DelayedUpdate is static, so the engine has no name for it. Its
- * address is what the original's Kick queues. */
-static void (*ref_DelayedUpdate)(void *);
 
 /* The stand-ins' side (seams.c). */
 extern int cmp_idle[], cmp_idle_count, cmp_cancelled;
@@ -112,6 +108,11 @@ run_makeDollarDecimalStr(void)
     }
 }
 
+/* The original's two jobs as its queue holds them. A case's own use of
+ * their names goes through the engine's call counter, so timer_case takes
+ * the addresses from the queue. */
+static void (*start_timer)(void *), (*delayed_update)(void *);
+
 /* The idle queues are the same jobs in the same order. */
 static void
 same_idle(const char *what, long a)
@@ -121,8 +122,8 @@ same_idle(const char *what, long a)
     cmp_result(what, a, -1, ref_tk_events__idle_count, cmp_idle_count);
     for (i = 0; i < ref_tk_events__idle_count && i < cmp_idle_count; i++) {
         void (*p)(void *) = ref_tk_events__idles[i].proc;
-        int job = p == ref_ReallyStartMicropolisTimer ? CLOCK_START_TIMER :
-            p == ref_DelayedUpdate ? CLOCK_DELAYED_UPDATE : -1;
+        int job = p == start_timer ? CLOCK_START_TIMER :
+            p == delayed_update ? CLOCK_DELAYED_UPDATE : -1;
 
         cmp_result(what, a, i, job, cmp_idle[i]);
     }
@@ -156,9 +157,9 @@ timer_state(void)
     cmp_idle_count = 0;
     if (ref_sim_timer_idle) {
         /* The job that a set sim_timer_idle stands for, and another. */
-        ref_tk_events__idles[0].proc = ref_ReallyStartMicropolisTimer;
+        ref_tk_events__idles[0].proc = start_timer;
         ref_tk_events__idles[0].data = NULL;
-        ref_tk_events__idles[1].proc = ref_DelayedUpdate;
+        ref_tk_events__idles[1].proc = delayed_update;
         ref_tk_events__idles[1].data = NULL;
         ref_tk_events__idle_count = 2;
         cmp_idle[0] = CLOCK_START_TIMER;
@@ -175,17 +176,28 @@ timer_case(int which)
     int i;
 
     state_start();
-    /* First a Kick from an empty queue, which also gives DelayedUpdate. */
+    /* First a Kick from an empty queue, which also gives DelayedUpdate,
+     * then a start of the timer, which gives its job. */
     ref_UpdateDelayed = 0;
     ref_tk_events__idle_count = 0;
     cmp_idle_count = 0;
     cmp_sync();
     ref_Kick();
     Kick();
-    ref_DelayedUpdate = ref_tk_events__idles[0].proc;
+    delayed_update = ref_tk_events__idles[0].proc;
     cmp_result("first Kick", which, 0, ref_tk_events__idle_count, 1);
     same_idle("first Kick", which);
     cmp_check("first Kick", which, 0);
+    ref_sim_timer_idle = 0;
+    ref_tk_events__idle_count = 0;
+    cmp_idle_count = 0;
+    cmp_sync();
+    ref_StartMicropolisTimer();
+    StartMicropolisTimer();
+    start_timer = ref_tk_events__idles[0].proc;
+    cmp_result("first start", which, 0, start_timer != delayed_update, 1);
+    same_idle("first start", which);
+    cmp_check("first start", which, 0);
     for (i = 0; i < 2000; i++) {
         short speed = (short)state_random(-2, 5);
         int *timer;

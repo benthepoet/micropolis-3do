@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The main loop: s_sim.c's SimFrame, Simulate, DoSimInit, InitSimMemory,
- * SimLoadInit, SetCommonInits, SetValves, TakeCensus and Take2Census. */
+ * SimLoadInit, SetCommonInits, SetValves, TakeCensus and Take2Census; and
+ * a whole frame with the screen's update: sim.c's sim_loop and sim_update,
+ * w_tk.c's MicropolisTimerProc and DelayedUpdate. */
 #include <stdio.h>
 #include <string.h>
 #include "compare.h"
@@ -516,7 +518,150 @@ run_Simulate_year(void)
     }
 }
 
+/* The screen's update after anything, and whole frames, with two editors
+ * and two maps, or fewer (screen.c). */
+extern int cmp_draws;
+extern int ref_sim_loop(int);
+extern void sim_loop(int), sim_update(void), MicropolisTimerProc(void);
+extern void DelayedUpdate(void), ref_sim_update(void);
+extern void ref_MicropolisTimerProc(void *), ref_DelayedUpdate(void *);
+extern short ref_ShakeNow, ref_CensusChanged, ref_EvalChanged;
+extern int ref_sim_skips, ref_sim_skip, ref_NeedRest, ref_PendingTool;
+extern int ref_sim_loops, ref_MustDrawCurrPercents, ref_heat_steps;
+extern int ref_MustDrawBudgetWindow;
+extern Sprite *ref_NewSprite(char *, int, int, int);
+extern Sprite *NewSprite(char *, int, int, int);
+
+static void
+frame_start(void)
+{
+    int i;
+
+    start();
+    screen_start();
+    for (i = 0; i < SPRITES; i++) {
+        ref_made[i] = ref_NewSprite("", i % TYPES + 1, 0, 0);
+        made[i] = NewSprite("", i % TYPES + 1, 0, 0);
+    }
+}
+
+static void
+frame_state(int k)
+{
+    state_set(k);
+    all_state();
+    world_random(1);
+    screen_views();
+    ref_SimSpeed = (short)state_random(0, 3);
+    ref_ShakeNow = (short)(state_random(0, 2) ? 0 : state_random(1, 3));
+    ref_NeedRest = state_random(0, 3);
+    ref_sim_skips = state_random(0, 1) ? 0 : state_random(1, 4);
+    ref_sim_skip = state_random(0, 1) ? 0 : state_random(1, 4);
+    ref_sim_loops = state_random(0, 100000);
+    ref_CensusChanged = (short)state_random(0, 1);
+    ref_NewGraph = (short)state_random(0, 1);
+    ref_EvalChanged = (short)state_random(0, 1);
+    ref_MustDrawCurrPercents = state_random(0, 1);
+    ref_MustDrawBudgetWindow = state_random(0, 1);
+    ref_PendingTool = -1;
+    ref_heat_steps = 0;         /* the port has no heat branch */
+    ref_Fcycle = (short)state_random(0, 1023);
+    ref_Scycle = (short)state_random(0, 1023);
+    ref_CityTime = state_random(0, 100000);
+}
+
+/* The original's call in a, the port's in b: then the views, the jobs
+ * they queued and every global. AllMax is the graphs' own (doAllGraphs). */
+#define FRAME(i, j, a, b) \
+    do { \
+        short allmax = ref_AllMax; \
+        cmp_sync(); \
+        screen_attach(2 - (i) % 7 / 5, 2 - (i) % 5 / 3); \
+        cmp_draws = 0;          /* a frame's drawing starts */ \
+        a; \
+        b; \
+        screen_detach(); \
+        ref_AllMax = allmax; \
+        screen_same(i, j); \
+        screen_idle("idle jobs", i, j); \
+        cmp_check("try, frame", i, j); \
+    } while (0)
+
+/* The clock at each edge of the flag's blink. */
+static void
+run_sim_update(void)
+{
+    static const long times[] = { 0, 1, 499999, 500000, 500001, 999999 };
+    int i;
+
+    frame_start();
+    for (i = 0; i < 1500; i++) {
+        frame_state(i % CITIES);
+        ref_tk_events__vclock_usec = i % 2 ? times[i / 2 % 6] :
+            state_random(0, 999999);
+        ref_heat_steps = state_random(0, 3) == 0;
+        FRAME(i, 0, ref_sim_update(), sim_update());
+    }
+}
+
+static void
+run_DelayedUpdate(void)
+{
+    int i;
+
+    frame_start();
+    for (i = 0; i < 300; i++) {
+        frame_state(i % CITIES);
+        ref_UpdateDelayed = state_random(0, 1);
+        FRAME(i, 0, ref_DelayedUpdate(0), DelayedUpdate());
+    }
+}
+
+/* Single frames from anywhere, then runs of them, in which the views'
+ * skips, the shaking and the animation carry over. */
+static void
+run_sim_loop(void)
+{
+    int i, j;
+
+    frame_start();
+    for (i = 0; i < 300; i++) {
+        frame_state(i % CITIES);
+        FRAME(i, 0, ref_sim_loop(i % 4 != 0), sim_loop(i % 4 != 0));
+    }
+    for (i = 0; i < CITIES; i++) {
+        frame_state(i);
+        ref_SimSpeed = 3;
+        for (j = 0; j < 40; j++) {
+            ref_tk_events__vclock_usec = j * 25000L % 1000000L;
+            if (j == 20)
+                ref_ShakeNow = (short)(i % 3);
+            FRAME(i, j, ref_sim_loop(1), sim_loop(1));
+        }
+    }
+}
+
+/* The timer's own state too: it is running, and may be waiting to start. */
+static void
+run_MicropolisTimerProc(void)
+{
+    int i;
+
+    frame_start();
+    for (i = 0; i < 300; i++) {
+        frame_state(i % CITIES);
+        ref_sim_timer_set = 1;
+        ref_sim_timer_token = 0;
+        ref_sim_timer_idle = i % 3 == 0;
+        FRAME(i, 0, ref_MicropolisTimerProc(0), MicropolisTimerProc());
+    }
+}
+
 const CmpCase cases_loop[] = {
+    { "sim_loop", run_sim_loop },
+    { "sim_update", run_sim_update },
+    { "MicropolisTimerProc", run_MicropolisTimerProc },
+    { "DelayedUpdate", run_DelayedUpdate },
     { "SimFrame", run_SimFrame },
     { "Simulate", run_Simulate },
     { "Simulate", run_Simulate_year },

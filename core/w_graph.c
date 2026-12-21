@@ -63,6 +63,7 @@
  * 3DO, begun in 2026. It is translated from src/sim/w_graph.c of the original. */
 
 #include "sim.h"
+#include "platform_api.h"
 
 
 short NewGraph = 0;
@@ -74,4 +75,24 @@ void
 ChangeCensus(void)
 {
   CensusChanged = 1;
+}
+
+
+/* from w_graph.c: graphDoer */
+/* Split: DrawGraphs replaces doAllGraphs, which fills the graphs'
+ * pictures when the census changed, and EventuallyRedrawGraph, which puts
+ * them on the screen. The first always leads to the second, so it is
+ * called once. */
+void
+graphDoer(void)
+{
+  if (CensusChanged) {
+    NewGraph = 1;
+    CensusChanged = 0;
+  }
+
+  if (NewGraph) {
+    DrawGraphs();
+    NewGraph = 0;
+  }
 }

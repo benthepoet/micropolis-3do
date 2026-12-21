@@ -168,3 +168,106 @@ InvalidateEditors(void)
   }
   sim_skip = 0;
 }
+
+
+/* from w_tk.c: InvalidateMaps */
+void
+InvalidateMaps(void)
+{
+  SimView *view;
+
+  for (view = sim->map; view != NULL; view = view->next) {
+    view->invalid = 1;
+    view->skip = 0;
+    ViewRedraw(view);
+  }
+  sim_skip = 0;
+}
+
+
+/* from w_tk.c: RedrawMaps */
+void
+RedrawMaps(void)
+{
+  SimView *view;
+
+  for (view = sim->map; view != NULL; view = view->next) {
+    view->skip = 0;
+    ViewRedraw(view);
+  }
+  sim_skip = 0;
+}
+
+
+/* from w_tk.c: RedrawEditors */
+void
+RedrawEditors(void)
+{
+  SimView *view;
+
+  for (view = sim->editor; view != NULL; view = view->next) {
+    view->skip = 0;
+    ViewRedraw(view);
+  }
+  sim_skip = 0;
+}
+
+
+/* from w_tk.c: MicropolisTimerProc */
+/* Static in the original. Here the platform calls it, for
+ * CLOCK_SIM_TIMER. */
+void
+MicropolisTimerProc(void)
+{
+  sim_timer_token = 0;
+  sim_timer_set = 0;
+
+  if (NeedRest > 0) {
+    NeedRest--;
+  }
+
+  if (SimSpeed) {
+    sim_loop(1);
+    StartMicropolisTimer();
+  } else {
+    StopMicropolisTimer();
+  }
+}
+
+
+/* from w_tk.c: ReallyStartMicropolisTimer */
+/* Split: Tk_CreateMicroTimerHandler(0, delay, MicropolisTimerProc) is
+ * ClockTimer. The original tests this once for each X display, and also
+ * for a mouse button held or a window that has grabbed the mouse. Those
+ * change nothing: the delay then depends on ShakeNow and NeedRest again,
+ * and NeedRest is never below 0. The core has one display. */
+void
+ReallyStartMicropolisTimer(void)
+{
+  int delay = sim_delay;
+
+  StopMicropolisTimer();
+
+  if ((NeedRest > 0) ||
+      ShakeNow) {
+    if (ShakeNow || NeedRest) {
+      if (delay < 50000) delay = 50000;
+    }
+  }
+
+  sim_timer_token = ClockTimer((long)delay, CLOCK_SIM_TIMER);
+
+  sim_timer_set = 1;
+}
+
+
+/* from w_tk.c: DelayedUpdate */
+/* Static in the original. Here the platform calls it, for
+ * CLOCK_DELAYED_UPDATE. */
+void
+DelayedUpdate(void)
+{
+  UpdateDelayed = 0;
+  sim_skip = 0;
+  sim_update();
+}

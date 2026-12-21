@@ -63,14 +63,138 @@
  * 3DO, begun in 2026. It is translated from src/sim/sim.c of the original. */
 
 #include "sim.h"
+#include "platform_api.h"
 
 
 Sim *sim = NULL;
+int sim_loops = 0;
 int sim_delay = 50;
 int sim_skips = 0;
 int sim_skip = 0;
 int sim_paused = 0;
 int sim_paused_speed = 3;
+int heat_steps = 0;
+SimTime now_time;
+int TilesAnimated = 0;
 int DoAnimation = 1;
 int DoMessages = 1;
 int DoNotices = 1;
+
+
+/* from sim.c: sim_update */
+/* Split: gettimeofday is ClockNow. */
+void
+sim_update(void)
+{
+  ClockNow(&now_time.tv_sec, &now_time.tv_usec);
+
+  flagBlink = (now_time.tv_usec < 500000) ? 1 : -1;
+
+  if (SimSpeed && !heat_steps) {
+    TilesAnimated = 0;
+  }
+
+  sim_update_editors();
+
+  sim_update_maps();
+  sim_update_graphs();
+  sim_update_budgets();
+  sim_update_evaluations();
+
+  UpdateFlush();
+}
+
+
+/* from sim.c: sim_update_editors */
+/* Split: CancelRedrawView is ViewRedrawCancel. */
+void
+sim_update_editors(void)
+{
+  SimView *view;
+
+  for (view = sim->editor; view != NULL; view = view->next) {
+    ViewRedrawCancel(view);
+    view->invalid = 1;
+    DoUpdateEditor(view);
+  }
+
+  DoUpdateHeads();
+}
+
+
+/* from sim.c: sim_update_maps */
+void
+sim_update_maps(void)
+{
+  SimView *view;
+  int i;
+
+  for (view = sim->map; view != NULL; view = view->next) {
+    int mustUpdateMap =
+      NewMapFlags[view->map_state] || NewMap || ShakeNow;
+    if (mustUpdateMap) {
+      view->invalid = 1;
+    }
+    if (view->invalid) {
+      if (DoUpdateMap(view)) {
+	/* nothing, as in the original */
+      }
+    }
+  }
+
+  NewMap = 0;
+  for (i = 0; i < NMAPS; i++) {
+    NewMapFlags[i] = 0;
+  }
+}
+
+
+/* from sim.c: sim_update_graphs */
+void
+sim_update_graphs(void)
+{
+  graphDoer();
+}
+
+
+/* from sim.c: sim_update_budgets */
+void
+sim_update_budgets(void)
+{
+  if ((sim_skips != 0) &&
+      (sim_skip != 0)) {
+    return;
+  }
+
+  UpdateBudgetWindow();
+}
+
+
+/* from sim.c: sim_update_evaluations */
+void
+sim_update_evaluations(void)
+{
+  if ((sim_skips != 0) &&
+      (sim_skip != 0)) {
+    return;
+  }
+
+  scoreDoer();
+}
+
+
+/* from sim.c: sim_loop */
+/* The heat_steps branch is left out (docs/FUNCTION_MAP.md): it runs
+ * sim_heat, a toy that nothing in the port turns on. The variable stays,
+ * always 0. */
+void
+sim_loop(int doSim)
+{
+  if (doSim) {
+    SimFrame();
+  }
+  MoveObjects();
+
+  sim_loops++;
+  sim_update();
+}

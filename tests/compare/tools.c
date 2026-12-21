@@ -30,15 +30,6 @@ extern int ref_sim_skip, sim_skip;
 /* The port's SimView (core/sim.h), and the original's: 360 bytes, with
  * tool_state at 94, super_user at 98 and tkwin at 216, whose Tk_FakeWin
  * has its pathName at 32. */
-struct port_view {
-    void *next, *follow;
-    short tool_state, super_user;
-    int invalid, skip;
-    short tool_x, tool_y;
-    int w_width, w_height, pan_x, pan_y, last_x, last_y;
-    char *track_info;
-    int overlay_mode;
-};
 static struct port_view pview;
 static union {
     void *p[360 / 4];
