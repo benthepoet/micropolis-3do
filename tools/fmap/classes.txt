@@ -292,6 +292,7 @@ draw InitNewView = ViewInit : FindXDisplay IncRefDisplay GetPixmaps DoResizeView
 note InitNewView: the core keeps the view fields it reads; the rest is X11
 platform input: ViewToTileCoords ViewToPixelCoords
 note ViewToPixelCoords: the map pixel under the pointer; scripts record tools at this layer
+note DoAdjustPan: every pan calls RedrawMaps, which sets sim_skip and each map view's skip to 0. The input layer must decide whether its pans do the same
 note FindXDisplay: calls Rand for each colour it cannot allocate; the port allocates none
 
 # --- w_tk.c ----------------------------------------------------------------

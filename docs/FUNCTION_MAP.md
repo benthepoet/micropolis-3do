@@ -1112,7 +1112,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | `DoResizeView` | w_x.c:726 | platform | video |  |
 | `DoPanBy` | w_x.c:1250 | platform | video |  |
 | `DoPanTo` | w_x.c:1256 | platform | video |  |
-| `DoAdjustPan` | w_x.c:1276 | platform | video |  |
+| `DoAdjustPan` | w_x.c:1276 | platform | video | every pan calls RedrawMaps, which sets sim_skip and each map view's skip to 0. The input layer must decide whether its pans do the same |
 | `AllocTiles` | w_x.c:1394 | platform | video |  |
 | `FreeTiles` | w_x.c:1425 | platform | video |  |
 | `NewInk` | w_x.c:1448 | platform | video |  |
