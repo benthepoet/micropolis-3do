@@ -21,7 +21,7 @@ extern void Pause(void);
 extern int ref_UpdateBudget(void), ref_UpdateBudgetWindow(void);
 extern void UpdateBudget(void), UpdateBudgetWindow(void);
 extern short *ref_Map[WORLD_X];
-extern int ref_InitGame(void), ref_sim_update(void);
+extern int ref_InitGame(void), ref_sim_update(void), ref_Kick(void);
 extern void sim_update(void);
 extern int SimCmdFill(int);
 extern void ref_UpdateMaps(void);
@@ -31,14 +31,14 @@ extern void ref_UpdateMaps(void);
  * once (the other three come on the clock, which no case moves), and
  * losing a scenario pauses, and the budget screen pauses and brings its
  * figures up to date (section 3; remembering the funding is the
- * platform's own and changes nothing here). A new game
- * runs InitGame and UpdateMaps; the chalk, the views' starting values and
- * the idle jobs are left to the script suite. UIDidGenerateNewCity
- * runs sim_update, and UIDidntLoadCity clears the map and calls
- * UpdateMaps. The calls that start the game (UIPlayNewCity, UIStartLoad,
- * UIStartScenario, UIDidLoadCity) are left to the script suite too.
- * UIAutoGoto does nothing: the editor's own
- * auto-goto starts off (section 7). */
+ * platform's own and changes nothing here). A new game runs InitGame and
+ * UpdateMaps; the chalk, the views' starting values and the idle jobs are
+ * left to the script suite. A generated city runs sim_update, and one that
+ * can't be loaded clears the map and calls UpdateMaps. The calls that start
+ * the game (UIPlayNewCity, UIStartLoad, UIStartScenario, UIDidLoadCity) are
+ * left to the script suite too. Each of these is a script's command, and
+ * all but FireBomb, sim_update and the clearing also call Kick. UIAutoGoto
+ * does nothing: the editor's own auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
 {
@@ -46,11 +46,15 @@ cmp_ui_effect(const char *text)
         ref_Rand(40);
     if (strcmp(text, "DropFireBombs") == 0)
         ref_FireBomb();
-    if (strcmp(text, "UILoseGame") == 0)
+    if (strcmp(text, "UILoseGame") == 0) {
         ref_Pause();
+        ref_Kick();
+    }
     if (strcmp(text, "UINewGame") == 0) {
         ref_InitGame();
+        ref_Kick();
         ref_UpdateMaps();
+        ref_Kick();
     }
     if (strcmp(text, "UIDidGenerateNewCity") == 0)
         ref_sim_update();
@@ -61,11 +65,15 @@ cmp_ui_effect(const char *text)
             for (y = 0; y < WORLD_Y; y++)
                 ref_Map[x][y] = 0;
         ref_UpdateMaps();
+        ref_Kick();
     }
     if (strcmp(text, "UIShowBudgetAndWait") == 0) {
         ref_Pause();
+        ref_Kick();
         ref_UpdateBudget();
+        ref_Kick();
         ref_UpdateBudgetWindow();
+        ref_Kick();
     }
 }
 
@@ -153,6 +161,7 @@ UIDidntLoadCity(const char *msg)
     cmp_ui(text);
     SimCmdFill(0);
     UpdateMaps();
+    Kick();
 }
 
 void
@@ -243,7 +252,9 @@ UINewGame(void)
 {
     cmp_ui("UINewGame");
     InitGame();
+    Kick();
     UpdateMaps();
+    Kick();
 }
 
 int cmp_platform_inits;
@@ -306,8 +317,11 @@ UIShowBudgetAndWait(void)
 {
     cmp_ui("UIShowBudgetAndWait");
     Pause();
+    Kick();
     UpdateBudget();
+    Kick();
     UpdateBudgetWindow();
+    Kick();
 }
 
 void
@@ -665,6 +679,7 @@ UILoseGame(void)
 {
     cmp_ui("UILoseGame");
     Pause();
+    Kick();
 }
 
 void
