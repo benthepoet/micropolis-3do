@@ -116,7 +116,7 @@ void UISoundOff(void);
  * chalk from sim->overlay, gives the views their starting values, runs the
  * idle jobs, and calls UpdateMaps and Kick, in that order (section 11; the
  * exact calls are UINewGame's in ref/patches/headless/headless.tcl, and
- * the views' commands Kick too). So one update is waiting afterwards. */
+ * of the views' commands Pan and MapState Kick too). So one update is waiting afterwards. */
 void UINewGame(void);
 
 /* sim_init's own start of the platform: the graphs' pictures and the map
