@@ -89,8 +89,12 @@ $(OUT)/tm_child.o: $(HERE)/tm_child.c $(HERE)/tm_msg.h $(ARS)/rt/rt.h | $(OUT)
 $(OUT)/tm_launch.o: $(HERE)/tm_launch.c $(HERE)/tm_msg.h | $(OUT)
 	armcc $(ARMCFLAGS) -I$(DK)/include/3do -c $< -o $@
 
+# Changes only when SCRIPTS does.
+$(OUT)/scripts.txt: FORCE | $(OUT)
+	@echo "$(SCRIPTS)" | cmp -s - $@ || echo "$(SCRIPTS)" > $@
+
 # The disc's files, then the expected results from the PC reference.
-$(OUT)/disc.stamp: $(HERE)/Makefile $(PATCHES)/headless.tcl $(addprefix $(ROOT)/,$(SCRIPTS)) $(REFSIM) | $(OUT)
+$(OUT)/disc.stamp: $(OUT)/scripts.txt $(HERE)/Makefile $(PATCHES)/headless.tcl $(addprefix $(ROOT)/,$(SCRIPTS)) $(REFSIM) | $(OUT)
 	test -n "$(DK)" && test -d "$(DK)/takeme"
 	rm -rf $(DISC)
 	mkdir -p $(DISC)/ref/micropolis-activity $(DISC)/ref/patches/headless $(DISC)/expected
