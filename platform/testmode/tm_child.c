@@ -105,7 +105,8 @@ void tm_SimFrame(void)
   short cycle = Fcycle;
 
   /* The last frame's result line, if any: now, not when the buffer fills,
-     so that the launcher shows it and a crash doesn't lose it. */
+     so that the launcher shows it and a crash in this frame doesn't
+     lose it. */
   fflush(stdout);
   pkt.city_time = CityTime;
   pkt.year = StartingYear;

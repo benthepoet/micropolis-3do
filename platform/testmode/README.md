@@ -53,7 +53,8 @@ compiled by Norcroft. Its C runtime is `spike/armrefsim`'s.
   `tm:` line, and `tm: done` ends a run.
 - **The city, while a script runs.** The running screen shows the date,
   funds, population and checksum. The checksum is the state hash of the
-  script's last `F` line. The screen is redrawn every 64 frames.
+  script's last `F` line, so it can be older than the rest by up to the
+  script's `every`. The screen is redrawn every 64 frames.
 - **Times.** The runner times each of the 16 phases of a step
   (`docs/TIMEBASE.md`) and the tiles' animation, without the state hash
   and without its messages. A frame in which the speed setting skips the
@@ -94,26 +95,27 @@ All in Opera.
 | One state hash on the ARM60 | 26 ms (10 hashes timed at frame 5 of each script). Checksum format 0 took 531 ms. |
 | One message round trip | 0.64 ms |
 | One sim frame, overall | about 3.4 video frames, most of it the hash. smoke-city's 900 frames took about 3,100 video frames. The reference in the port's place took about 5,300. |
-| Drawing (`docs/DRAWING.md`) | Worst: 25 ms for the running screen, redrawn every 64 frames; 25 ms for one line of results; 64 ms for the menu; 98 ms for the times. Each screen shows its worst. These are test screens, drawn only when they change, never during play. |
+| Drawing (`docs/DRAWING.md`) | Worst: 25 ms for the running screen, redrawn every 64 frames; 97 ms for a full page of results; 66 ms for the menu; 98 ms for the times. Each screen shows its worst. These are test screens, drawn only when they change, never during play. |
 
 Time per phase over the FZ-1 set, in Opera, 2026-12-22. The FZ-1's own
 figures go beside these when it has run.
 
 | Phase | Average, ms | Worst, ms |
 | --- | --- | --- |
-| 0 valves, census | 2.3 | 40.5 |
-| 1-8 map scan | 11.0 to 16.8 | 48.8 |
+| 0 valves, census | 2.3 | 40.2 |
+| 1-8 map scan | 10.5 to 15.9 | 48.8 |
 | 9 census, tax | 1.5 | 49.6 |
 | 10 decay, messages | 7.0 | 8.7 |
-| 11 power | 13.5 | 244.9 |
-| 12 pollution, land value | 4.7 | 81.9 |
+| 11 power | 12.6 | 244.9 |
+| 12 pollution, land value | 4.6 | 81.8 |
 | 13 crime | 1.8 | 33.9 |
-| 14 population | 3.4 | 66.3 |
+| 14 population | 3.4 | 66.6 |
 | 15 fire, disasters | 0.6 | 8.4 |
-| Animated tiles, every frame they run | 8.2 | 18.7 |
+| Animated tiles, every frame they run | 7.9 | 18.0 |
 
-The averages are low where the speed setting makes a phase skip most of
-its turns.
+The averages count every turn of a phase, and phases 11 to 15 scan only
+on some of their turns (at speed 3, power on 1 in 5). An average there is
+not the cost of one scan; the worst is the figure to design with.
 
 The chain covers every frame (`docs/SCRIPT_FORMAT.md`, section 5), so the
 runner hashes the whole state, about 15,400 words, after each one. Most of
@@ -126,16 +128,18 @@ it is arrays, which the ARM60 reads a word at a time
   the pen colour, at least in Opera, so the colours `tm_launch.c` asks
   for (green MATCH, red failures) don't show. The words carry the
   result.
-- **Screens aren't compared pixel by pixel.** CI keeps each run's last
-  screen (`tools/emu/scriptcheck.py`, `--last-shot`) for review, and
-  checks the results through the `tm:` lines.
+- **What CI doesn't check on the screens.** `tools/emu/scriptcheck.py`
+  compares the menu, the results, the times and the running screen with
+  the text they should show. It leaves out the drawing time, the crash
+  and failure screens (whose `tm:` lines it checks), and the population's
+  value, which no result line has. CI keeps every picture.
 
 ## On the FZ-1
 
 `build/testmode/micropolis-test.iso` is the disc.
 
 1. At the menu press Up once, to "Run the FZ-1 set", then A.
-2. Wait for the results: about 16 minutes in Opera (57,000 video
+2. Wait for the results: about 17 minutes in Opera (60,000 video
    frames).
 3. Record the count on the results page, and any script that doesn't say
    MATCH with everything its lines show.

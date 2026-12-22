@@ -30,9 +30,9 @@ REFSIM  := $(ROOT)/build/ref-gcc-O0/refsim
 # six to eight minutes, so .github/workflows/long.yml runs them. SCRIPTS=... on make's command line picks others.
 SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | grep -v '^tests/scripts/long/' | LC_ALL=C sort)
 
-# The FZ-1's own set (Tier 3): every kind of event, in about 16
+# The FZ-1's own set (Tier 3): every kind of event, in about 17
 # minutes.
-TIER3 := smoke-city smoke-scenario smoke-tools tools-airport tools-big \
+TIER3 := smoke-city smoke-scenario smoke-tools tools-small tools-airport tools-big \
          tools-chalk tools-drags tools-edges tools-overlap budget-menu \
          city-missing level-3 disasters-yokohama lost
 
@@ -88,11 +88,11 @@ PORT_w_editor := -DanimateTiles=tm_animateTiles
 # The state hash reads the generator's state by this name (platform/runner).
 PORT_rand := -Dstatic= -Dnext=ref_rand_next
 
-$(OUT)/platform/%.o: $(ROOT)/platform/%.c $(PORT_HDRS)
+$(OUT)/platform/%.o: $(ROOT)/platform/%.c $(PORT_HDRS) $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(ARMCFLAGS) -Dmain=hl_main -DRUNNER='"3do armcc"' -c $< -o $@
 
-$(OUT)/tests/%.o: $(ROOT)/tests/%.c $(PORT_HDRS)
+$(OUT)/tests/%.o: $(ROOT)/tests/%.c $(PORT_HDRS) $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(ARMCFLAGS) -c $< -o $@
 

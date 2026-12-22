@@ -16,7 +16,8 @@ container/run.sh build/emu/oprun --core /opt/opera/opera_libretro.so \
 ```
 
 Options are listed at the top of `oprun.c`. `--last-shot PATH` saves
-the picture when the run ends, for runs that end on `--until`. Frames are video frames at
+the picture when the run ends, for runs that end on `--until`; `--tail N`
+runs N more frames after it, with presses and shots at `+K`. Frames are video frames at
 60 Hz, counted from 1. Button names are the 3DO's: `up down left right a
 b c p x l r`. A screen is saved as 320 x 240 big-endian `0RRRRRGGGGGBBBBB`
 values, the 3DO frame buffer's format, which `tools/m1/render.py` also
@@ -96,8 +97,13 @@ disc (`platform/testmode`) and runs `scriptcheck.py`:
   instruction, and a failed check, each at frame 40, must give CRASH and
   FAILED with that frame. A wrong `F 50` result line must give
   DIFFERENT from frame 50.
-- Each run's last screen is saved as a PNG (`oprun --last-shot`), and
-  CI keeps them.
+- "Run the FZ-1 set" runs the scripts of `scripts/TIER3`, all MATCH.
+- The menu, every page of results, the times and the running screen show
+  the text they should, cell by cell (the top of `scriptcheck.py` says
+  how).
+- The screens are saved as PNGs, and CI keeps them.
+
+The runs go at the same time, four at most.
 
 The runner is the port (`platform/testmode/README.md`). A sim frame takes
 about 3.4 video frames, because the runner hashes the whole state after

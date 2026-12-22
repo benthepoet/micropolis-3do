@@ -646,7 +646,8 @@ static int menu(void)
         else sprintf(buf, "Run the FZ-1 set, %d scripts", ntier3);
         {
           char line[64];
-          sprintf(line, "%c %s", i == sel ? '>' : ' ', buf);
+          /* The font has no '>'. */
+          sprintf(line, "%s %s", i == sel ? "--" : "  ", buf);
           scr_text(row, line, i == sel ? WHITE : GREY);
         }
       }

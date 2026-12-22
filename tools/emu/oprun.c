@@ -13,7 +13,7 @@
  *   oprun --core CORE.so --system DIR --iso IMAGE --frames N
  *         [--opt KEY=VALUE]... [--press FRAME:LEN:BUTTONS]...
  *         [--shot FRAME:PATH]... [--last-shot PATH]
- *         [--log PATH [--until TEXT]]
+ *         [--log PATH [--until TEXT [--tail N]]]
  *         [--wall-timeout SECONDS]
  *
  *   --system DIR   libretro system directory (where a BIOS file would be)
@@ -40,6 +40,9 @@
  *                  that may run, and the run fails (exit 3) if TEXT has
  *                  not appeared by then. Shots after the stop are not
  *                  taken, and fail the run.
+ *   --tail         run N more frames after --until's text is seen. A
+ *                  --press or --shot whose FRAME is written +K is at the
+ *                  Kth of them.
  *   --wall-timeout stop with exit 4 once the run has taken SECONDS of
  *                  real time (to within a second: time() counts whole
  *                  seconds), checked every 60 frames, so a hung 3DO
@@ -65,8 +68,9 @@
 
 #define MAX_ITEMS 256
 
-typedef struct { long frame; long len; unsigned mask; } Press;
-typedef struct { long frame; const char *path; int done; } Shot;
+/* after: FRAME was written +K, and counts from --until's text. */
+typedef struct { long frame; long len; unsigned mask; int after; } Press;
+typedef struct { long frame; const char *path; int done; int after; } Shot;
 typedef struct { const char *key; const char *value; } Opt;
 
 static Press presses[MAX_ITEMS];
@@ -310,7 +314,7 @@ static void video_refresh(const void *data, unsigned w, unsigned h,
   h = last_h;
   pitch = last_pitch;
   for (i = 0; i < nshots; i++)
-    if (shots[i].frame == frame && !shots[i].done) {
+    if (shots[i].frame == frame && !shots[i].after && !shots[i].done) {
       write_shot(shots[i].path, data, w, h, pitch);
       shots[i].done = 1;
     }
@@ -334,7 +338,8 @@ static void input_poll(void)
 
   held = 0;
   for (i = 0; i < npresses; i++)
-    if (frame >= presses[i].frame && frame < presses[i].frame + presses[i].len)
+    if (!presses[i].after && frame >= presses[i].frame &&
+        frame < presses[i].frame + presses[i].len)
       held |= presses[i].mask;
 }
 
@@ -372,6 +377,7 @@ int main(int argc, char **argv)
 {
   const char *core = NULL, *iso = NULL, *log = NULL;
   long frames = -1;
+  long tail = 0;                 /* --tail frames */
   long wall = 0;                 /* --wall-timeout seconds; 0 for none */
   time_t start = 0;
   int timed_out = 0;
@@ -427,6 +433,13 @@ int main(int argc, char **argv)
       if (*end != '\0' || wall < 1)
         die("bad --wall-timeout %s", v);
     }
+    else if (strcmp(a, "--tail") == 0) {
+      char *end;
+
+      tail = strtol(v, &end, 10);
+      if (*end != '\0' || tail < 1)
+        die("bad --tail %s", v);
+    }
     else if (strcmp(a, "--until") == 0) {
       until = v;
       if (strlen(until) == 0 || strlen(until) >= sizeof seen / 2)
@@ -452,6 +465,7 @@ int main(int argc, char **argv)
           sscanf(v, "%ld:%ld:%127s", &presses[npresses].frame,
                  &presses[npresses].len, list) != 3)
         die("bad --press %s", v);
+      presses[npresses].after = v[0] == '+';
       presses[npresses++].mask = parse_buttons(list);
     } else if (strcmp(a, "--last-shot") == 0) {
       last_shot = v;
@@ -467,6 +481,7 @@ int main(int argc, char **argv)
         if (end != colon || shots[nshots].frame < 1)
           die("bad --shot %s", v);
       }
+      shots[nshots].after = v[0] == '+';
       shots[nshots++].path = colon + 1;
     } else
       die("unknown argument %s", a);
@@ -475,11 +490,19 @@ int main(int argc, char **argv)
   if (core == NULL || iso == NULL || frames < 1)
     die("usage: oprun --core CORE.so --system DIR --iso IMAGE --frames N "
         "[--opt K=V] [--press F:LEN:BUTTONS] [--shot F:PATH] [--last-shot PATH] "
-        "[--log PATH [--until TEXT]] [--wall-timeout SECONDS]");
+        "[--log PATH [--until TEXT [--tail N]]] [--wall-timeout SECONDS]");
   if (until != NULL && log == NULL)
     die("--until needs --log");
+  if (tail > 0 && until == NULL)
+    die("--tail needs --until");
+  for (i = 0; i < npresses; i++)
+    if (presses[i].after && presses[i].frame > tail)
+      die("--press at +%ld is past --tail %ld", presses[i].frame, tail);
   for (i = 0; i < nshots; i++)
-    if (shots[i].frame > frames)
+    if (shots[i].after && shots[i].frame > tail)
+      die("--shot at +%ld is past --tail %ld", shots[i].frame, tail);
+  for (i = 0; i < nshots; i++)
+    if (!shots[i].after && shots[i].frame > frames)
       die("--shot at frame %ld is past --frames %ld", shots[i].frame, frames);
   if (log != NULL)
     redirect_log(log);
@@ -542,6 +565,22 @@ int main(int argc, char **argv)
       failed = 3;
     } else
       printf("until %ld\n", frame <= frames ? frame : frames);
+    if (!failed && tail > 0) {
+      long base = frame <= frames ? frame : frames;
+
+      for (i = 0; i < npresses; i++)
+        if (presses[i].after) {
+          presses[i].frame += base;
+          presses[i].after = 0;
+        }
+      for (i = 0; i < nshots; i++)
+        if (shots[i].after) {
+          shots[i].frame += base;
+          shots[i].after = 0;
+        }
+      for (frame = base + 1; frame <= base + tail; frame++)
+        r_run();
+    }
   }
 
   if (last_shot != NULL) {
