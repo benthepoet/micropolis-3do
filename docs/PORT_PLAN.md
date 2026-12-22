@@ -163,7 +163,7 @@ Claude Opus implements; Claude Sonnet reviews every pull request adversarially; 
 
 ### Governance of protected paths
 
-These paths change only through a "reference PR" that the owner approves, enforced with CODEOWNERS: `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` and `.claude/agents/`.
+These paths change only through a "reference PR" that the owner approves, enforced with CODEOWNERS: `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, `platform/runner/` (the port's script checks), `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` and `.claude/agents/`.
 
 - Golden traces are generated only by CI from a tagged reference build, and stored with that tag and the checksum-format version.
 - Every regeneration is logged in `tests/golden/CHANGELOG.md` with its reason.
