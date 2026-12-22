@@ -206,8 +206,7 @@ UIDidLoadCity(void)
         play_game();
 }
 
-/* UIDidntLoadCity. The port checks a file before it loads it, so this is
- * not reached (docs/STUB_SPEC.md, section 5). */
+/* UIDidntLoadCity: the city's file is missing or isn't a city. */
 void
 UIDidntLoadCity(const char *msg)
 {

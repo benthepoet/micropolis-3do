@@ -43,6 +43,10 @@ typedef struct EditorPlace {
 extern EditorPlace editor_place;
 struct SimView;
 extern struct SimView *editor_view, *map_view;
+/* The editor's size in pixels: 256x256, as the reference's. A host with a
+ * screen sets the size it shows, before StartGame, so that a tool can
+ * reach every tile on it (docs/STUB_SPEC.md, section 7). */
+extern int editor_w, editor_h;
 void EditorMake(void);
 void MapMake(void);
 void EditorPan(int x, int y);
@@ -52,7 +56,8 @@ void EraseOverlay(void);
 /* game.c: what the player can do. Each is one of the original's UI
  * procedures, named beside its definition. */
 /* StartGame is main and tk_main's start, after Startup, StartupGameLevel
- * and StartupName are set. */
+ * and StartupName are set. Startup is a scenario, a city or a new city,
+ * never 0: the views are made only if a game starts (section 5). */
 void StartGame(void);
 void GameSetTool(int state);
 void GamePan(int x, int y);
@@ -71,7 +76,8 @@ void BudgetOpen(void);
 void BudgetContinue(void);
 void BudgetReset(void);
 void BudgetCancel(void);
-/* Set when a scenario is lost: no game goes on after it (section 4). */
+/* Set when a scenario is lost: no game goes on after it (section 4), so
+ * nothing clears it. */
 extern int game_lost;
 
 #endif

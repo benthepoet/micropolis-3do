@@ -45,7 +45,8 @@ def script(number):
         "micropolis-script 1",
         "name random-%d" % number,
         r.choice(["start scenario %d" % r.randint(1, 8),
-                  "start city " + r.choice(CITIES),
+                  "start city " + (r.choice(CITIES) if r.random() < 0.9
+                                   else "nothere.cty"),
                   "start generate 1"]),
         "seed %d" % r.getrandbits(32),
         "frames %d" % frames,
@@ -79,10 +80,13 @@ def script(number):
             if r.random() < 0.5:
                 x, y = r.randrange(120), r.randrange(100)
                 add("pan %d %d" % (x * 16, y * 16))
-            add("tool " + r.choice(TOOLS))
+            # A long chalk stroke needs more room than its first 32 points.
+            long = r.random() < 0.1
+            add("tool " + ("chalk" if long else r.choice(TOOLS)))
             at = near()
             add(r.choice(["down ", "down ", "cdown "]) + at)
-            for _ in range(r.choice([0, 0, 1, 3])):
+            for _ in range(r.randint(33, 90) if long else
+                           r.choice([0, 0, 1, 3])):
                 at = near()
                 add("drag " + at)
                 if r.random() < 0.3 and frame + 1 < frames:

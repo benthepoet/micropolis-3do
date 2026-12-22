@@ -5,8 +5,7 @@
  * The core's two views, one editor and one map (docs/STUB_SPEC.md,
  * section 7), and the chalk's lines. How many views there are and when
  * each updates is state; where the editor looks decides only which point
- * of the map a tool gets. The editor is 256x256 pixels, as the
- * reference's. Nothing here draws. */
+ * of the map a tool gets. Nothing here draws. */
 #include "string.h"
 
 #include "../../core/sim.h"
@@ -18,6 +17,7 @@
 #define POINT_BATCH 32
 
 SimView *editor_view, *map_view;
+int editor_w = 256, editor_h = 256;
 EditorPlace editor_place = { 0, 0, 0, 0, 0, 0, -1, -1 };
 
 /* DoAdjustPan (w_x.c), without its drawing. */
@@ -148,8 +148,8 @@ void
 EditorMake(void)
 {
     editor_view = (SimView *)MemAllocZero(sizeof(SimView));
-    InitNewView(editor_view, "MicropolisEditor", Editor_Class, EDITOR_W,
-                EDITOR_H);
+    InitNewView(editor_view, "MicropolisEditor", Editor_Class, editor_w,
+                editor_h);
     DoNewEditor(editor_view);
     ViewRedraw(editor_view);
     editor_view->visible = 1;
