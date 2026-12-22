@@ -1,0 +1,7 @@
+# micropolis-result 1
+# script budget-no-answer sha256 aee219063582012e7ea2323ed57e7da3e67f9bb4255c61b301eda21e93bc7750
+# runner refsim
+# checksum-format 1
+F 100 4845 1000000 0a4052fc b4f62c80
+F 153 4848 991295 cda35009 6cae7d4a
+E 153 4e0b9f7f stopped no-pending-events

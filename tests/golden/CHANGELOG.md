@@ -55,3 +55,11 @@ order: merge it, tag a `main` commit that has it, and regenerate.
 - Scripts: 3
 - Run: https://github.com/benthepoet/micropolis-3do/actions/runs/49038190354
 - Reason: Auto-goto now updates the maps, as the original does; smoke-city runs with it on (PR #36)
+
+## 2026-12-22 ref-5
+
+- Commit: `f5f56e40e6ed236cbfe404d92df7f88269521be0`
+- Checksum format: 1
+- Scripts: 79
+- Run: https://github.com/benthepoet/micropolis-3do/actions/runs/51157986765
+- Reason: M2 script suite: first goldens for 52 long and 24 short scripts (PR #95)
