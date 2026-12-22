@@ -94,7 +94,8 @@ In Opera, 2026-12-22. The FZ-1 decides.
 | What | Figure |
 | --- | --- |
 | Map and sprites, view still | 12.3 to 12.8 ms a picture, worst 14.0 (500 at a time, Deadwood, Tokyo and others) |
-| With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late |
+| The most sprites there can be: 64 of the largest, all on the screen | 18.0 ms a picture, worst 18.9 (the PR #99 review, with the preview's `DRAW_LOG=3`). Not seen in play: the original makes one of each type, and explosions |
+| With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late, even with 64 sprites as well (about 25 ms) |
 | Scrolling | 480 pixels in 2 seconds: full speed |
 | Deadwood at Normal | about 34 frames a second, of the original's 40 |
 
