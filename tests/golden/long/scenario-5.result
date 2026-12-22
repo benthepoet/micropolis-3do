@@ -1,0 +1,10 @@
+# micropolis-result 1
+# script scenario-5 sha256 27bf7d7be440ced8b586e43ab586c1ea6999097101a4c9f2b8cdffcdb217eb01
+# runner refsim
+# checksum-format 1
+F 768 2786 18412 16c734ad eec10f12
+F 1536 2834 16801 30ca2aa3 8ee2b275
+F 2304 2882 15154 89ee3c1e e5390bd6
+F 3072 2930 13266 b51fcef7 c27095dd
+F 3834 2977 11510 fb5ce79c 00363cf3
+E 3834 59deaa59 stopped no-pending-events
