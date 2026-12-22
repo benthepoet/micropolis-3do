@@ -161,6 +161,10 @@ and the animated tiles.
   50-year scripts all run at speed 3.
 - **The average is over for Kobe** (`docs/OPTIMIZATIONS.md`).
 
+**Still to measure**, from M0a's list (`docs/M0A_RESULTS.md`, "Not yet
+measured"): Kobe at Medium and Slow, and a fire spreading through a dense
+city with every sprite active. The game's disc can show both.
+
 ## Running the prototype
 
 `container/run.sh make -C spike/timeslice run` builds one disc for each
