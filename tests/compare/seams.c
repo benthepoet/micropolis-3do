@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The platform's side of core/platform_api.h, for the comparison. The
  * seeds are in seed.c, with the case that sets them. */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,10 @@ extern int ref_Pause(void);
 extern void Pause(void);
 extern int ref_UpdateBudget(void), ref_UpdateBudgetWindow(void);
 extern void UpdateBudget(void), UpdateBudgetWindow(void);
-extern int ref_InitGame(void), ref_Kick(void);
+extern short *ref_Map[WORLD_X];
+extern int ref_InitGame(void), ref_sim_update(void), ref_Kick(void);
+extern void sim_update(void);
+extern int SimCmdFill(int);
 extern void ref_UpdateMaps(void);
 
 /* What the original's UI calls do to its state (docs/STUB_SPEC.md): a
@@ -29,9 +33,12 @@ extern void ref_UpdateMaps(void);
  * figures up to date (section 3; remembering the funding is the
  * platform's own and changes nothing here). A new game runs InitGame and
  * UpdateMaps; the chalk, the views' starting values and the idle jobs are
- * left to the script suite. Each of these is a script's command, which
- * also calls Kick. UIAutoGoto does nothing: the editor's own auto-goto
- * starts off (section 7). */
+ * left to the script suite. A generated city runs sim_update, and one that
+ * can't be loaded clears the map and calls UpdateMaps. The calls that start
+ * the game (UIPlayNewCity, UIStartLoad, UIStartScenario, UIDidLoadCity) are
+ * left to the script suite too. Each of these is a script's command, and
+ * all but FireBomb, sim_update and the clearing also call Kick. UIAutoGoto
+ * does nothing: the editor's own auto-goto starts off (section 7). */
 void
 cmp_ui_effect(const char *text)
 {
@@ -46,6 +53,17 @@ cmp_ui_effect(const char *text)
     if (strcmp(text, "UINewGame") == 0) {
         ref_InitGame();
         ref_Kick();
+        ref_UpdateMaps();
+        ref_Kick();
+    }
+    if (strcmp(text, "UIDidGenerateNewCity") == 0)
+        ref_sim_update();
+    if (strncmp(text, "UIDidntLoadCity ", 16) == 0) {
+        int x, y;
+
+        for (x = 0; x < WORLD_X; x++)
+            for (y = 0; y < WORLD_Y; y++)
+                ref_Map[x][y] = 0;
         ref_UpdateMaps();
         ref_Kick();
     }
@@ -74,6 +92,129 @@ UIMakeSound(const char *channel, const char *id)
     cmp_ui(text);
     if (strstr(id, "[MonsterSpeed]"))
         Rand(40);
+}
+
+void
+UIPlayNewCity(void)
+{
+    cmp_ui("UIPlayNewCity");
+}
+
+void
+UIReallyStartGame(void)
+{
+    cmp_ui("UIReallyStartGame");
+}
+
+void
+UIStartLoad(void)
+{
+    cmp_ui("UIStartLoad");
+}
+
+void
+UIDidLoadScenario(void)
+{
+    cmp_ui("UIDidLoadScenario");
+}
+
+void
+UIDidLoadCity(void)
+{
+    cmp_ui("UIDidLoadCity");
+}
+
+void
+UISaveCityAs(void)
+{
+    cmp_ui("UISaveCityAs");
+}
+
+void
+UIDidSaveCity(void)
+{
+    cmp_ui("UIDidSaveCity");
+}
+
+void
+UIStartScenario(int scenario)
+{
+    char text[64];
+
+    sprintf(text, "UIStartScenario %d", scenario);
+    cmp_ui(text);
+}
+
+void
+UIDidGenerateNewCity(void)
+{
+    cmp_ui("UIDidGenerateNewCity");
+    sim_update();
+}
+
+void
+UIDidntLoadCity(const char *msg)
+{
+    char text[1200];
+
+    sprintf(text, "UIDidntLoadCity {%s}", msg);
+    cmp_ui(text);
+    SimCmdFill(0);
+    UpdateMaps();
+    Kick();
+}
+
+void
+UIDidntSaveCity(const char *msg)
+{
+    char text[1200];
+
+    sprintf(text, "UIDidntSaveCity {%s}", msg);
+    cmp_ui(text);
+}
+
+/* Files: the PC's own, as the original uses them. */
+char *ResourceDir;
+
+void *
+FileOpen(const char *name, const char *mode)
+{
+    return fopen(name, mode);
+}
+
+int
+FileClose(void *f)
+{
+    return fclose((FILE *)f);
+}
+
+long
+FileSize(void *f)
+{
+    long size;
+
+    fseek((FILE *)f, 0L, SEEK_END);
+    size = ftell((FILE *)f);
+    fseek((FILE *)f, 0L, SEEK_SET);
+    return size;
+}
+
+int
+FileRead(void *buf, int size, int len, void *f)
+{
+    return (int)fread(buf, size, len, (FILE *)f);
+}
+
+int
+FileWrite(const void *buf, int size, int len, void *f)
+{
+    return (int)fwrite(buf, size, len, (FILE *)f);
+}
+
+const char *
+FileError(void)
+{
+    return errno ? strerror(errno) : "";
 }
 
 void

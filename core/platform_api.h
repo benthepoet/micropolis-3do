@@ -17,6 +17,20 @@
  * the script's seed in a test, a varying number in play. */
 int SeedValue(void);
 
+/* Files. FileOpen's mode is fopen's, "r" or "w"; it returns null if it can't.
+ * FileSize leaves the file at its start. FileRead and FileWrite move len
+ * items of size bytes, as they are, and return how many were moved whole.
+ * FileError is the text of the last file error, or "". */
+void *FileOpen(const char *name, const char *mode);
+int FileClose(void *f);
+long FileSize(void *f);
+int FileRead(void *buf, int size, int len, void *f);
+int FileWrite(const void *buf, int size, int len, void *f);
+const char *FileError(void);
+
+/* The folder the scenarios are in, the platform's to set. */
+extern char *ResourceDir;
+
 /* Memory, cleared to zero. The core asks for the same blocks in the same
  * order as the original, and never checks for failure, so the platform
  * must stop with a message if there isn't enough. Every block starts at a
@@ -68,6 +82,23 @@ void DebugPrint(const char *text);
 /* UIInitializeSound */
 void UIInitializeSound(void);
 
+/* A city or scenario is starting, was loaded, made or saved, or was not.
+ * What each does to the core is in docs/STUB_SPEC.md, sections 5 and 11.
+ * UIPlayNewCity, UIStartLoad, UIStartScenario and, during play,
+ * UIDidLoadCity start the game; UIDidntLoadCity clears the map (FillMap(0),
+ * then UpdateMaps and Kick); UIDidGenerateNewCity runs sim_update. */
+void UIPlayNewCity(void);
+void UIReallyStartGame(void);
+void UIStartLoad(void);
+void UIStartScenario(int scenario);
+void UIDidGenerateNewCity(void);
+void UIDidLoadScenario(void);
+void UIDidLoadCity(void);
+void UIDidntLoadCity(const char *msg);
+void UISaveCityAs(void);
+void UIDidSaveCity(void);
+void UIDidntSaveCity(const char *msg);
+
 /* UIShutDownSound (never called) */
 void UIShutDownSound(void);
 
@@ -85,7 +116,7 @@ void UISoundOff(void);
  * chalk from sim->overlay, gives the views their starting values, runs the
  * idle jobs, and calls UpdateMaps and Kick, in that order (section 11; the
  * exact calls are UINewGame's in ref/patches/headless/headless.tcl, and
- * the views' commands Kick too). So one update is waiting afterwards. */
+ * of the views' commands Pan and MapState Kick too). So one update is waiting afterwards. */
 void UINewGame(void);
 
 /* sim_init's own start of the platform: the graphs' pictures and the map

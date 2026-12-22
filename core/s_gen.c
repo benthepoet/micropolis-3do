@@ -63,6 +63,7 @@
  * 3DO, begun in 2026. It is translated from src/sim/s_gen.c of the original. */
 
 #include "sim.h"
+#include "platform_api.h"
 
 
 /* Generate Map */
@@ -84,6 +85,44 @@ int CreateIsland = -1;		/* -1 => 10%, 0 => never, 1 => always */
 
 /* GenerateNewCity and GenerateSomeCity wait for DoSimInit and the editors'
  * functions. */
+
+
+/* from s_gen.c: GenerateNewCity */
+void
+GenerateNewCity(void) 
+{
+  GenerateSomeCity(Rand16());
+}
+
+
+/* from s_gen.c: GenerateSomeCity */
+/* Split: ckfree is MemFree, gettimeofday is ClockNow. */
+void
+GenerateSomeCity(int r)
+{
+  if (CityFileName != NULL) {
+    MemFree(CityFileName);
+    CityFileName = NULL;
+  }
+
+  ClockNow(&start_time.tv_sec, &start_time.tv_usec);
+
+  GenerateMap(r);
+  ScenarioID = 0;
+  CityTime = 0;
+  InitSimLoad = 2;
+  DoInitialEval = 0;
+
+  InitWillStuff();
+  ResetMapState();
+  ResetEditorState();
+  InvalidateEditors();
+  InvalidateMaps();
+  UpdateFunds();
+  DoSimInit();
+  UIDidGenerateNewCity();
+  Kick();
+}
 
 
 /* from s_gen.c: ERand */

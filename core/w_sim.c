@@ -66,10 +66,12 @@
  * (docs/FUNCTION_MAP.md, w_sim.h): each keeps its setting branch and its
  * checks, takes the value as an int, and returns TCL_OK or TCL_ERROR as
  * the command did. Reading a value is reading the global, which the
- * command's result text only printed. A value the platform gives is always
- * a number, so the command's Tcl_GetInt never fails here. */
+ * command's result text only printed. SimCmdCityFileName takes a text. Any
+ * other value the platform gives is a number, so the command's Tcl_GetInt never fails here. */
 
+#include "string.h"
 #include "sim.h"
+#include "platform_api.h"
 
 
 #define ACCESS_INT(var) \
@@ -332,6 +334,26 @@ int SimCmdDoNotices(int val)
 {
   DoNotices = val;
   MustUpdateOptions = 1; Kick();
+
+  return (TCL_OK);
+}
+
+
+/* from w_sim.c: SimCmdCityFileName */
+/* Split: ckfree and ckalloc are MemFree and MemAlloc. The original asks
+ * ckalloc for strlen(argv[0]) + 1 bytes, 4 for "sim", and writes past
+ * them. The port asks for the name's own length, the one change in what
+ * this file does (BUG-018, the owner's decision). */
+int SimCmdCityFileName(char *name)
+{
+  if (CityFileName != NULL) {
+    MemFree(CityFileName);
+    CityFileName = NULL;
+  }
+  if (name[0] != '\0') {
+    CityFileName = (char *)MemAlloc(strlen(name) + 1);
+    strcpy(CityFileName, name);
+  }
 
   return (TCL_OK);
 }

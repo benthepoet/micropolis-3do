@@ -368,7 +368,7 @@ done ConnecTile _LayDoze _LayRoad _LayRail _LayWire _FixZone _FixSingle
 done checkBigZone checkSize put3x3Rubble put4x4Rubble put6x6Rubble
 done DidTool bulldozer_tool MoveObjects DoBusSprite
 done SimCmdAutoBudget SimCmdAutoBulldoze SimCmdAutoGoto SimCmdDisasters SimCmdSound
-done SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest
+done SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest SimCmdCityFileName
 done SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund
 done SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland
 done SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdSkip
@@ -392,3 +392,9 @@ done sim_update_evaluations sim_loop
 done InitWillStuff ResetMapState ResetEditorState sim_init InitGraphMax
 done DoNewGame InitGame ResetLastKeys ShutDownSound StartBulldozer
 done StopBulldozer SoundOff DoStartSound DoStopSound
+done _swap_shorts _swap_longs _half_swap_longs _load_short _load_long
+done _save_short _save_long _load_file loadFile saveFile LoadScenario
+done DidLoadScenario LoadCity DidLoadCity DidntLoadCity SaveCity
+done DoSaveCityAs DidSaveCity DidntSaveCity SaveCityAs
+done GenerateNewCity GenerateSomeCity GameStarted DoPlayNewCity
+done DoReallyStartGame DoStartLoad DoStartScenario

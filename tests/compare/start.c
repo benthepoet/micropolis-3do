@@ -71,8 +71,8 @@ histories(void)
     }
 }
 
-/* Everything a start sets, holding something else. */
-static void
+/* In state.h. */
+void
 old_game(int k)
 {
     int i;
