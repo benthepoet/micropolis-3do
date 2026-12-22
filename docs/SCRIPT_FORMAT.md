@@ -290,6 +290,20 @@ Golden traces live in `tests/golden/<group>/<name>.result`. Only CI
 writes them, from a tagged reference (`tests/golden/CHANGELOG.md`), and
 Tier 1 checks on every PR that they are exactly that tag's results.
 
+CI makes them from `main`, so a new or changed script has none until it is
+merged. Its PR lists it in `tests/scripts/PENDING`, one `<group>/<name>` a
+line. Tier 1 then compares the port with the reference itself on it. The
+run that makes the golden traces covers every script and removes the list.
+A script with no golden trace that is not on the list fails Tier 1.
+
+The groups:
+
+| Group | What it holds |
+| --- | --- |
+| `m0c` | The first three, which test the runners |
+| `m2` | Short scripts, each for one part of the interface: tools, disasters, options, speeds, the budget, winning, losing |
+| `long` | The plan's test set: every scenario, every bundled city and 20 generated maps, for 50 years. On the 3DO they run weekly and at milestones (`.github/workflows/long.yml`), not on every PR |
+
 `checksum-format` changes whenever the hashed state, its order or the hash
 function changes. Golden traces record it, and CI regenerates them when it
 changes (`tests/golden/CHANGELOG.md`).

@@ -14,9 +14,10 @@ scripts, run headless in Opera, give the PC reference's result files.
 3. The last screen of each run is kept in OUTDIR for review (all.png,
    undef.png, check.png, diff.png); CI keeps them as artifacts.
 
-Usage: scriptcheck.py OPRUN CORE SYSTEMDIR TESTDIR OUTDIR [WALL]
+Usage: scriptcheck.py OPRUN CORE SYSTEMDIR TESTDIR OUTDIR [WALL [only]]
   TESTDIR  build/testmode: the ISO and disc/ from its make
   WALL     real-time limit for each emulator run, seconds (default 1500)
+  only     part 1 alone: the launcher's tests need smoke-city on the disc
 Run it with: container/run.sh make -C tools/emu scriptcheck
 """
 import os
@@ -144,6 +145,9 @@ def main():
                     print("  first difference at line %d:\n    pc:  %s\n    3do: %s"
                           % (i + 1, x, y))
                     break
+
+    if sys.argv[7:] == ["only"]:
+        return fail
 
     # 2. The launcher's own tests, entries after the scripts: bad
     #    instruction and failed check at frame 40, and a wrong "F 50"

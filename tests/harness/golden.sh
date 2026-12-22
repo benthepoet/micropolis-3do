@@ -16,6 +16,12 @@
 #       CI only (.github/workflows/golden.yml). Writes tests/golden from
 #       the tag and adds a tests/golden/CHANGELOG.md entry.
 #
+# A new or changed script has no golden trace until CI makes one from
+# main, so its PR lists it in tests/scripts/PENDING, one <group>/<name> a
+# line. verify leaves out only those, and platform/runner compares the
+# port with the reference itself on them. generate covers every script
+# and removes the list.
+#
 # Only gcc -O0 makes goldens. crosscheck.sh shows the other builds agree.
 set -e
 cd "$(dirname "$0")/../.."
@@ -29,7 +35,14 @@ warn() {
   echo "golden: WARNING: $*"
 }
 
+P=tests/scripts/PENDING
 scripts() { find tests/scripts -name '*.mps' | LC_ALL=C sort; }
+pending() { [ ! -f "$P" ] || grep -v '^#' "$P" | grep . || true; }
+# From a list of ./<group>/<name>.result, those that aren't pending.
+settled() {
+  pending | sed 's#.*#./&.result#' > "$W/pending"
+  LC_ALL=C grep -Fxv -f "$W/pending" || true
+}
 
 # Script names are unique across groups: a result file names its script
 # only by name (docs/SCRIPT_FORMAT.md, section 2).
@@ -65,13 +78,14 @@ build_tag() {
 run() {
   t=$1 out=$2
   rm -rf "$out"
-  for mps in $(scripts); do
-    rel=${mps#tests/scripts/}
-    mkdir -p "$out/$(dirname "$rel")"
-    container/run.sh sh -c 'cd "$1" && build/ref-gcc-O0/refsim \
-      -H ref/micropolis-activity -T ref/patches/headless/headless.tcl \
-      -r "/work/$2"' run "$t" "$mps" > "$out/${rel%.mps}.result"
-  done
+  mkdir -p "$out"
+  (cd tests/scripts && find . -type d) | (cd "$out" && xargs mkdir -p)
+  # As many at once as there are processors. Each writes its own file.
+  container/run.sh sh -c 'cd "$1" && find /work/tests/scripts -name "*.mps" |
+    xargs -P "$(nproc)" -I{} sh -c '\''r=${2#/work/tests/scripts/}
+      build/ref-gcc-O0/refsim -H ref/micropolis-activity \
+        -T ref/patches/headless/headless.tcl -r "$2" \
+        > "/work/$1/${r%.mps}.result"'\'' one "$2" {}' run "$t" "$out"
 }
 
 field() { sed -n "s/^$1 //p" "$G/REFERENCE"; }
@@ -98,9 +112,12 @@ verify)
     die "tag $tag no longer points at $(field commit)"
   build_tag "$tag" verify
   run "$W/src" "$W/tag"
+  for n in $(pending); do
+    [ -f "tests/scripts/$n.mps" ] || die "$P names $n, which is not a script"
+  done
   # Exactly the same files, with the same bytes.
-  (cd "$G" && find . -name '*.result' | LC_ALL=C sort) > "$W/have"
-  (cd "$W/tag" && find . -name '*.result' | LC_ALL=C sort) > "$W/want"
+  (cd "$G" && find . -name '*.result' | LC_ALL=C sort) | settled > "$W/have"
+  (cd "$W/tag" && find . -name '*.result' | LC_ALL=C sort) | settled > "$W/want"
   cmp -s "$W/have" "$W/want" ||
     { diff "$W/have" "$W/want" | sed 's/^</  extra golden:/;s/^>/  missing golden:/' | grep golden;
       die "tests/golden and tests/scripts do not match: regenerate"; }
@@ -115,6 +132,9 @@ verify)
   [ -z "$fmt" ] || [ "$fmt" = "$(field checksum-format)" ] ||
     die "REFERENCE says checksum-format $(field checksum-format), results say $fmt"
   say "$(wc -l < "$W/want") golden traces are exactly $tag's results"
+  n=$(pending | wc -l)
+  [ "$n" = 0 ] ||
+    warn "$n scripts in $P have no golden trace yet: tag and regenerate after merge"
   # Today's reference: a difference is expected after a reference PR that
   # changes behaviour, until the goldens are regenerated from a new tag.
   container/run.sh make -s -C ref/build CC=gcc OPT=-O0 >/dev/null
@@ -142,6 +162,7 @@ generate)
     cp "$W/tag/$f" "$G/$f"
   done
   find "$G" -type d -empty -delete
+  rm -f "$P"
   fmt=$(format_of "$G")
   [ -n "$fmt" ] || die "no scripts, so no goldens to write"
   commit=$(git rev-parse "$tag^{commit}")

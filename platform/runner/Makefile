@@ -49,7 +49,8 @@ endef
 $(foreach l,$(LEVELS),$(eval $(call build,$(l))))
 
 check: all
-	sh $(HERE)/check.sh $(LEVELS)
+	$(MAKE) -s -C $(UP)/ref/build CC=gcc OPT=-O0
+	cd $(UP) && sh platform/runner/check.sh $(LEVELS)
 
 random: $(OUT)/O0/portsim
 	$(MAKE) -s -C $(UP)/ref/build CC=gcc OPT=-O0

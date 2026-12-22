@@ -5,6 +5,10 @@ and writes its result file. It is Tier 1's trace test: the result must
 equal the golden trace, which holds the original's state and UI calls at
 every frame.
 
+A script listed in `tests/scripts/PENDING` has no golden trace yet
+(`docs/SCRIPT_FORMAT.md`, section 5). `check` compares the port with the
+reference's own result on it instead.
+
 ```sh
 container/run.sh make -C platform/runner          # build/runner/O0/portsim, O2/portsim
 container/run.sh make -C platform/runner check    # every script against its golden trace
