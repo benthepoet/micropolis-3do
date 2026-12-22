@@ -5,7 +5,8 @@
 
 /* Seeds the city's random numbers when a game starts. */
 extern unsigned long host_seed;
-/* The length of a file on the disc, or -1 if it can't be read. */
-long host_file_size(const char *name);
+/* Reads a file of this many bytes into memory, for the core's next FileOpen
+ * of that name. Returns 0 if it can't, or if the file isn't that long. */
+int host_ready(const char *name, long size);
 
 #endif

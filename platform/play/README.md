@@ -51,8 +51,14 @@ and `platform/video/`.
   steps the core drew at random for it.
 - **Tiles move on the display's own clock**, 10 frames a second, and
   factories get their own smoke (`platform/video/anim.c`, BUG-006).
-- **No budget screen yet.** The budget is automatic. When a city can't pay,
-  the original opens the budget and waits; here it is cancelled at once.
+- **The options are the city's own**, as in the original: a city's file says
+  whether its sound, automatic budget and automatic bulldozing are on.
+- **No budget screen yet.** The original opens the budget and waits for the
+  player: once a year if the city's budget isn't automatic (Deadwood,
+  Medieval Isle), and when a city can't pay. Until M7 builds the screen, the
+  disc answers Continue at once.
+- **A city's file is read whole and checked first.** If that fails, the
+  status line says so and the running city goes on.
 - **A second city** starts from where the last one left off, as in the
   original (`platform/preview/README.md`, "Switching cities"). No comparison
   covers that yet (`docs/STUB_SPEC.md`, section 5).
@@ -68,14 +74,17 @@ script and writes its state at that frame. Then:
   the original's state. The script has its own copy of the display's rules,
   made from the original's tables.
 
-The 15 cases have a train, helicopter, plane, ship, monster, tornado and
-explosions, an earthquake, bolts, the four kinds of factory with and without
-power, and two corners of the map. The original's own shaking isn't kept
+The 18 cases have a train, helicopter, plane, ship, monster, tornado and
+explosions, the menu's other disasters, pause and two of the speeds, a yearly
+budget, bolts, the four kinds of factory with and without power, and two
+corners of the map. Two show the status lines and the menu, whose text is
+read from the picture. The original's own shaking isn't kept
 anywhere, so that picture takes it from the 3DO's log; the state hash covers
 the random numbers behind it.
 
-Two more runs use the disc as the player has it: one scrolls, opens the
-menu, loads Tokyo and sends the monster, and one loads all 14 places in turn.
+Three more runs use the disc as the player has it: one scrolls, opens the
+menu, loads Tokyo and sends the monster; one loads all 14 places in turn; and
+one has two bad files.
 `pacetest.c` checks the pace on the PC.
 
 ## Measured
@@ -84,7 +93,7 @@ In Opera, 2026-12-22. The FZ-1 decides.
 
 | What | Figure |
 | --- | --- |
-| Map and sprites, view still | 12.3 to 12.7 ms a picture, worst 13.7 (500 at a time, Deadwood, Tokyo and others) |
+| Map and sprites, view still | 12.3 to 12.8 ms a picture, worst 14.0 (500 at a time, Deadwood, Tokyo and others) |
 | With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late |
 | Scrolling | 480 pixels in 2 seconds: full speed |
 | Deadwood at Normal | about 34 frames a second, of the original's 40 |

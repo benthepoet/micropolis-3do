@@ -44,25 +44,6 @@ const char *const live_disasters[] = {
 const int live_ndisasters =
     (int)(sizeof live_disasters / sizeof live_disasters[0]);
 
-static int priority = 2;
-
-/* As a script's header, in its order. There is no budget screen yet, so
- * the budget is automatic, which a loaded city's file may not say. */
-static void
-settings(void)
-{
-    GamePriority(priority);
-    GameSpeed(3);
-    SetAutoBudget(1);
-    GameEditorAutoGoto(0);
-    SetAutoBulldoze(1);
-    SetDisasters(1);
-    SetSound(1);
-    SetDoAnimation(1);
-    SetDoMessages(1);
-    SetDoNotices(1);
-}
-
 void
 live_file(int place, char *to)
 {
@@ -74,13 +55,14 @@ live_file(int place, char *to)
         sprintf(to, "%s/snro.%d", SCENARIOS, p->scenario * 111);
 }
 
-/* A city short of money opens the budget, whatever the option says. Without
- * a screen for it, it is cancelled at once, as "answer budget cancel". */
+/* There is no budget screen yet, so a budget that opens is answered at once
+ * with the player's Continue: once a year if the city's own option says so,
+ * and when it can't pay. */
 static void
 answer(void)
 {
     if (budget_open)
-        BudgetCancel();
+        BudgetContinue();
 }
 
 void
@@ -96,7 +78,24 @@ live_start(int place)
     } else
         Startup = p->scenario;
     StartGame();
-    settings();
+    answer();
+}
+
+/* A script's header sets every option, so a run that is to be compared with
+ * one must make the same calls. They change no option. */
+void
+live_header(void)
+{
+    GamePriority(2);
+    GameSpeed(3);
+    SetAutoBudget(autoBudget);
+    GameEditorAutoGoto(0);
+    SetAutoBulldoze(autoBulldoze);
+    SetDisasters(!NoDisasters);
+    SetSound(UserSoundOn);
+    SetDoAnimation(DoAnimation);
+    SetDoMessages(DoMessages);
+    SetDoNotices(DoNotices);
     answer();
 }
 
@@ -111,9 +110,8 @@ live_request(int kind, int arg)
             GameLoadCity(path);
         } else
             GameLoadScenario(live_places[arg].scenario);
-        settings();
     } else if (kind == LIVE_PRIORITY)
-        GamePriority(priority = arg);
+        GamePriority(arg);
     else if (game_lost)
         return;
     else if (kind == LIVE_PAUSE) {
@@ -177,7 +175,7 @@ live_show(LiveShown *to)
     to->shake_x = editor_shake_x;
     to->shake_y = editor_shake_y;
     /* As the original's DrawObjects and DrawSprite (w_sprite.c). */
-    for (s = sim->sprite; s != NULL && n < SV_MAX; s = s->next) {
+    for (s = sim->sprite; s != NULL && n < LIVE_SPRITES; s = s->next) {
         if (s->frame == 0)
             continue;
         to->sprites[n].x = s->x + s->x_offset;

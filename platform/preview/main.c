@@ -36,7 +36,7 @@
 #endif
 /* For measuring (README.md): log the time the map and its sprites take to
  * draw, every 500 pictures. 1 with the sprites, 2 without them, 3 with
- * the most there can be: SV_MAX of the 48-pixel monster, all on screen. */
+ * the most there can be: 16 of the 48-pixel monster, all on screen. */
 #ifndef DRAW_LOG
 #define DRAW_LOG 0
 #endif
@@ -350,7 +350,7 @@ static void display(void)
         }
 #endif
 #if DRAW_LOG == 3
-        for (nseen = 0; nseen < SV_MAX; nseen++) {
+        for (nseen = 0; nseen < SHOWN_SPRITES; nseen++) {
             seen[nseen].x = sx + (nseen % 6) * 50;
             seen[nseen].y = sy + (nseen / 6) * 70;
             seen[nseen].type = 5;

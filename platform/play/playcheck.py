@@ -16,8 +16,15 @@ The earthquake's shake is random steps that the original keeps nowhere, so
 the picture takes them from the 3DO's log. The state hash covers the random
 numbers they came from.
 
-Last, the disc as the player has it: the menu loads Tokyo and sends the
-monster, and the game keeps the original's pace.
+Two cases also show the status lines and the menu. Outside their box the
+picture must still be the same, and each character in it must be the right
+one. The font is the 3DO's, so it isn't known here: every character must look
+the same wherever it is, and unlike every other.
+
+Then the disc as the player has it: the view scrolls, the menu loads Tokyo
+and sends the monster, and the game keeps the original's pace. It loads every
+place in turn. And with a scenario's file gone or cut short, the menu says so
+and the city goes on.
 
 Run from the root of the tree. Usage: playcheck.py OPERA_CORE
 """
@@ -40,26 +47,37 @@ REFSIM = ["build/ref-gcc-O0/refsim", "-H", REF, "-T",
 DISASTERS = ["monster", "tornado", "earthquake", "fire", "flood", "meltdown"]
 WORLD_Y = 100
 
-# name, place, seed, frame, tick, (disaster, at frame), view. The view is a
-# position, or a sprite type to put in the middle.
+# name, place, seed, frame, tick, events, view. An event is a script's, at a
+# frame. The view is a position, or a sprite type to put in the middle.
+MONSTER = [(100, "disaster monster")]
 CASES = [
-    ("deadwood", "deadwood.cty", 1, 640, 3, None, (1552, 992)),
-    ("deadwood-copter", "deadwood.cty", 1, 1000, 6, None, 2),
-    ("kobe-corner", "kobe.cty", 7, 333, 0, None, (-16, -16)),
-    ("yokohama-train", "yokohama.cty", 5, 900, 1, None, 1),
-    ("tokyo-monster", 5, 3, 200, 2, ("monster", 100), 5),
+    ("deadwood", "deadwood.cty", 1, 640, 3, [], (1552, 992)),
+    ("tokyo-copter", 5, 3, 200, 6, MONSTER, 2),
+    ("kobe-corner", "kobe.cty", 7, 333, 0, [], (-16, -16)),
+    ("yokohama-train", "yokohama.cty", 5, 900, 1, [], 1),
+    ("tokyo-monster", 5, 3, 200, 2, MONSTER, 5),
     # All four factories with power, and three of them without (FACTORIES).
-    ("kobe-factories", "kobe.cty", 7, 333, 6, None, (0, 1056)),
-    ("tokyo-factories", 5, 3, 200, 3, ("monster", 100), (768, 736)),
-    ("tokyo-ship", 5, 3, 200, 0, ("monster", 100), 4),
-    ("tokyo-plane", 5, 3, 150, 6, ("monster", 100), 3),
-    ("bern-tornado", 4, 4, 200, 7, ("tornado", 100), 6),
-    ("boston-quake", 7, 6, 130, 4, ("earthquake", 100), (800, 680)),
-    ("hamburg-bombs", 3, 8, 90, 1, None, 7),
+    ("kobe-factories", "kobe.cty", 7, 333, 6, [], (0, 1056)),
+    ("tokyo-factories", 5, 3, 200, 3, MONSTER, (768, 736)),
+    ("tokyo-ship", 5, 3, 200, 0, MONSTER, 4),
+    ("tokyo-plane", 5, 3, 150, 6, MONSTER, 3),
+    ("bern-tornado", 4, 4, 200, 7, [(100, "disaster tornado")], 6),
+    ("boston-quake", 7, 6, 130, 4, [(100, "disaster earthquake")], (800, 680)),
+    ("hamburg-bombs", 3, 8, 90, 1, [], 7),
     # Without power, and the bolts showing: flagBlink is -1 at both frames.
-    ("hamburg-dark", 3, 8, 300, 5, None, (400, 320)),
-    ("tokyo-dark", 5, 3, 250, 3, ("monster", 100), (640, 640)),
-    ("wetcity-edge", "wetcity.cty", 9, 500, 5, None, (1616, 1376)),
+    ("hamburg-dark", 3, 8, 300, 5, [], (400, 320)),
+    ("tokyo-dark", 5, 3, 250, 3, MONSTER, (640, 640)),
+    # Deadwood's file has the sound and the automatic budget off, so its
+    # monster roars unheard and its budget opens by the 768th frame.
+    ("deadwood-monster", "deadwood.cty", 6, 900, 2, MONSTER, (1600, 1200)),
+    ("medisle-menu", "med_isle.cty", 3, 300, 4, [
+        (20, "priority 4"), (50, "pause"), (50, "resume"),
+        (60, "disaster fire"), (90, "disaster flood"),
+        (120, "priority 1"), (150, "disaster meltdown")], (1200, 976)),
+    ("happisle-status", "happisle.cty", 4, 1700, 0, [(1650, "pause"),
+                                                    (1650, "resume")],
+     (416, 912)),
+    ("wetcity-edge", "wetcity.cty", 9, 500, 5, [], (1616, 1376)),
 ]
 
 # Centre tiles, and whether each has power, that must be in the picture.
@@ -67,6 +85,9 @@ FACTORIES = {
     "kobe-factories": {(643, 1), (652, 1), (679, 1), (688, 1)},
     "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
 }
+STATUS, MENU = 1, 2
+OVER = {"happisle-status": STATUS, "medisle-menu": MENU}
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 def places():
@@ -77,6 +98,30 @@ def places():
     return [f or int(n) for f, n in found]
 
 
+def request(event):
+    """The event as live.h's kind and argument."""
+    word, _, arg = event.partition(" ")
+    if word == "disaster":
+        return 4, DISASTERS.index(arg)
+    if word == "priority":
+        return 2, int(arg)
+    return 3, {"pause": 1, "resume": 0}[word]
+
+
+def options(place):
+    """The options a place starts with: a city's file has three of them
+    (s_fileio.c, loadFile). A scenario's file has them too, but the original
+    doesn't read them (LoadScenario)."""
+    budget = bulldoze = sound = 1
+    if isinstance(place, str):
+        data = open("%s/cities/%s" % (REF, place), "rb").read()
+        misc = struct.unpack(">120h", data[6 * 480:6 * 480 + 240])
+        bulldoze, budget, sound = misc[52], misc[53], misc[55]
+    return (("autobudget", budget), ("autogoto", 0),
+            ("autobulldoze", bulldoze), ("disasters", 1), ("sound", sound),
+            ("animation", 1), ("messages", 1), ("notices", 1))
+
+
 def run(cmd, **kw):
     r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        **kw)
@@ -85,21 +130,16 @@ def run(cmd, **kw):
 
 # ---- the original ---------------------------------------------------------
 
-def original(name, place, seed, frame, disaster):
+def original(name, place, seed, frame, events):
     """Runs refsim to the frame. Returns (state, calls, dump)."""
     start = ("city " + place) if isinstance(place, str) else (
         "scenario %d" % place)
     lines = ["micropolis-script 1", "name " + name, "start " + start,
              "seed %d" % seed, "frames %d" % (frame + 1), "every 1",
              "priority 2", "speed 3"]
-    # live.c's settings.
-    lines += ["option %s %d" % (o, v) for o, v in (
-        ("autobudget", 1), ("autogoto", 0), ("autobulldoze", 1),
-        ("disasters", 1), ("sound", 1), ("animation", 1), ("messages", 1),
-        ("notices", 1))]
-    lines.append("answer budget cancel")
-    if disaster:
-        lines.append("@%d disaster %s" % (disaster[1], disaster[0]))
+    lines += ["option %s %d" % o for o in options(place)]
+    lines.append("answer budget continue")
+    lines += ["@%d %s" % e for e in events]
     script, dump = "%s/%s.mps" % (WORK, name), "%s/%s.dump" % (WORK, name)
     open(script, "w").write("\n".join(lines) + "\n")
     code, text = run(REFSIM + ["-r", script, "-D", str(frame), "-O", dump])
@@ -220,12 +260,15 @@ def picture(d, tick, sx, sy, path, with_sprites=True):
 
 # ---- the 3DO ----------------------------------------------------------------
 
-def disc(name, line):
-    """The player's disc, with check.txt added if there is a line."""
+def disc(name, line, change=None):
+    """The player's disc, with check.txt added if there is a line. change is
+    called with the disc's folder."""
     d, iso = "%s/%s.disc" % (WORK, name), "%s/%s.iso" % (WORK, name)
     shutil.copytree(OUT + "/disc", d)
     if line:
         open(d + "/check.txt", "w").write(line + "\n")
+    if change:
+        change(d)
     code, text = run(["3dt", "pack", d, "-o", iso])
     if code:
         sys.exit(text)
@@ -258,8 +301,9 @@ def clamp(v, low, high):
 
 def case(c):
     """Returns the text to print, starting with "FAILED" if it did."""
-    name, place, seed, frame, tick, disaster, view = c
-    state, calls, d = original(name, place, seed, frame, disaster)
+    name, place, seed, frame, tick, events, view = c
+    state, calls, d = original(name, place, seed, frame, events)
+    over = OVER.get(name, 0)
     shown = sprites(d)
     if isinstance(view, int):
         at = [s for s in shown if s[0] == view]
@@ -268,9 +312,8 @@ def case(c):
         view = (clamp(at[0][2] - 136, -16, 1616), clamp(at[0][3] - 96, -16, 1376))
     sx, sy = view
     line = " ".join(str(v) for v in (
-        places().index(place), seed, frame, sx + 16, sy + 16, tick,
-        DISASTERS.index(disaster[0]) + 1 if disaster else 0,
-        disaster[1] if disaster else 0))
+        places().index(place), seed, frame, sx + 16, sy + 16, tick, over)
+        + sum(((at,) + request(e) for at, e in events), ()))
     shot = "%s/%s.3do.rgb555" % (WORK, name)
     code, text, said = opera(name, disc(name, line), [
         "--frames", "20000", "--until", "play: held", "--tail", "4",
@@ -292,10 +335,15 @@ def case(c):
     vx, vy = clamp(sx - dx, -16, 1616), clamp(sy - dy, -16, 1376)
     pc = picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name))
     data = open(shot, "rb").read()
-    wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2))
+    wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
+                if not in_box(i // 2, over))
     if wrong or len(data) != len(pc):
         return "FAILED %s: %d pixels differ (%s/%s.*.png)" % (
             name, wrong, WORK, name)
+    if over:
+        error = text_error(data, over, said, name, place, d)
+        if error:
+            return "FAILED %s: %s" % (name, error)
     # What each case is for must be in its picture.
     if isinstance(c[6], int) and pc == picture(
             d, tick, vx, vy, "%s/%s.none" % (WORK, name), False):
@@ -314,6 +362,50 @@ def case(c):
         return "FAILED %s: no lightning bolt in the picture" % name
     return "%s, frame %d: state %s, calls %s, picture the same (%d sprites, " \
         "shake %d %d)" % (name, frame, state, calls, len(shown), dx, dy)
+
+
+def in_box(pixel, over):
+    """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
+    x, y = pixel % 320, pixel // 320
+    return over and 16 <= x < 16 + 288 and \
+        16 <= y < 16 + 10 * (4 if over == STATUS else 6)
+
+
+def text_error(data, over, said, name, place, d):
+    """What is wrong with the text over the map, or None."""
+    rows = re.findall(r"play: row (.*)", said)
+    title = re.findall(r'\{ "([^"]*)", (?:"[^"]*"|NULL), \d',
+                       open("platform/play/live.c").read())
+    if over == STATUS:
+        want = ["%s, %s %d" % (title[places().index(place)],
+                               MONTHS[d["CityTime"] % 48 // 4],
+                               d["CityTime"] // 48 + d["StartingYear"]),
+                "Funds %d, people %d" % (d["TotalFunds"], d["CityPop"]),
+                r"Frame \d+ ms, worst \d+, \d+ a second",
+                r"Drawing \d+\.\d ms worst, 30/20"]
+    else:
+        want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
+                "  Pictures: 30 a second, 20 still", "  Pause: no",
+                r"Left, right: change\. A: do\. P: back"]
+    if len(rows) != len(want) or not all(
+            re.fullmatch(w, r) for w, r in zip(want, rows)):
+        return "the text is %s, not %s" % (rows, want)
+    # DrawText8 has capitals only.
+    font = {}
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row.upper()):
+            shape = tuple(
+                data[2 * i:2 * i + 2] == b"\x63\x18"
+                for y in range(16 + 10 * r, 26 + 10 * r)
+                for i in range(320 * y + 16 + 8 * c, 320 * y + 24 + 8 * c))
+            if any(shape) == (ch == " "):
+                return "row %d: %r is blank, or a blank isn't" % (r, ch)
+            if font.setdefault(ch, shape) != shape:
+                return "row %d: %r looks different elsewhere" % (r, ch)
+    shapes = [s for ch, s in font.items() if ch != "0"]
+    if len(set(shapes)) != len(shapes):
+        return "two characters look the same"
+    return None
 
 
 def played(_):
@@ -351,7 +443,10 @@ def played(_):
     # Real time never runs behind the clock, but for the 3 frames that may
     # be caught up and a blank.
     fast = [r for r in rates if r[1] - r[0] > 3 * 25000 + 16667]
-    if len(rates) < 5 or fast:
+    # Nor far ahead: about 1,900 ms for 64 frames is usual here, in a city
+    # this size. The clock allows 1,600.
+    middle = sorted(r[0] for r in rates)[len(rates) // 2] if rates else 0
+    if len(rates) < 5 or fast or middle > 2200000:
         return "FAILED played: pace %s" % rates
     return "played: scrolling at full speed, the menu, Tokyo and the monster; 64 frames in %d to %d " \
         "ms (1,600 of the clock)" % (min(r[0] for r in rates) // 1000,
@@ -379,6 +474,34 @@ def everywhere(_):
     return "everywhere: %d places, one after another" % n
 
 
+def unreadable(_):
+    """Bern's file is gone and Tokyo's is short. The city goes on."""
+    def change(d):
+        res = d + "/ref/micropolis-activity/res/"
+        os.remove(res + "snro.444")
+        data = open(res + "snro.555", "rb").read()
+        open(res + "snro.555", "wb").write(data[:20000])
+
+    presses, t = [], 2400
+    back = places()[::-1]
+    for keys in (["p"] + ["left"] * (back.index(5) + 1) + ["a"],
+                 ["p", "left", "a"]):
+        for button in keys:
+            presses += ["--press", "%d:4:%s" % (t, button)]
+            t += 20
+        t += 600
+    code, text, said = opera("unreadable", disc("unreadable", None, change),
+                             presses + ["--frames", str(t)])
+    parts = said.split("play: can't read place ")
+    asked = [int(p.split()[0]) for p in parts[1:]]
+    want = [places().index(5), places().index(4)]
+    if code or asked != want or "fatal" in said or "play: request" in said \
+            or not all("frames in us" in p for p in parts):
+        return "FAILED unreadable: oprun %d, %s, want %s: %s" % (
+            code, asked, want, said[-300:])
+    return "unreadable: two bad files refused, and the city goes on"
+
+
 def main():
     global CORE
     CORE = sys.argv[1]
@@ -391,6 +514,8 @@ def main():
         jobs.append((played, None))
     if not only or "everywhere" in only:
         jobs.append((everywhere, None))
+    if not only or "unreadable" in only:
+        jobs.append((unreadable, None))
     with concurrent.futures.ThreadPoolExecutor(
             min(8, os.cpu_count() or 4)) as pool:
         for f in [pool.submit(j, a) for j, a in jobs]:

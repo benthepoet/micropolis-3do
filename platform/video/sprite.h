@@ -5,7 +5,7 @@
 #define SPRITE_H
 
 /* At most this many are drawn. */
-#define SV_MAX 16
+#define SV_MAX 64
 
 typedef struct SvSprite {
     int x, y;                    /* its top left corner, in map pixels */

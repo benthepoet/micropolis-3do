@@ -63,33 +63,60 @@ typedef struct HostFile {
 } HostFile;
 
 static HostFile file;            /* the core has one open at a time */
+static HostFile kept;            /* host_ready's */
+static char kept_path[128];
 
 /* The original's names may have "//" in them, which Portfolio can't open. */
-static void *
-load(const char *name, long *size)
+static void
+clean(char path[128], const char *name)
 {
-    char path[128];
-    s32 n = 0;
-    void *data;
     int i;
 
-    for (i = 0; *name != '\0' && i < (int)sizeof path - 1; name++)
+    for (i = 0; *name != '\0' && i < 127; name++)
         if (!(*name == '/' && i > 0 && path[i - 1] == '/'))
             path[i++] = *name;
     path[i] = '\0';
-    data = LoadFile(path, &n, MEMTYPE_ANY);
+}
+
+static void *
+load(const char *path, long *size)
+{
+    s32 n = 0;
+    void *data = LoadFile((char *)path, &n, MEMTYPE_ANY);
+
     *size = (long)n;
     return data;
+}
+
+int
+host_ready(const char *name, long size)
+{
+    if (kept.data != NULL)
+        UnloadFile(kept.data);
+    clean(kept_path, name);
+    kept.data = (char *)load(kept_path, &kept.size);
+    if (kept.data != NULL && kept.size != size) {
+        UnloadFile(kept.data);
+        kept.data = NULL;
+    }
+    return kept.data != NULL;
 }
 
 void *
 FileOpen(const char *name, const char *mode)
 {
+    char path[128];
+
     if (mode[0] != 'r')
         return NULL;
     if (file.data != NULL)
         GameFatal("two files open");
-    file.data = (char *)load(name, &file.size);
+    clean(path, name);
+    if (kept.data != NULL && strcmp(path, kept_path) == 0) {
+        file = kept;
+        kept.data = NULL;
+    } else
+        file.data = (char *)load(path, &file.size);
     file.at = 0;
     return file.data != NULL ? &file : NULL;
 }
@@ -178,16 +205,4 @@ host_no_dump(void *f, const char *format, ...)
     (void)f;
     (void)format;
     return 0;
-}
-
-long
-host_file_size(const char *name)
-{
-    long size;
-    void *data = load(name, &size);
-
-    if (data == NULL)
-        return -1;
-    UnloadFile(data);
-    return size;
 }

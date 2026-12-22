@@ -14,7 +14,7 @@
    naming the file that failed. */
 Err sv_init(const char **what);
 
-/* The cels for the first n sprites of list, seen from map pixel (sx, sy)
+/* The cels for the n sprites of list, seen from map pixel (sx, sy)
    at the screen's top left, linked in order. NULL if none is on the
    screen. The last has CCB_LAST set. They stay valid until the next
    call. */

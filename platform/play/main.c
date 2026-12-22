@@ -58,14 +58,17 @@ static const struct {
 #define ANIM_BLANKS 6                /* an animated tile's frame: 10 a second */
 
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
- * order. The city runs to a frame and stops there, and the screen shows only
- * the map, from sx, sy, with the animation held at tick. */
+ * order. The city runs to a frame and stops there. The screen shows the map
+ * from sx, sy, with the animation held at tick, and over it nothing, the
+ * status lines (over 1) or the menu (2). */
+#define MOST_EVENTS 8
 static struct {
     int place;
     unsigned long seed;
     int frame;
-    int sx, sy, tick;
-    int disaster, at;                /* a disaster after frame at, or -1 */
+    int sx, sy, tick, over;
+    struct { int at, kind, arg; } events[MOST_EVENTS];  /* requests */
+    int nevents;
 } check;
 static int checking;
 
@@ -83,7 +86,9 @@ static LiveShown shown;
 static unsigned long frame_us, frame_worst;
 static int frames_a_second;
 static volatile int loading, held;
+static volatile int here;            /* the place that is running */
 static const char *volatile broken;
+static const char *volatile unread;  /* the place that couldn't be loaded */
 
 /* The display's task adds requests at asked, and the city's takes them at
  * taken. */
@@ -92,15 +97,17 @@ static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
 static volatile int menu_open;       /* the city holds */
 
-static void ask(int kind, int arg)
+/* Returns 0 if too many wait already. */
+static int ask(int kind, int arg)
 {
     int next = (asked + 1) % QUEUE;
 
     if (next == taken)
-        return;                      /* 15 are waiting already */
+        return 0;
     queue[asked].kind = kind;
     queue[asked].arg = arg;
     asked = next;
+    return 1;
 }
 
 static unsigned long now_us(Item timer)
@@ -187,6 +194,8 @@ static void status_rows(char rows[MENU_ROWS][64], int place,
             months[now->month], now->year,
             loading ? " (loading)" : now->lost ? " (lost)" :
             now->stopped ? " (paused)" : "");
+    if (unread != NULL)
+        sprintf(rows[0], "Can't read %s", unread);
     if (broken != NULL)
         sprintf(rows[0], "Stopped: %.40s", broken);
     if (now->people < 0)
@@ -235,8 +244,7 @@ static int turn(int v, int by, int n)
     return (v + by + n) % n;
 }
 
-/* Returns 1 if a new place was asked for. */
-static int menu_keys(u32 pressed, int stopped)
+static void menu_keys(u32 pressed, int stopped)
 {
     int by = (pressed & ControlRight) ? 1 : (pressed & ControlLeft) ? -1 : 0;
 
@@ -249,9 +257,9 @@ static int menu_keys(u32 pressed, int stopped)
         menu.place = turn(menu.place, by, live_nplaces);
         if (pressed & ControlA) {
             loading = 1;
-            ask(LIVE_PLACE, menu.place);
+            if (!ask(LIVE_PLACE, menu.place))
+                loading = 0;
             menu_open = 0;
-            return 1;
         }
         break;
     case M_SPEED:
@@ -275,7 +283,6 @@ static int menu_keys(u32 pressed, int stopped)
             ask(LIVE_PAUSE, !stopped);
         break;
     }
-    return 0;
 }
 
 /* ---- the display's task --------------------------------------------------- */
@@ -312,7 +319,7 @@ static void display(void)
 
     if (checking) {
         place = check.place;
-        show = 0;
+        show = check.over;
     }
     sx = checking ? check.sx : live_places[place].sx;
     sy = checking ? check.sy : live_places[place].sy;
@@ -341,16 +348,20 @@ static void display(void)
         old = buttons;
         if (!writing)
             now = shown;
+        if (here != place) {
+            place = here;
+            sx = live_places[place].sx;
+            sy = live_places[place].sy;
+        }
+        if (held && check.over == 2)
+            menu_open = 1;
         if ((pressed & ControlStart) && !loading && broken == NULL) {
             menu_open = !menu_open;
             show = 1;
-        } else if (menu_open) {
-            if (menu_keys(pressed, now.stopped)) {
-                place = menu.place;
-                sx = live_places[place].sx;
-                sy = live_places[place].sy;
-            }
-        } else {
+            unread = NULL;
+        } else if (menu_open)
+            menu_keys(pressed, now.stopped);
+        else {
             /* 4 pixels a blank, M1's speed, or 16 with A. */
             step = ((buttons & ControlA) ? 16 : 4) * rates[menu.rate].moving;
             if (buttons & ControlLeft)
@@ -411,15 +422,21 @@ static void display(void)
             worst = 0;
             since = now_us(timer);
         }
-        /* A test takes its picture once two whole ones show the last frame. */
         if (!menu_open && ++pictures == 500) {
             kprintf("play: 500 maps in us: average %lu, worst %lu, late %d\n",
                     sum / 500UL, most, late);
             sum = most = 0;
             pictures = late = 0;
         }
-        if (held && ++after == 4)
+        /* A test takes its picture once the last frame, and all the text
+         * about it, has been drawn on both screens. */
+        if (held && ++after == 2 * ST_EVERY + 4) {
+            int i;
+
+            for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
+                kprintf("play: row %s\n", rows[i]);
             kprintf("play: held\n");
+        }
         if (moving && sx == ox && sy == oy)
             kprintf("play: view %d %d\n", sx, sy);
         moving = sx != ox || sy != oy;
@@ -474,13 +491,14 @@ static long elapsed(void)
     return us;
 }
 
-static void must_have(int place)
+/* The whole city is in memory before the core is asked for it
+ * (docs/STUB_SPEC.md, section 5). */
+static int ready_place(int place)
 {
-    static char path[LIVE_PATH];
+    char path[LIVE_PATH];
 
     live_file(place, path);
-    if (host_file_size(path) != CITY_BYTES)
-        GameFatal(path);
+    return host_ready(path, CITY_BYTES);
 }
 
 /* What waits, oldest first. Returns 1 if anything did. */
@@ -491,10 +509,17 @@ static int requests(void)
     while (taken != asked) {
         int kind = queue[taken].kind, arg = queue[taken].arg;
 
-        if (kind == LIVE_PLACE)
-            must_have(arg);
-        live_request(kind, arg);
-        kprintf("play: request %d %d\n", kind, arg);
+        if (kind == LIVE_PLACE && !ready_place(arg)) {
+            kprintf("play: can't read place %d\n", arg);
+            unread = live_places[arg].name;
+        } else {
+            live_request(kind, arg);
+            kprintf("play: request %d %d\n", kind, arg);
+            if (kind == LIVE_PLACE) {
+                here = arg;
+                unread = NULL;
+            }
+        }
         taken = (taken + 1) % QUEUE;
         any = 1;
     }
@@ -537,14 +562,15 @@ static void read_check(void)
 {
     s32 size = 0;
     char *text = (char *)LoadFile("check.txt", &size, MEMTYPE_ANY);
-    unsigned long v[8];
+    unsigned long v[7 + 3 * MOST_EVENTS];
+    const int most = (int)(sizeof v / sizeof v[0]);
     int i = 0, digit = 0;
     s32 at;
 
     if (text == NULL)
         return;
     memset(v, 0, sizeof v);
-    for (at = 0; at < size && i < 8; at++) {
+    for (at = 0; at < size && i < most; at++) {
         if (text[at] >= '0' && text[at] <= '9') {
             v[i] = v[i] * 10UL + (unsigned long)(text[at] - '0');
             digit = 1;
@@ -561,8 +587,13 @@ static void read_check(void)
     check.sx = (int)v[3] - 16;       /* so that no number is negative */
     check.sy = (int)v[4] - 16;
     check.tick = (int)v[5];
-    check.disaster = (int)v[6] - 1;
-    check.at = (int)v[7];
+    check.over = (int)v[6];
+    here = check.place;
+    for (i = 7; i + 2 < most && v[i + 1] != 0; i += 3) {
+        check.events[check.nevents].at = (int)v[i];
+        check.events[check.nevents].kind = (int)v[i + 1];
+        check.events[check.nevents++].arg = (int)v[i + 2];
+    }
 }
 
 int main(int argc, char **argv)
@@ -592,10 +623,13 @@ int main(int argc, char **argv)
     }
     WaitSignal(ready);
     host_seed = checking ? check.seed : now_us(city_timer);
-    must_have(checking ? check.place : 0);
+    if (!ready_place(here))
+        GameFatal("can't read the city");
     editor_w = MV_SCREEN_W;
     editor_h = MV_SCREEN_H;
-    live_start(checking ? check.place : 0);
+    live_start(here);
+    if (checking)
+        live_header();
     publish();
     loading = 0;
     elapsed();
@@ -604,10 +638,12 @@ int main(int argc, char **argv)
         int wait;
 
         if (checking) {
-            if (done == check.at && check.disaster >= 0) {
-                live_request(LIVE_DISASTER, check.disaster);
-                publish();
-            }
+            int i;
+
+            for (i = 0; i < check.nevents; i++)
+                if (check.events[i].at == done)
+                    live_request(check.events[i].kind, check.events[i].arg);
+            publish();
             if (done == check.frame) {
                 kprintf("play: state %lx calls %lx frame %d\n", state_hash(),
                         CallHash, done);

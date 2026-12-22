@@ -17,6 +17,10 @@ typedef struct LivePlace {
 extern const LivePlace live_places[];
 extern const int live_nplaces;
 
+/* The original has no limit. It makes at most one sprite of each of its 8
+ * types besides explosions, which last a few frames each. */
+#define LIVE_SPRITES 128
+
 /* What the display shows beside the map: a copy of the core's values. */
 typedef struct LiveShown {
     int year, month;             /* month 0 to 11 */
@@ -27,7 +31,7 @@ typedef struct LiveShown {
     int bolts;                   /* unpowered buildings show their bolt */
     int shake_x, shake_y;
     int nsprites;
-    SvSprite sprites[SV_MAX];
+    SvSprite sprites[LIVE_SPRITES];
 } LiveShown;
 
 /* The requests. Each is one of the original's menu entries. */
@@ -44,6 +48,9 @@ extern const int live_ndisasters;
 void live_file(int place, char *to);
 /* Starts the program with a place. Call it once. */
 void live_start(int place);
+/* For a comparison with a test script: the calls its header makes. Straight
+ * after live_start. */
+void live_header(void);
 /* Between two frames only (docs/STUB_SPEC.md, section 2). */
 void live_request(int kind, int arg);
 /* 1 while no frame may run: paused, or a scenario was lost. */
