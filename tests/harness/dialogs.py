@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the headless reference's dialogs and auto-goto against
 docs/STUB_SPEC.md: the budget's events and standing answer (sections 3
-and 12), winning and losing (section 4) and UIAutoGoto (section 7).
+and 12), winning and losing (section 4), a new city's level (section 5)
+and UIAutoGoto (section 7).
 
 Run in the pinned container, after ref/build/crosscheck.sh or make -C
 ref/build:
@@ -181,6 +182,13 @@ def main():
     check("winning shows picture 100",
           len(frames_of(calls, "UIShowPicture 100")), 1)
     ends("winning plays on", e, "6000 done")
+
+    # A new city starts at the script's level, with that level's money.
+    for level, funds in ((1, "20000"), (2, "10000"), (3, "5000")):
+        name = "level%d" % level
+        _, v, _ = run(name, header(name, 2, "generate %d" % level), 1)
+        check("generate %d: level and funds" % level,
+              (v["GameLevel"], v["TotalFunds"]), (str(level - 1), funds))
 
     # Auto-goto: with the editor's switch on, the call also updates the
     # maps, which queues a screen update (UpdateDelayed). The camera doesn't

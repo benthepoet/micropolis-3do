@@ -6,7 +6,8 @@
 
 /* The original's "sim" commands that set something (w_sim.c), as setters
  * the interface and the scripts call. Each SimCmd function here is the
- * command's setting branch, with its checks, taking the value as an int:
+ * command's setting branch, with its checks, taking the value as an int
+ * (a text for the city's file name):
  * it returns TCL_OK, or TCL_ERROR where the command refused the value and
  * changed nothing. They keep the commands' names (the comparison engine
  * pairs each with its original); the names the platform calls them by,
@@ -40,6 +41,7 @@ int SimCmdDoAnimation(int val);
 int SimCmdDoMessages(int val);
 int SimCmdDoNotices(int val);
 int SimCmdNeedRest(int needRest);
+int SimCmdCityFileName(char *name);
 int SimCmdDynamicData(int index, int val);
 int SimCmdResetDynamic(void);
 
@@ -67,6 +69,7 @@ int SimCmdResetDynamic(void);
 #define SetDoAnimation(val) SimCmdDoAnimation(val)
 #define SetDoMessages(val) SimCmdDoMessages(val)
 #define SetDoNotices(val) SimCmdDoNotices(val)
+#define SetCityFileName(name) SimCmdCityFileName(name)
 #define SetNeedRest(needRest) SimCmdNeedRest(needRest)
 #define SetDynamicData(index, val) SimCmdDynamicData(index, val)
 #define ResetDynamicData() SimCmdResetDynamic()
