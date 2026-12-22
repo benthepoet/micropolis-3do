@@ -72,7 +72,7 @@ Adjust these paths to the actual repo, but keep the core/platform split and the 
 ## Testing
 
 - **Tier 1, PC, every PR:** run the function-level comparison and the full script suite against golden traces.
-- **Tier 2, emulator headless, every PR:** run the full suite on the 3DO build in the Opera core.
+- **Tier 2, emulator headless, every PR:** run the suite on the 3DO build in the Opera core, all but the 50-year scripts (`tests/scripts/long`). Those run weekly and at every milestone (`.github/workflows/long.yml`).
 - **Tier 3, FZ-1, every milestone:** run the reduced suite in the test-mode build, which shows one checksum per script. Test mode never writes to NVRAM.
 - Test-mode and debug builds must show asserts and crashes on screen, giving the script, frame and failing check.
 - Any mismatch is a stop. Use the dump tool to find the first differing value and frame, then compare against the reference source.
