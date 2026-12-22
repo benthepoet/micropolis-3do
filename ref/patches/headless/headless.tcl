@@ -490,6 +490,15 @@ proc UIDidGenerateNewCity {} {
   sim Update
 }
 
+# micropolis.tcl: UISetGameLevel. UIGenerateNewCity passes GameLevel on to
+# the new city, so without this every new city started at level 0,
+# whatever level the program was started with (-L). HEADLESS: the
+# scenario windows' level buttons (UpdateLevelSelection) are left out.
+proc UISetGameLevel {level} {
+  global GameLevel
+  set GameLevel $level
+}
+
 # micropolis.tcl: UIAutoGoto. Editors are created with AutoGoto 0
 # (weditor.tcl:521), so this does nothing until `option autogoto 1`.
 # HEADLESS: `$view AutoGoal $x $y` is left out. It sends the editor's
