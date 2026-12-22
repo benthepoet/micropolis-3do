@@ -5,8 +5,8 @@ game, to the 3DO console. The goal is a full game on a real 3DO, played
 with a controller, whose simulation behaves exactly like the original's,
 bugs included.
 
-**It isn't playable yet.** The groundwork is done and the simulation port
-comes next. See [Status](#status).
+**It isn't playable yet.** The whole simulation is ported and matches the
+original on a real FZ-1; making it a game you can see and play comes next. See [Status](#status).
 
 | | |
 | --- | --- |
@@ -41,9 +41,9 @@ As of December 2026:
 | A scrolling city map on the console | Done |
 | Design of every screen | Done |
 | Test scripts and automatic checks on PC and in the emulator | In use |
-| Specifications: timing, hidden state, what each screen does | Nearly done |
-| **The simulation, ported and proven** | **Next** |
-| Moving traffic and sprites, zoom, tools and controls | Planned |
+| Specifications: timing, hidden state, what each screen does | Done |
+| The simulation, ported and proven on PC, in the emulator and on the FZ-1 | Done |
+| **Moving traffic and sprites, zoom, tools and controls** | **Next** |
 | Scenarios, information screens, new cities and saves | Planned |
 | Sound, polish and release | Planned |
 

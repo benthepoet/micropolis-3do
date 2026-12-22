@@ -88,30 +88,35 @@ After a run, Up and Down turn the pages: the results, then the times.
 
 ## Measured
 
-All in Opera.
+In Opera, unless it says otherwise.
 
 | What | Figure |
 | --- | --- |
 | One state hash on the ARM60 | 26 ms (10 hashes timed at frame 5 of each script). Checksum format 0 took 531 ms. |
 | One message round trip | 0.64 ms |
 | One sim frame, overall | about 3.4 video frames, most of it the hash. smoke-city's 900 frames took about 3,100 video frames. The reference in the port's place took about 5,300. |
-| Drawing (`docs/DRAWING.md`) | Worst: 25 ms for the running screen, redrawn every 64 frames; 97 ms for a full page of results; 66 ms for the menu; 98 ms for the times. Each screen shows its worst. These are test screens, drawn only when they change, never during play. |
+| Drawing (`docs/DRAWING.md`) | Worst: 25 ms for the running screen, redrawn every 64 frames; 97 ms for a full page of results; 66 ms for the menu; 98 ms for the times. On the FZ-1: 83 ms for the 15 results, 102 ms for the times. Each screen shows its worst. These are test screens, drawn only when they change, never during play. |
 
-Time per phase over the FZ-1 set, in Opera, 2026-12-22. The FZ-1's own
-figures go beside these when it has run.
+Time per phase over the FZ-1 set, in ms, 2026-12-22, in Opera and on the
+FZ-1. The last column is the worst over the 52 long scripts (50 years
+each), in Opera.
 
-| Phase | Average, ms | Worst, ms |
-| --- | --- | --- |
-| 0 valves, census | 2.3 | 40.2 |
-| 1-8 map scan | 10.5 to 15.9 | 48.8 |
-| 9 census, tax | 1.5 | 49.6 |
-| 10 decay, messages | 7.0 | 8.7 |
-| 11 power | 12.6 | 244.9 |
-| 12 pollution, land value | 4.6 | 81.8 |
-| 13 crime | 1.8 | 33.9 |
-| 14 population | 3.4 | 66.6 |
-| 15 fire, disasters | 0.6 | 8.4 |
-| Animated tiles, every frame they run | 7.9 | 18.0 |
+| Phase | Average, Opera | Average, FZ-1 | Worst, Opera | Worst, FZ-1 | Worst, long scripts |
+| --- | --- | --- | --- | --- | --- |
+| 0 valves, census | 2.3 | 2.19 | 40.2 | 40.46 | 41.0 |
+| 1-8 map scan | 10.5 to 15.9 | 10.35 to 15.74 | 48.8 | 48.27 | 55.4 |
+| 9 census, tax | 1.5 | 1.49 | 49.6 | 49.00 | 113.6 |
+| 10 decay, messages | 7.0 | 6.96 | 8.7 | 9.05 | 9.2 |
+| 11 power | 12.6 | 12.50 | 244.9 | 243.76 | 244.9 |
+| 12 pollution, land value | 4.6 | 4.60 | 81.8 | 81.64 | 90.5 |
+| 13 crime | 1.8 | 1.76 | 33.9 | 34.12 | 36.1 |
+| 14 population | 3.4 | 3.33 | 66.6 | 65.48 | 66.4 |
+| 15 fire, disasters | 0.6 | 0.59 | 8.4 | 8.32 | 102.6 |
+| Animated tiles, every frame they run | 7.9 | 7.97 | 18.0 | 18.41 | 40.2 |
+
+Opera is within about 5% of the FZ-1 on every line. The slowest step of
+all, the power scan, takes no longer in 50 years of any city than in the
+FZ-1 set.
 
 The averages count every turn of a phase, and phases 11 to 15 scan only
 on some of their turns (at speed 3, power on 1 in 5). An average there is
@@ -148,3 +153,23 @@ it is arrays, which the ARM60 reads a word at a time
 The set (`TIER3` in the Makefile) has a new city, a scenario, every tool,
 the budget window, a missing city file, a disaster and a lost scenario.
 The other short scripts run only in Opera.
+
+### Results
+
+| Date | Milestone | Disc | Result |
+| --- | --- | --- | --- |
+| 2026-12-22 | M2 | `main` at 395f5e0, sha256 `66b78d55...` | **15 of 15 MATCH** |
+
+Run by the owner. The checksums in the photo are the end lines of the
+golden traces:
+
+| Script | Checksum | Script | Checksum |
+| --- | --- | --- | --- |
+| smoke-city | 77336c40 | tools-airport | 13590516 |
+| smoke-scenario | fda06ae7 | tools-big | b150edc9 |
+| smoke-tools | 76f6a9a7 | tools-chalk | 61685491 |
+| budget-menu | 57782648 | tools-drags | e97d2cfd |
+| city-missing | 202c6790 | tools-edges | 7dc46de0 |
+| disasters-yokohama | 37fb2c5c | tools-overlap | 6d16b8e3 |
+| level-3 | 0023cfa3 | tools-small | c4b43145 |
+| lost | 4ed1a638 | | |
