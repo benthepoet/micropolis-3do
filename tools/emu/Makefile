@@ -43,9 +43,8 @@ clean:
 TM := $(UP)/build/testmode
 scriptcheck: $(OUT)/oprun
 	$(MAKE) -C $(UP)/platform/testmode
-	mkdir -p $(OUT)/sys
 	rm -rf $(OUT)/scriptcheck
-	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(TM) \
+	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(TM) \
 	  $(OUT)/scriptcheck
 
 # The long scripts (tests/scripts/long), every SHARDS-th from number SHARD,
@@ -58,9 +57,8 @@ LONG = $(shell cd $(UP) && find tests/scripts/long -name '*.mps' | LC_ALL=C sort
 longcheck: $(OUT)/oprun
 	test -n "$(LONG)"
 	$(MAKE) -C $(UP)/platform/testmode SCRIPTS="$(LONG)"
-	mkdir -p $(OUT)/sys
 	rm -rf $(OUT)/longcheck
-	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(TM) \
+	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(TM) \
 	  $(OUT)/longcheck 6000 only
 
 .PHONY: all clean speedcheck scriptcheck longcheck

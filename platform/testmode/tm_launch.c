@@ -241,11 +241,28 @@ typedef struct {
   long frame;                    /* last frame started */
   long diff_frame;               /* first mismatched F line's frame */
   char why[TM_TEXT + 1];         /* failing check, or last line */
+  int tier3;                     /* in scripts/TIER3 */
 } Script;
 
 static Script scripts[MAX_SCRIPTS];
 static int nscripts = 0;
 static int list_too_long = 0;            /* scripts/LIST has more */
+static int ntier3 = 0;
+
+/* Marks the scripts that scripts/TIER3 names. */
+static void load_tier3(void)
+{
+  long len;
+  char *text = read_file("scripts/TIER3", &len);
+  char *lines[MAX_SCRIPTS];
+  int i, k, n, more;
+  if (text == NULL) return;
+  n = split_lines(text, lines, MAX_SCRIPTS, &more);
+  for (i = 0; i < n; i++)
+    for (k = 0; k < nscripts; k++)
+      if (!strcmp(lines[i], scripts[k].path)) { scripts[k].tier3 = 1; ntier3++; }
+  free(text);
+}
 
 static int load_list(void)
 {
@@ -278,8 +295,20 @@ static int load_list(void)
 static Item port;
 static u32 port_sig;
 
+/* The city as the runner last reported it, and the state hash of its last
+   result line: M2's debug display. */
+static long city_time, city_year, city_funds, city_pop;
+static char state_sum[12];
+
+/* Every script's times so far. */
+static TmTime times[TM_PARTS];
+
 static void show_running(Script *s, const char *plant)
 {
+  static const char *const months[12] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  };
   char buf[64];
   scr_begin();
   scr_text(0, "Micropolis test mode", YELLOW);
@@ -291,6 +320,17 @@ static void show_running(Script *s, const char *plant)
   }
   sprintf(buf, "Frame %ld", s->frame);
   scr_text(4, buf, WHITE);
+  if (s->frame > 0) {
+    sprintf(buf, "Date        %s %ld", months[(city_time % 48) >> 2],
+            city_time / 48 + city_year);
+    scr_text(6, buf, WHITE);
+    sprintf(buf, "Funds       %ld", city_funds);
+    scr_text(7, buf, WHITE);
+    sprintf(buf, "Population  %ld", city_pop);
+    scr_text(8, buf, WHITE);
+    sprintf(buf, "Checksum    %s", state_sum);
+    scr_text(9, buf, WHITE);
+  }
   scr_end();
 }
 
@@ -314,6 +354,7 @@ static void run_script(Script *s, const char *plant)
   s->frame = 0;
   s->diff_frame = -1;
   s->why[0] = '\0';
+  state_sum[0] = '\0';
 
   sprintf(exp_path, "expected/%s.res", s->name);
   exp_text = read_file(exp_path, &len);
@@ -332,8 +373,7 @@ static void run_script(Script *s, const char *plant)
     return;
   }
 
-  sprintf(cmd, "tmrun %ld %s -H ref/micropolis-activity "
-          "-T ref/patches/headless/headless.tcl -r %s",
+  sprintf(cmd, "tmrun %ld %s -H ref/micropolis-activity -r %s",
           (long)port, plant, s->path);
   kprintf("tm: run %s plant %s\n", s->name, plant);
   show_running(s, plant);
@@ -353,7 +393,19 @@ static void run_script(Script *s, const char *plant)
       TmPacket *p = (TmPacket *)m->msg_DataPtr;
       if (p->kind == TM_FRAME) {
         s->frame = p->frame;
+        city_time = p->city_time;
+        city_year = p->year;
+        city_funds = p->funds;
+        city_pop = p->population;
         if ((p->frame & 63) == 0) show_running(s, plant);
+      } else if (p->kind == TM_TIMES) {
+        int k;
+        for (k = 0; k < TM_PARTS; k++) {
+          times[k].count += p->times[k].count;
+          times[k].sum += p->times[k].sum;
+          if (p->times[k].worst > times[k].worst)
+            times[k].worst = p->times[k].worst;
+        }
       } else if (p->kind == TM_LINE) {
         const char *l = p->text;
         if (!strncmp(l, "rt: exit ", 9)) {
@@ -361,14 +413,27 @@ static void run_script(Script *s, const char *plant)
           status = (int)strtol(l + 9, NULL, 10);
         } else if ((l[0] == '#' || l[0] == 'F' || l[0] == 'E') &&
                    l[1] == ' ') {
-          /* A result line: the next expected one. */
+          /* A result line: the next expected one. The one that names
+             the runner differs (docs/SCRIPT_FORMAT.md, section 5). */
           if (s->diff_frame < 0 &&
+              !(got < nexp && !strncmp(l, "# runner ", 9) &&
+                !strncmp(exp_lines[got], "# runner ", 9)) &&
               (got >= nexp || strcmp(l, exp_lines[got]) != 0)) {
             long fr = f_frame(l);
             if (fr < 0 && got < nexp) fr = f_frame(exp_lines[got]);
             s->diff_frame = fr < 0 ? s->frame : fr;
           }
           got++;
+          if (l[0] == 'F') {
+            /* "F <frame> <time> <funds> <state> <calls>": the fifth word. */
+            const char *c = l;
+            int k;
+            for (k = 0; k < 4 && c != NULL; k++) {
+              c = strchr(c, ' ');
+              if (c != NULL) c++;
+            }
+            if (c != NULL) { strncpy(state_sum, c, 8); state_sum[8] = '\0'; }
+          }
           if (l[0] == 'E') {
             /* "E <frames> <chain> <reason>": the third word. */
             const char *c = strchr(l + 2, ' ');
@@ -431,22 +496,30 @@ static int result_rows(const Script *s)
   return 0;
 }
 
-static void show_results(int first, int count)
+/* Whether script i is one of those that ran. */
+static int ran(int i)
+{
+  return scripts[i].status != ST_NOTRUN;
+}
+
+/* One page of results, from script `from`. Returns the first script of the
+   next page, or -1 after the last. */
+static int show_results(int from)
 {
   char buf[64];
-  int i, row = 2, bad = 0;
+  int i, row = 2, bad = 0, count = 0, next = -1;
   scr_begin();
   scr_text(0, "Micropolis test mode: results", YELLOW);
-  for (i = first; i < first + count; i++)
-    if (scripts[i].status != ST_PASS) bad++;
+  for (i = 0; i < nscripts; i++)
+    if (ran(i)) { count++; if (scripts[i].status != ST_PASS) bad++; }
   sprintf(buf, "%d of %d match", count - bad, count);
   scr_text(1, buf, bad ? RED : GREEN);
-  for (i = first; i < first + count; i++) {
+  for (i = from; i < nscripts; i++) {
     Script *s = &scripts[i];
+    if (!ran(i)) continue;
     /* Keep the last two rows: "more" and the drawing time. */
     if (row + result_rows(s) > ROWS - 2) {
-      sprintf(buf, "... %d more: see the tm: lines", first + count - i);
-      scr_text(ROWS - 2, buf, YELLOW);
+      next = i;
       break;
     }
     switch (s->status) {
@@ -474,12 +547,71 @@ static void show_results(int first, int count)
       break;
     }
   }
+  scr_text(ROWS - 2, "Up/Down: more pages, times last", GREY);
   scr_end();
+  return next;
+}
+
+static const char *const parts[TM_PARTS] = {
+  "0 valves, census", "1 map scan", "2 map scan", "3 map scan",
+  "4 map scan", "5 map scan", "6 map scan", "7 map scan", "8 map scan",
+  "9 census, tax", "10 decay, messages", "11 power", "12 pollution, land",
+  "13 crime", "14 population", "15 fire, disaster", "Animated tiles"
+};
+
+static unsigned long average(const TmTime *t)
+{
+  return t->count ? t->sum / t->count : 0;
+}
+
+static void show_times(void)
+{
+  char buf[64];
+  int i;
+  scr_begin();
+  scr_text(0, "Time per phase, ms", YELLOW);
+  scr_text(1, "Phase               average   worst", GREY);
+  for (i = 0; i < TM_PARTS; i++) {
+    unsigned long a = average(&times[i]), w = times[i].worst;
+    sprintf(buf, "%-18s %4lu.%02lu %4lu.%02lu", parts[i], a / 1000UL,
+            a % 1000UL / 10UL, w / 1000UL, w % 1000UL / 10UL);
+    scr_text(2 + i, buf, WHITE);
+  }
+  scr_text(ROWS - 2, "Up/Down: back to the results", GREY);
+  scr_end();
+}
+
+/* The results' pages, then the times. Never returns. */
+static void show_pages(void)
+{
+  Item vbl = GetVBLIOReq();
+  int start[MAX_SCRIPTS + 1], n = 0, page = 0, from = 0;
+  u32 prev = 0;
+  /* Where each page starts: drawing one says where the next does. */
+  while (from >= 0 && n < MAX_SCRIPTS) {
+    start[n++] = from;
+    from = show_results(from);
+  }
+  show_results(start[0]);
+  kprintf("tm: done\n");
+  for (;;) {
+    u32 b = 0, press;
+    WaitVBL(vbl, 1);
+    DoControlPad(1, &b, 0);
+    press = b & ~prev;
+    prev = b;
+    if (press & ControlDown) page = (page + 1) % (n + 1);
+    else if (press & ControlUp) page = (page + n) % (n + 1);
+    else continue;
+    if (page == n) show_times();
+    else show_results(start[page]);
+  }
 }
 
 /* ---- menu ------------------------------------------------------------- */
 
-/* Entries: run all, each script, then the launcher's own tests. The
+/* Entries: run all, each script, the launcher's own tests, then the
+   FZ-1's set, last so that Up reaches it from the top. The
    wrong-result plant changes smoke-city's "F 50" line: its every is 50. */
 #define PLANT_UNDEF "undef:40"
 #define PLANT_CHECK "check:40"
@@ -489,7 +621,7 @@ static void show_results(int first, int count)
 static int menu(void)
 {
   Item vbl = GetVBLIOReq();
-  int sel = 0, n = nscripts + 1 + NTESTS, redraw = 1;
+  int sel = 0, n = nscripts + 1 + NTESTS + (ntier3 > 0), redraw = 1;
   u32 prev = 0;
   for (;;) {
     u32 b = 0, press;
@@ -510,10 +642,12 @@ static int menu(void)
         else if (i <= nscripts) sprintf(buf, "%s", scripts[i - 1].path + 8);
         else if (i == nscripts + 1) sprintf(buf, "Crash test: bad instruction");
         else if (i == nscripts + 2) sprintf(buf, "Crash test: failed check");
-        else sprintf(buf, "Test: wrong result line");
+        else if (i == nscripts + 3) sprintf(buf, "Test: wrong result line");
+        else sprintf(buf, "Run the FZ-1 set, %d scripts", ntier3);
         {
           char line[64];
-          sprintf(line, "%c %s", i == sel ? '>' : ' ', buf);
+          /* The font has no '>'. */
+          sprintf(line, "%s %s", i == sel ? "--" : "  ", buf);
           scr_text(row, line, i == sel ? WHITE : GREY);
         }
       }
@@ -532,37 +666,37 @@ static int menu(void)
 
 int main(int argc, char **argv)
 {
-  Item vbl;
   int sel, i;
   (void)argc; (void)argv;
 
   if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) return 1;
   InitControlPad(1);
   timer_io = GetTimerIOReq();
-  vbl = GetVBLIOReq();
   port = CreateMsgPort(TM_PORT_NAME, 0, 0);
   if (port < 0) { kprintf("tm: no message port\n"); return 1; }
   port_sig = ((MsgPort *)LookupItem(port))->mp_Signal;
   kprintf("tm: %d scripts\n", load_list());
+  load_tier3();
 
   sel = menu();
   if (sel == 0) {
     for (i = 0; i < nscripts; i++) run_script(&scripts[i], "none");
-    show_results(0, nscripts);
   } else if (sel <= nscripts) {
     run_script(&scripts[sel - 1], "none");
-    show_results(sel - 1, 1);
+  } else if (sel == nscripts + 1 + NTESTS) {
+    for (i = 0; i < nscripts; i++)
+      if (scripts[i].tier3) run_script(&scripts[i], "none");
   } else {
     /* The launcher's own tests run the first script with a planted
        failure. */
     Script *s = &scripts[0];
     run_script(s, sel == nscripts + 1 ? PLANT_UNDEF :
                sel == nscripts + 2 ? PLANT_CHECK : PLANT_DIFF);
-    show_results(0, 1);
   }
-  kprintf("tm: done\n");
-  for (;;) {
-    WaitVBL(vbl, 60);
-  }
+  for (i = 0; i < TM_PARTS; i++)
+    /* kprintf prints at most three values properly. */
+    kprintf("tm: time %s: average %d us, worst %d us\n", parts[i],
+            (int)average(&times[i]), (int)times[i].worst);
+  show_pages();
   return 0;
 }

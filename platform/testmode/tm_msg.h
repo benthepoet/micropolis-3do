@@ -13,11 +13,22 @@
 
 #define TM_FRAME 1               /* a frame is starting: frame = its number */
 #define TM_LINE  2               /* a console line, without its newline */
+#define TM_TIMES 3               /* the run is over: the times below */
+
+/* What is timed: the 16 phases of a simulation step (docs/TIMEBASE.md),
+   then the tiles' animation. Not the state hash, nor these messages. */
+#define TM_PARTS 17
+#define TM_ANIMATE 16
+typedef struct {
+  unsigned long count, sum, worst;       /* microseconds */
+} TmTime;
 
 typedef struct {
   long kind;
   long frame;
+  long city_time, year, funds, population;   /* with TM_FRAME */
   char text[TM_TEXT + 1];
+  TmTime times[TM_PARTS];
 } TmPacket;
 
 #endif
