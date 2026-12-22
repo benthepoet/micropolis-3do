@@ -48,4 +48,19 @@ scriptcheck: $(OUT)/oprun
 	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(TM) \
 	  $(OUT)/scriptcheck
 
-.PHONY: all clean speedcheck scriptcheck
+# The long scripts (tests/scripts/long), every SHARDS-th from number SHARD,
+# counted from 0. .github/workflows/long.yml runs every shard.
+#   container/run.sh make -C tools/emu longcheck SHARD=0 SHARDS=13
+SHARD  ?= 0
+SHARDS ?= 13
+LONG = $(shell cd $(UP) && find tests/scripts/long -name '*.mps' | LC_ALL=C sort | \
+         awk 'NR % $(SHARDS) == ($(SHARD) + 1) % $(SHARDS)')
+longcheck: $(OUT)/oprun
+	test -n "$(LONG)"
+	$(MAKE) -C $(UP)/platform/testmode SCRIPTS="$(LONG)"
+	mkdir -p $(OUT)/sys
+	rm -rf $(OUT)/longcheck
+	python3 $(HERE)/scriptcheck.py $(OUT)/oprun $(OPERA_CORE) $(OUT)/sys $(TM) \
+	  $(OUT)/longcheck 6000 only
+
+.PHONY: all clean speedcheck scriptcheck longcheck

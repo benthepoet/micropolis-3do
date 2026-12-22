@@ -84,7 +84,7 @@ The original and the port are linked into one PC test program, with the referenc
 | Tier | Where | When | What runs |
 | --- | --- | --- | --- |
 | 1 | PC (CI) | Every PR | Function-level comparison; full script suite on the ported core vs golden traces |
-| 2 | Emulator, headless (CI) | Every PR | Full script suite on the 3DO build in the Opera core, writing a result file |
+| 2 | Emulator, headless (CI) | Every PR; the long scripts weekly and at every milestone | The script suite on the 3DO build in the Opera core, writing a result file. The 50-year scripts (`tests/scripts/long`) take six to eight minutes each, so they run in their own workflow (`.github/workflows/long.yml`), not on every PR |
 | 3 | FZ-1 through the ODE | Every milestone | A reduced script set in a test-mode build that shows one chained checksum per script on screen, and the first mismatched frame on failure. Test mode never writes to NVRAM |
 
 **Test set:** the 8 scenarios run to their end condition, then for the post-scenario period the stub spec defines; the bundled sample cities for 50 game years; generated maps from 20 fixed seeds for 50 game years; and a 1,000-year soak in M11 (where the reference's own overflow behaviour is the authority). Every tool, every disaster, every option flag, save and load, and every budget-dialog path appear in at least one script.

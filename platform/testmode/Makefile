@@ -26,7 +26,9 @@ OUT     := $(ROOT)/build/testmode
 DISC    := $(OUT)/disc
 ISO     := $(OUT)/micropolis-test.iso
 REFSIM  := $(ROOT)/build/ref-gcc-O0/refsim
-SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | LC_ALL=C sort)
+# tests/scripts/long is left out: one of its 50-year runs takes the emulator
+# six to eight minutes, so .github/workflows/long.yml runs them. SCRIPTS=... on make's command line picks others.
+SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | grep -v '^tests/scripts/long/' | LC_ALL=C sort)
 
 include $(ARS)/sources.mk
 

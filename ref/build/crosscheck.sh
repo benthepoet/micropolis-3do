@@ -25,54 +25,19 @@ for seed in 1 42 1234 99999; do
 done
 
 fail=0
-for case in $CASES; do
-  name=${case%%:*}
-  args=$(echo "${case#*:}" | tr _ ' ')
-  # -l keeps its path's underscores: rebuild it if needed
-  case "$name" in l_*) args="-l ref/micropolis-activity/cities/${name#l_}.cty";; esac
-  for b in $BUILDS; do
-    tag="$(echo $b | tr -d :-)"
-    build/ref-${b%%:*}${b#*:}/refsim -H ref/micropolis-activity \
-      -T ref/patches/headless/headless.tcl -S 7 $args -f "$FRAMES" \
-      -c "$OUT/$name.$tag.calls" > "$OUT/$name.$tag.trace"
-  done
-  build/ref-gcc-O0/refsim -H ref/micropolis-activity \
-    -T ref/patches/headless/headless.tcl -S 7 $args -f "$FRAMES" \
-    > "$OUT/$name.repeat.trace"
-  ref="$OUT/$name.gccO0.trace"
-  status=ok
-  for f in "$OUT/$name".*.trace; do
-    cmp -s "$ref" "$f" || { status="DIFF $(basename $f)"; fail=1; }
-  done
-  last=$(grep -v '^#' "$ref" | tail -1)
-  stop=$(grep -c 'stopped' "$ref" || true)
-  echo "$name: $status  frames=$(grep -vc '^#' "$ref") last=[$last]$( [ "$stop" = 1 ] && echo ' (paused on UI)')"
-done
+# One case or script at a time, as many at once as there are processors.
+# Each prints its line, and leaves <name>.bad if anything differs.
+export OUT FRAMES BUILDS
+for case in $CASES; do echo "$case"; done |
+  xargs -P "$(nproc)" -n 1 sh ref/build/crosscheck_one.sh case
 # Test scripts (docs/SCRIPT_FORMAT.md): every tests/scripts/**/*.mps on
 # all four builds and again on gcc -O0. Result files and call logs must
 # be identical.
 dups=$(find tests/scripts -name '*.mps' -exec basename {} \; | sort | uniq -d)
 [ -z "$dups" ] || { echo "duplicate script names: $dups"; exit 1; }
-for mps in $(find tests/scripts -name '*.mps' | sort); do
-  name=x_$(basename "$mps" .mps)
-  for b in $BUILDS; do
-    tag="$(echo $b | tr -d :-)"
-    build/ref-${b%%:*}${b#*:}/refsim -H ref/micropolis-activity \
-      -T ref/patches/headless/headless.tcl -r "$mps" \
-      -c "$OUT/$name.$tag.calls" > "$OUT/$name.$tag.trace"
-  done
-  build/ref-gcc-O0/refsim -H ref/micropolis-activity \
-    -T ref/patches/headless/headless.tcl -r "$mps" > "$OUT/$name.repeat.trace"
-  ref="$OUT/$name.gccO0.trace"
-  status=ok
-  for f in "$OUT/$name".*.trace; do
-    cmp -s "$ref" "$f" || { status="DIFF $(basename $f)"; fail=1; }
-  done
-  for f in "$OUT/$name".*.calls; do
-    cmp -s "$OUT/$name.gccO0.calls" "$f" || { status="CALL LOG DIFF $(basename $f)"; fail=1; }
-  done
-  echo "$name: $status  $(grep '^E ' "$ref")"
-done
+find tests/scripts -name '*.mps' | sort |
+  xargs -P "$(nproc)" -n 1 sh ref/build/crosscheck_one.sh script
+[ -z "$(find "$OUT" -name '*.bad')" ] || fail=1
 
 # Runtime script errors stop the run with a reason on the E line.
 neg() { # name expected-reason-text events...
