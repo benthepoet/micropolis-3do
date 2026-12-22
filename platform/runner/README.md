@@ -48,12 +48,3 @@ container/run.sh python3 tests/harness/firstdiff.py tests/scripts/m0c/smoke-city
 
 It names the first frame, every value that differs there, and the first UI
 call that does.
-
-## Known difference
-
-`start generate 2` and `start generate 3`. The original starts the city at
-the level asked for: `UISetGameLevel` keeps it in Tcl's `GameLevel`
-(`micropolis.tcl:5134`), and `UIGenerateNewCity` passes it on. The
-reference's `headless.tcl` has no `UISetGameLevel`, so it starts both at
-level 1. The port does what the original does. No golden script uses these
-levels. The reference gets its fix in a reference PR.

@@ -12,9 +12,6 @@ their scripts do not. A script that breaks one of the format's rules as it
 runs, such as a tool used while the budget is open, stops both runners,
 and they must stop at the same frame with the same words.
 
-Not covered: `start generate 2` and `3`. The reference starts both at
-level 1 (headless.tcl has no UISetGameLevel, which the original has).
-
 Exit status: 0 if every script agrees, 1 if not. The scripts stay in
 build/runner/random/, for tests/harness/firstdiff.py.
 """
@@ -47,7 +44,7 @@ def script(number):
         r.choice(["start scenario %d" % r.randint(1, 8),
                   "start city " + (r.choice(CITIES) if r.random() < 0.9
                                    else "nothere.cty"),
-                  "start generate 1"]),
+                  "start generate %d" % r.randint(1, 3)]),
         "seed %d" % r.getrandbits(32),
         "frames %d" % frames,
         "every 100",
