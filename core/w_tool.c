@@ -83,6 +83,15 @@ QUAD CostOf[] = {
 };
 
 
+short toolSize[] = {
+  3, 3, 3, 3,
+  1, 3, 1, 1,
+  1, 1, 0, 0,
+  4, 1, 4, 4, 
+  4, 6, 1, 0,
+};
+
+
 /* from w_tool.c: checkBigZone */
 short
 checkBigZone(short id, short *deltaHPtr, short *deltaVPtr)
@@ -1259,4 +1268,385 @@ network_tool(SimView *view, short x, short y)
     DidTool(view, "Net", x, y);
   }
   return result;
+}
+
+
+/* from w_tool.c: ChalkTool */
+int
+ChalkTool(SimView *view, short x, short y, short color, short first)
+{
+  if (first) {
+    ChalkStart(view, x, y, color);
+  } else {
+    ChalkTo(view, x, y);
+  }
+  DidTool(view, "Chlk", x, y);
+  return 1;
+}
+
+
+/* from w_tool.c: ChalkStart */
+/* InkStart does NewInk's and StartInk's work; StartInk touches none of
+ * x, y and color. The original then reads the time of the last X event
+ * into tool_event_time and tool_last_event_time, for its motion buffer:
+ * readings of the clock (STATE_MANIFEST), so the port has no such
+ * fields. */
+void
+ChalkStart(SimView *view, int x, int y, int color)
+{
+  Ink *ink;
+  Ink **ip;
+
+  for (ip = &sim->overlay; *ip != NULL; ip = &((*ip)->next)) ;
+
+  *ip = ink = InkStart(x, y);
+  ink->x = x; ink->y = y;
+  ink->color = color;
+  view->track_info = (char *)ink;
+  view->last_x = x;
+  view->last_y = y;
+}
+
+
+/* from w_tool.c: ChalkTo */
+/* MOTIONBUFFER is not defined in the original's build, so its block of
+ * X motion events is left out. */
+void
+ChalkTo(SimView *view, int x, int y)
+{
+  Ink *ink = (Ink *)view->track_info;
+
+  InkAdd(ink, x, y);
+  view->last_x = x;
+  view->last_y = y;
+}
+
+
+/* from w_tool.c: EraserTool */
+int
+EraserTool(SimView *view, short x, short y, short first)
+{
+  if (first) {
+    EraserStart(view, x, y);
+  } else {
+    EraserTo(view, x, y);
+  }
+  DidTool(view, "Eraser", x, y);
+  return 1;
+}
+
+
+/* from w_tool.c: InkInBox */
+int
+InkInBox(Ink *ink, int left, int top, int right, int bottom)
+{
+  if ((left <= ink->right) &&
+      (right >= ink->left) &&
+      (top <= ink->bottom) &&
+      (bottom >= ink->top)) {
+    int x, y, lx, ly, i;
+
+    if (ink->length == 1) {
+      return 1;
+    }
+
+    x = ink->x;  y = ink->y;
+    for (i = 1; i < ink->length; i++) {
+      int ileft, iright, itop, ibottom;
+
+      lx = x; ly = y;
+      x += ink->points[i].x;  y += ink->points[i].y;
+      if (x < lx) { ileft = x; iright = lx; }
+      else { ileft = lx; iright = x; }
+      if (y < ly) { itop = y; ibottom = ly; }
+      else { itop = ly; ibottom = y; }
+      if ((left <= iright) &&
+	  (right >= ileft) &&
+	  (top <= ibottom) &&
+	  (bottom >= itop)) {
+	return 1;
+      }
+    }
+  }
+  return 0;
+}
+
+
+/* from w_tool.c: EraserStart */
+void
+EraserStart(SimView *view, int x, int y)
+{
+  EraserTo(view, x, y);
+}
+
+
+/* from w_tool.c: EraserTo */
+/* As in the original, the loop over the editors reuses the view
+ * argument. */
+void
+EraserTo(SimView *view, int x, int y)
+{
+  Ink **ip, *ink;
+
+  for (ip = &sim->overlay; *ip != NULL;) {
+    ink = *ip;
+    if (InkInBox(ink, x - 8, y - 8, x + 8, y + 8)) {
+
+      for (view = sim->editor; view != NULL; view = view->next) {
+	int vleft, vtop;
+
+	if ((ink->right >= (vleft = (view->pan_x - (view->w_width / 2)))) &&
+	    (ink->left <= (vleft + view->w_width)) &&
+	    (ink->bottom >= (vtop = (view->pan_y - (view->w_height / 2)))) &&
+	    (ink->top <= (vtop + view->w_height))) {
+	  view->overlay_mode = 0;
+	  ViewRedraw(view);
+	}
+      }
+
+      *ip = ink->next;
+
+      InkErase(ink);
+    } else {
+      ip = &((*ip)->next);
+    }
+  }
+}
+
+
+/* from w_tool.c: do_tool */
+int
+do_tool(SimView *view, short state, short x, short y, short first)
+{
+  int result = 0;
+
+  switch (state) {
+  case residentialState:
+    result = residential_tool(view, x >>4, y >>4);
+    break;
+  case commercialState:
+    result = commercial_tool(view, x >>4, y >>4);
+    break;
+  case industrialState:
+    result = industrial_tool(view, x >>4, y >>4);
+    break;
+  case fireState:
+    result = fire_dept_tool(view, x >>4, y >>4);
+    break;
+  case queryState:
+    result = query_tool(view, x >>4, y >>4);
+    break;
+  case policeState:
+    result = police_dept_tool(view, x >>4, y >>4);
+    break;
+  case wireState:
+    result = wire_tool(view, x >>4, y >>4);
+    break;
+  case dozeState:
+    result = bulldozer_tool(view, x >>4, y >>4);
+    break;
+  case rrState:
+    result = rail_tool(view, x >>4, y >>4);
+    break;
+  case roadState:
+    result = road_tool(view, x >>4, y >>4);
+    break;
+  case chalkState:
+    result = ChalkTool(view, x - 5, y + 11, COLOR_WHITE, first);
+    break;
+  case eraserState:
+    result = EraserTool(view, x, y, first);
+    break;
+  case stadiumState:
+    result = stadium_tool(view, x >>4, y >>4);
+    break;
+  case parkState:
+    result = park_tool(view, x >>4, y >>4);
+    break;
+  case seaportState:
+    result = seaport_tool(view, x >>4, y >>4);
+    break;
+  case powerState:
+    result = coal_power_plant_tool(view, x >>4, y >>4);
+    break;
+  case nuclearState:
+    result = nuclear_power_plant_tool(view, x >>4, y >>4);
+    break;
+  case airportState:
+    result = airport_tool(view, x >>4, y >>4);
+    break;
+  case networkState:
+    result = network_tool(view, x >>4, y >>4);
+    break;
+
+  default:
+    result = 0;
+    break;
+  }
+
+  return result;
+}
+
+
+/* from w_tool.c: current_tool */
+int
+current_tool(SimView *view, short x, short y, short first)
+{
+  return do_tool(view, view->tool_state, x, y, first);
+}
+
+
+/* from w_tool.c: DoTool */
+void
+DoTool(SimView *view, short tool, short x, short y)
+{
+  int result;
+
+  result = do_tool(view, tool, x <<4, y <<4, 1);
+
+  if (result == -1) {
+    ClearMes();
+    SendMes(34);
+    MakeSoundOn(view, "edit", "UhUh");
+  } else if (result == -2) {
+    ClearMes();
+    SendMes(33);
+    MakeSoundOn(view, "edit", "Sorry");
+  }
+
+  sim_skip = 0;
+  view->skip = 0;
+  InvalidateEditors();
+}
+
+
+/* from w_tool.c: ToolDown */
+/* DoPendTool is only the Tcl command, so it is the seam itself. */
+void
+ToolDown(SimView *view, int x, int y)
+{
+  int result;
+
+  ViewPixel(view, x, y, &x, &y);
+  view->last_x = x;
+  view->last_y = y;
+
+  result = current_tool(view, x, y, 1);
+
+  if (result == -1) {
+    ClearMes();
+    SendMes(34);
+    MakeSoundOn(view, "edit", "UhUh");
+  } else if (result == -2) {
+    ClearMes();
+    SendMes(33);
+    MakeSoundOn(view, "edit", "Sorry");
+  } else if (result == -3) {
+    DoPendTool(view, view->tool_state, x >>4, y >>4);
+  }
+
+  sim_skip = 0;
+  view->skip = 0;
+  view->invalid = 1;
+}
+
+
+/* from w_tool.c: ToolUp */
+/* The original returns ToolDrag's result, but ToolDrag returns none and
+ * its one caller (EditorCmdToolUp) ignores it. */
+void
+ToolUp(SimView *view, int x, int y)
+{
+  ToolDrag(view, x, y);
+}
+
+
+/* from w_tool.c: ToolDrag */
+/* The float steps are pinned as docs/FLOATS.md gives them: .3 / adx in
+ * double, rounded to float; the rest in float. dtx and dty are worked out
+ * in the second loop too, unused, as in the original, and its label
+ * reset:, which nothing jumps to, is left out. */
+void
+ToolDrag(SimView *view, int px, int py)
+{
+  int x, y, dx, dy, adx, ady, lx, ly, dist;
+  float i, step, tx, ty, dtx, dty, rx, ry;
+
+  ViewPixel(view, px, py, &x, &y);
+  view->tool_x = (short)x; view->tool_y = (short)y;
+
+  if ((view->tool_state == chalkState) ||
+      (view->tool_state == eraserState)) {
+
+    current_tool(view, (short)x, (short)y, 0);
+    view->last_x = x; view->last_y = y;
+
+  } else {
+
+    dist = toolSize[view->tool_state];
+
+    x >>= 4; y >>= 4;
+    lx = view->last_x >> 4;
+    ly = view->last_y >> 4;
+
+    dx = x - lx;
+    dy = y - ly;
+
+    if (dx == 0 && dy == 0) {
+      return;
+    }
+
+    adx = ABS(dx); ady = ABS(dy);
+
+    if (adx > ady) {
+      step = (float)(.3 / (double)adx);
+    } else {
+      step = (float)(.3 / (double)ady);
+    }
+
+    rx = (float)(dx < 0 ? 1 : 0);
+    ry = (float)(dy < 0 ? 1 : 0);
+
+    if (dist == 1) {
+      for (i = (float)0.0; i <= (float)((float)1 + step);
+	   i = (float)(i + step)) {
+	tx = (float)((float)(view->last_x >>4) + (float)(i * (float)dx));
+	ty = (float)((float)(view->last_y >>4) + (float)(i * (float)dy));
+	dtx = (float)ABS((float)(tx - (float)lx));
+	dty = (float)ABS((float)(ty - (float)ly));
+	if (dtx >= 1 || dty >= 1) {
+	  /* fill in corners */
+	  if ((dtx >= 1) && (dty >= 1)) {
+	    if (dtx > dty) {
+	      current_tool(view, (short)(((int)(float)(tx + rx)) <<4),
+			   (short)(ly <<4), 0);
+	    } else {
+	      current_tool(view, (short)(lx <<4),
+			   (short)(((int)(float)(ty + ry)) <<4), 0);
+	    }
+	  }
+	  lx = (int)(float)(tx + rx);
+	  ly = (int)(float)(ty + ry);
+	  current_tool(view, (short)(lx <<4), (short)(ly <<4), 0);
+	}
+      }
+    } else {
+      for (i = (float)0.0; i <= (float)((float)1 + step);
+	   i = (float)(i + step)) {
+	tx = (float)((float)(view->last_x >>4) + (float)(i * (float)dx));
+	ty = (float)((float)(view->last_y >>4) + (float)(i * (float)dy));
+	dtx = (float)ABS((float)(tx - (float)lx));
+	dty = (float)ABS((float)(ty - (float)ly));
+	lx = (int)(float)(tx + rx);
+	ly = (int)(float)(ty + ry);
+	current_tool(view, (short)(lx <<4), (short)(ly <<4), 0);
+      }
+    }
+
+    view->last_x = (lx <<4) + 8;
+    view->last_y = (ly <<4) + 8;
+  }
+  sim_skip = 0; /* update editors overlapping this one */
+  view->skip = 0;
+  view->invalid = 1;
 }

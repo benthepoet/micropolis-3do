@@ -232,6 +232,7 @@ note SpriteCmdExplode: no script or menu uses the per-sprite commands
 # --- tools -----------------------------------------------------------------
 file w_tool.c core tools
 split tools: DoShowZoneStatus DidTool DoSetWandState DoPendTool ToolDown ToolDrag
+note DoPendTool: the seam is the whole function; not reached with one player (STUB_SPEC, section 7)
 draw ToolDown = ViewPixel : ViewToPixelCoords
 draw ToolDrag = ViewPixel : ViewToPixelCoords
 split tools: ChalkStart ChalkTo EraserTo
@@ -378,3 +379,6 @@ done rail_tool wire_tool park_tool residential_tool commercial_tool
 done industrial_tool police_dept_tool fire_dept_tool stadium_tool
 done coal_power_plant_tool nuclear_power_plant_tool seaport_tool
 done airport_tool network_tool
+done ChalkTool ChalkStart ChalkTo EraserTool InkInBox EraserStart EraserTo
+done do_tool current_tool DoTool ToolDown ToolUp ToolDrag DoPendTool
+done MakeSoundOn InvalidateEditors

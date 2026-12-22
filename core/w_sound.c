@@ -94,3 +94,14 @@ MakeSound(char *channel, char *id)
 
   UIMakeSound(channel, id);
 }
+
+
+/* from w_sound.c: MakeSoundOn */
+void
+MakeSoundOn(SimView *view, char *channel, char *id)
+{
+  if (!UserSoundOn) return;
+  if (!SoundInitialized) InitializeSound();
+
+  UIMakeSoundOn(view, channel, id);
+}
