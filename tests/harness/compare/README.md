@@ -75,6 +75,12 @@ A global whose every word is the address of constant text, such as
 `dateStr`'s month names, is listed as `text`. Each side has its own copy of
 the text, so its words are compared by the text they point to: both null,
 or the same text. `cmp_sync` leaves the port's own addresses there.
+`CityName` is one too, though a loaded city's name is in allocated memory. A
+word that points there is translated and compared by place, as above, and the
+port's may not point there if the original's doesn't.
+
+A name in allocated memory is a block like any other. A case must not use a
+name whose size, with its final zero, is one of a listed block's.
 
 Memory one side allocates to set up a case, such as a file the platform has
 read, the other side must allocate too, in the same order. The original's
@@ -151,6 +157,7 @@ function its case. `compare Rand` runs the cases of one function.
 
 `container/run.sh sh tests/harness/compare/selftest.sh` uses the original's
 random-number, map memory, sprite list, sound and string table functions,
-and one static function of `s_fileio.c`, compiled again by clang `-O2`, as
-the port. They must match, and fifty-five planted mistakes, six of them in
-the engine itself, must each be caught. Tier 1 runs it.
+one static function of `s_fileio.c`, and two that set the city's names
+(`setAnyCityName`, `SimCmdCityFileName`), compiled again by clang `-O2`, as
+the port. They must match, and sixty-five planted mistakes, eight of them
+in the engine itself, must each be caught. Tier 1 runs it.

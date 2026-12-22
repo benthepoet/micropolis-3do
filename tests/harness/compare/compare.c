@@ -452,8 +452,6 @@ cmp_sync(void)
         memcpy(before[i], g->ref, g->size);
         if (g->port && !g->pointers)
             memcpy(g->port, g->ref, g->size);
-        else if (g->port && g->pointers == 2)
-            ;   /* the port keeps its own text (compare_text) */
         else if (g->port) {
             unsigned long k, p;
             int known;
@@ -461,7 +459,9 @@ cmp_sync(void)
             for (k = 0; k < g->size; k += 4) {
                 memcpy(&p, g->ref + k, 4);
                 p = translate(p, &known);
-                memcpy(g->port + k, &p, 4);
+                /* The port keeps its own constant text (compare_text). */
+                if (known || g->pointers != 2)
+                    memcpy(g->port + k, &p, 4);
             }
         }
     }
@@ -485,9 +485,23 @@ cmp_sync(void)
     synced = 1;
 }
 
-/* A global of addresses of constant text: each word null on both sides,
- * or pointing to the same text. Each side has its own copy of the text,
- * so the addresses differ. */
+/* Whether an address of the port's is in its allocated memory or globals. */
+static int
+in_port(unsigned long p)
+{
+    const CmpGlobal *g;
+
+    if (p - (unsigned long)port_heap.memory < port_heap.used)
+        return 1;
+    for (g = cmp_globals; g->name; g++)
+        if (g->port && p - (unsigned long)g->port < g->size)
+            return 1;
+    return 0;
+}
+
+/* A global of addresses of text: each word null on both sides, at the same
+ * place in allocated memory, or pointing to the same constant text. Each
+ * side has its own copy of constant text, so those addresses differ. */
 static int
 compare_text(const CmpGlobal *g, const char *what, long a, long b)
 {
@@ -495,14 +509,19 @@ compare_text(const CmpGlobal *g, const char *what, long a, long b)
 
     for (k = 0; k + 4 <= g->size; k += 4) {
         const char *p, *q;
+        unsigned long want;
+        int known;
 
         memcpy(&p, g->ref + k, 4);
         memcpy(&q, g->port + k, 4);
-        if (p == q || (p && q && strcmp(p, q) == 0))
+        want = translate((unsigned long)p, &known);
+        if (known ? want == (unsigned long)q :
+            q && !in_port((unsigned long)q) && strcmp(p, q) == 0)
             continue;
         printf("%s, %s (%ld, %ld): %s[%lu] %s\n", current, what, a, b,
-               g->name, k / 4, p && q ? "is different text" :
-               "is null on one side only");
+               g->name, k / 4, !p || !q ? "is null on one side only" :
+               known || in_port((unsigned long)q) ?
+               "points to a different place" : "is different text");
         return 1;
     }
     return 0;
