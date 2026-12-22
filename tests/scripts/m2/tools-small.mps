@@ -56,11 +56,11 @@ answer budget continue
 @26 down 1560 744
 @26 up 1560 744
 @27 tool police
-@27 down 1400 568
-@27 up 1400 568
+@27 down 1416 568
+@27 up 1416 568
 @28 tool park
-@28 down 1544 568
-@28 up 1544 568
+@28 down 1592 568
+@28 up 1592 568
 @29 tool query
 @29 down 1400 616
 @29 up 1400 616

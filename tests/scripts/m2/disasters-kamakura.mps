@@ -1,8 +1,9 @@
 # Every disaster in a busy city, one at a time and then together.
-# It has no nuclear plant to melt down.
+# It has open river, where the monster comes from, and no nuclear plant to
+# melt down.
 micropolis-script 1
-name disasters-kobe
-start city kobe.cty
+name disasters-kamakura
+start city kamakura.cty
 seed 7
 frames 4000
 every 100

@@ -5,7 +5,9 @@ scripts (`docs/SCRIPT_FORMAT.md`) on the 3DO and shows, for each one, its
 chained checksum and whether it matches the PC reference. When a script
 fails it shows the script, the frame and the failing check. Tier 2 runs
 it in Opera on every PR (`tools/emu/scriptcheck.py`). Tier 3 runs it on
-the FZ-1.
+the FZ-1. The disc leaves out the long scripts (`tests/scripts/long`),
+which take the emulator minutes each; `SCRIPTS=...` on `make`'s command
+line builds a disc of other scripts.
 
 ```sh
 container/run.sh make -C platform/testmode       # build/testmode/micropolis-test.iso

@@ -76,6 +76,13 @@ rather than at the CI job's 60-minute limit; speedcheck gives each run
 runner). A check with a reference
 run at a different seed fails, with the first differing lines shown.
 
+## The long scripts
+
+`container/run.sh make -C tools/emu longcheck SHARD=0 SHARDS=13` builds a
+test-mode disc of one part of `tests/scripts/long`, every 13th script from
+the first, and checks it as below, without the launcher's own tests.
+`.github/workflows/long.yml` runs all 13 parts each week and by hand.
+
 ## Tier 2 check: the test-mode disc
 
 `container/run.sh make -C tools/emu scriptcheck` builds the test-mode

@@ -1,5 +1,6 @@
 # Every disaster in a busy city, one at a time and then together.
-# It has a nuclear plant.
+# It has a nuclear plant. It has next to no open river, so the monster is
+# asked for and never comes; disasters-kamakura has one.
 micropolis-script 1
 name disasters-yokohama
 start city yokohama.cty
