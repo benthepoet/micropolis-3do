@@ -4,7 +4,7 @@
 scripts, run headless in Opera, give the PC reference's result files.
 
 1. "Run all": each script's result file, cut from the debug output,
-   must be byte-identical to expected/<name>.res on the disc (the gcc -O0
+   must be identical, but for the line that names the runner, to expected/<name>.res on the disc (the gcc -O0
    reference's, made with the same arguments), and the launcher must
    report MATCH for it.
 2. The launcher's own tests, on the first script: a runner killed by
@@ -61,6 +61,12 @@ def results_in(log):
                         out[name] = "".join(cur)
                     cur = None
     return out
+
+
+def compared(text):
+    """A result file without the line that names its runner."""
+    return "".join(l for l in (text or "").splitlines(True)
+                   if not l.startswith("# runner "))
 
 
 def tm_lines(log):
@@ -129,15 +135,15 @@ def main():
             with open(os.path.join(out, n + ".3do"), "w") as f:
                 f.write(res)
         verdict = [l for l in tm if l.startswith("tm: result %s " % n)]
-        if res == expected[n] and verdict and " MATCH " in verdict[0]:
+        if res and compared(res) == compared(expected[n]) and verdict and " MATCH " in verdict[0]:
             last = [l for l in res.splitlines() if l.startswith("E ")][0]
             print("%s: identical to the PC reference, %s" % (n, last))
         else:
             fail = 1
             print("%s: DIFFERENT (%s)" % (n, verdict[0] if verdict
                                           else "no launcher verdict"))
-            a = expected[n].splitlines()
-            b = (res or "").splitlines()
+            a = compared(expected[n]).splitlines()
+            b = compared(res).splitlines()
             for i in range(max(len(a), len(b))):
                 x = a[i] if i < len(a) else "(none)"
                 y = b[i] if i < len(b) else "(none)"
@@ -157,7 +163,7 @@ def main():
             (len(names) + 1, "undef",
              "tm: result %s CRASH frame 40: " % first),
             (len(names) + 2, "check",
-             "tm: result %s FAILED frame 40: refsim: fatal: planted check failed"
+             "tm: result %s FAILED frame 40: portsim: fatal: planted check failed"
              % first),
             (len(names) + 3, "diff",
              "tm: result %s DIFFERENT first frame 50 " % first)):

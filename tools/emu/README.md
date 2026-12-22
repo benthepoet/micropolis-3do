@@ -82,8 +82,9 @@ run at a different seed fails, with the first differing lines shown.
 disc (`platform/testmode`) and runs `scriptcheck.py`:
 
 - "Run all" in Opera. Each script's result file, cut from the debug
-  output, must be byte-identical to the PC reference's for the same
-  arguments, and the launcher must report MATCH.
+  output, must be identical to the PC reference's for the same `-H` path
+  and script, but for the `# runner` line, and the launcher must report
+  MATCH.
 - The launcher's own tests: a runner killed by an undefined
   instruction, and a failed check, each at frame 40, must give CRASH and
   FAILED with that frame. A wrong `F 50` result line must give
@@ -91,7 +92,6 @@ disc (`platform/testmode`) and runs `scriptcheck.py`:
 - Each run's last screen is saved as a PNG (`oprun --last-shot`), and
   CI keeps them.
 
-It takes about 3 minutes. A sim frame takes about 36 video frames,
-because the runner hashes the whole state after every frame for the
-chain, and on the ARM60 one hash takes 531 ms
-(`platform/testmode/README.md`).
+The runner is the port (`platform/testmode/README.md`). A sim frame takes
+about 3.4 video frames, because the runner hashes the whole state after
+every frame.

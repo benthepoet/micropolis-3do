@@ -2,25 +2,23 @@
  *
  * Test mode: the runner task (tmrun on the disc).
  *
- * In M0c this is the headless reference, refsim, built for the 3DO as
- * spike/fz1speed builds it, with this file in place of rt_arm.s. Once
- * core/ exists, the port's runner takes its place; the launcher and the
- * protocol (tm_msg.h) stay. The launcher starts one runner per script,
- * so every script starts from a fresh process, as on the PC.
+ * It runs the port: the script runner of platform/runner, as Tier 1 runs
+ * it on the PC. The launcher starts one runner per script, so every
+ * script starts from a fresh process, as on the PC.
  *
- *   tmrun PORT PLANT refsim-arguments...
+ *   tmrun PORT PLANT portsim-arguments...
  *
  * PORT is the launcher's message port. PLANT is "none", or a planted
  * failure for the launcher's own tests: "undef:N" runs an undefined
- * instruction as frame N starts, "check:N" fails a check (hl_fatal, the
- * reference's assert) there, and "diff:N" changes the last digit of the
+ * instruction as frame N starts, "check:N" fails a check (GameFatal, the
+ * port's assert) there, and "diff:N" changes the last digit of the
  * result file's "F N" line, as a wrong state would.
  *
  * It provides the runtime's I/O primitives (spike/armrefsim/rt/rt.h) on
  * Portfolio: files are read whole from the disc, nothing is written, and
  * console text goes to kprintf, which is the result channel in the
- * emulator (tools/emu/scriptcheck.sh), and to the launcher a line at a
- * time. sim.c is compiled with SimFrame renamed to tm_SimFrame, which
+ * emulator (tools/emu/scriptcheck.py), and to the launcher a line at a
+ * time. core/sim.c is compiled with SimFrame renamed to tm_SimFrame, which
  * reports each frame to the launcher before running it.
  */
 #include <stdio.h>
@@ -35,18 +33,17 @@
 #include "filefunctions.h"
 #include "filesystem.h"
 #include "debug.h"
+#include "timerutils.h"
 #include "../../spike/armrefsim/rt/rt.h"
 #include "tm_msg.h"
 
 extern int hl_main(int argc, char **argv);
-extern int SimFrame(void);
-extern void hl_fatal(char *msg);
+extern void SimFrame(void);
+extern void animateTiles(void);
+extern long CityTime, TotalFunds, CityPop;     /* as core/sim.h has them */
+extern short StartingYear, Fcycle;
+extern void GameFatal(const char *msg);
 extern int sim_loops;
-
-/* The BUG-001 pad (spike/armrefsim/rt/bug001_pad.c): kept and its
-   address checked, as in spike/fz1speed. */
-extern short bug001_pad[];
-short *tm_keep_bug001_pad = bug001_pad;
 
 #define HEAP_MARGIN (128L * 1024L)
 
@@ -74,15 +71,56 @@ static long plant_frame = 0;
 /* An ARM instruction that is undefined on every ARM: 0xE7F000F0. */
 static const unsigned long undef_code[2] = { 0xE7F000F0UL, 0xE1A0F00EUL };
 
-int tm_SimFrame(void)
+/* ---- times ------------------------------------------------------------ */
+
+static Item timer_io;
+
+static unsigned long now_us(void)
+{
+  u32 s, us;
+  GetUSecTime(timer_io, &s, &us);
+  return (unsigned long)s * 1000000UL + (unsigned long)us;
+}
+
+static void add_time(int part, unsigned long us)
+{
+  TmTime *t = &pkt.times[part];
+  t->count++;
+  t->sum += us;
+  if (us > t->worst) t->worst = us;
+}
+
+/* core/w_editor.c is built to call this in place of animateTiles. */
+void tm_animateTiles(void)
+{
+  unsigned long t = now_us();
+  animateTiles();
+  add_time(TM_ANIMATE, now_us() - t);
+}
+
+void tm_SimFrame(void)
 {
   long frame = (long)sim_loops + 1;
+  unsigned long t;
+  short cycle = Fcycle;
+
+  /* The last frame's result line, if any: now, not when the buffer fills,
+     so that the launcher shows it and a crash doesn't lose it. */
+  fflush(stdout);
+  pkt.city_time = CityTime;
+  pkt.year = StartingYear;
+  pkt.funds = TotalFunds;
+  pkt.population = CityPop;
   send(TM_FRAME, frame, "");
   if ((plant_kind == 1 || plant_kind == 2) && frame == plant_frame) {
     if (plant_kind == 1) ((void (*)(void))undef_code)();
-    else hl_fatal("planted check failed");
+    else GameFatal("planted check failed");
   }
-  return SimFrame();
+  t = now_us();
+  SimFrame();
+  t = now_us() - t;
+  /* At speeds 1 and 2 most frames run no phase. */
+  if (Fcycle != cycle) add_time(Fcycle & 15, t);
 }
 
 /* ---- console ---------------------------------------------------------- */
@@ -125,6 +163,7 @@ void rt_swi_write0(const char *s)
 void rt_swi_exit(void)
 {
   if (line_len) line_end();
+  send(TM_TIMES, (long)sim_loops, "");
   DeleteItem(CURRENTTASK->t.n_Item);
   for (;;) ;
 }
@@ -266,6 +305,16 @@ long rt_swi_flen(int h)
   return tf == NULL ? -1L : tf->size;
 }
 
+/* The runtime's gettimeofday calls this. The port never reads the clock:
+   a run that does has failed. */
+struct timeval;
+int __wrap_gettimeofday(struct timeval *tv, void *tz)
+{
+  (void)tv; (void)tz;
+  GameFatal("the clock was read");
+  return -1;
+}
+
 /* ---- start ------------------------------------------------------------ */
 
 int main(int argc, char **argv)
@@ -300,11 +349,12 @@ int main(int argc, char **argv)
   rt_heap_init(heap, heap + size);
   rt_stdio_init(NULL);
 
+  timer_io = GetTimerIOReq();
   reply_port = CreateMsgPort(NULL, 0, 0);
   if (reply_port >= 0) msg = CreateMsg(NULL, 0, reply_port);
   if (msg < 0) kprintf("tmrun: no message to the launcher\n");
 
-  args[n++] = "refsim";
+  args[n++] = "portsim";
   for (i = 3; i < argc && n < 23; i++) args[n++] = argv[i];
   args[n] = NULL;
   exit(hl_main(n, args));

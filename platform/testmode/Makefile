@@ -5,19 +5,19 @@
 #
 # Two programs:
 #   LaunchMe  tm_launch.c: the menu, the results and the crash display.
-#   tmrun     tm_child.c and, in M0c, spike/armrefsim's refsim: the same
-#             objects spike/fz1speed links, with sim.c rebuilt so that
-#             SimFrame is tm_SimFrame's and driver.c so that main is
-#             hl_main.
+#   tmrun     tm_child.c and the port: core/, platform/game and the script
+#             runner (platform/runner), the same sources Tier 1 runs on the
+#             PC, on the small C runtime of spike/armrefsim. sim.c is built
+#             so that its SimFrame is tm_child.c's, and w_editor.c its
+#             animateTiles: each reports or times the call.
 # The disc keeps the PC's relative paths (ref/micropolis-activity,
-# ref/patches/headless/headless.tcl, scripts/...), because the call log
-# hashes the -H path (docs/SCRIPT_FORMAT.md, section 7). expected/ holds
-# the gcc -O0 reference's result file for each script, run from the disc
-# directory with the same arguments.
+# scripts/...), because the call log hashes the -H path
+# (docs/SCRIPT_FORMAT.md, section 7). expected/ holds the gcc -O0
+# reference's result file for each script, run from the root of the tree
+# with the same -H and script.
 
 ROOT    := $(abspath ../..)
 UP      := $(ROOT)/ref/micropolis-activity
-SIMDIR  := $(UP)/src/sim
 PATCHES := $(ROOT)/ref/patches/headless
 ARS     := $(ROOT)/spike/armrefsim
 ARSOUT  := $(ROOT)/build/armrefsim
@@ -30,14 +30,19 @@ REFSIM  := $(ROOT)/build/ref-gcc-O0/refsim
 # six to eight minutes, so .github/workflows/long.yml runs them. SCRIPTS=... on make's command line picks others.
 SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | grep -v '^tests/scripts/long/' | LC_ALL=C sort)
 
+# The FZ-1's own set (Tier 3): every kind of event, in about 16
+# minutes.
+TIER3 := smoke-city smoke-scenario smoke-tools tools-airport tools-big \
+         tools-chalk tools-drags tools-edges tools-overlap budget-menu \
+         city-missing level-3 disasters-yokohama lost
+
+# A disc of other scripts (SCRIPTS=...) may lack some; the usual one may not.
+TIER3_MISSING := $(if $(filter command line,$(origin SCRIPTS)),true,{ echo "TIER3: no script $$s" >&2; exit 1; })
+
 include $(ARS)/sources.mk
 
 ARMCFLAGS := -O2 -zpno_check_stack -bigend -za1 -zi4 -fpu none -arch 3 \
              -apcs 3/32/nofp/swst/wide/softfp
-UPDEFS  := -DIS_LINUX -DNO_AIRCRASH
-SEEDWRAP := -DRandomlySeedRand=__wrap_RandomlySeedRand
-SIM_INC := -I$(ARS)/posix -I$(ARSOUT)/xinc -I$(SIMDIR)/headers -I$(UP)/src/tcl \
-           -I$(UP)/src/tclx/src -I$(UP)/src/tk
 
 DK      := $(TDO_DEVKIT_PATH)
 LIBPATH := $(DK)/lib
@@ -55,33 +60,41 @@ LIBS := $(addprefix $(LIBPATH)/3do/, \
 RUN_STACK    := 262144
 LAUNCH_STACK := 16384
 
-SIM_OBJS := $(patsubst $(ARSOUT)/sim/sim.o,$(OUT)/sim.o, \
-              $(addprefix $(ARSOUT)/sim/,$(SIM_SRCS:.c=.o)))
-SIM_OBJS := $(patsubst %/s_eval.o,%/s_eval.o $(ARSOUT)/rt/bug001_pad.o,$(SIM_OBJS))
-TCL_OBJS := $(addprefix $(ARSOUT)/tcl/,$(TCL_SRCS:.c=.o))
-HL_OBJS  := $(ARSOUT)/hl/toolkit_stubs.o $(ARSOUT)/hl/tk_events.o $(OUT)/driver.o \
-            $(ARSOUT)/hl/statehash.o $(ARSOUT)/hn/mps.o
+PORT_HDRS := $(wildcard $(ROOT)/core/*.h $(ROOT)/platform/game/*.h $(ROOT)/platform/runner/*.h) \
+             $(ROOT)/tests/harness/mps.h $(PATCHES)/statelist.h
+PORT_OBJS := $(patsubst $(ROOT)/%.c,$(OUT)/%.o,$(wildcard $(ROOT)/core/*.c $(ROOT)/platform/game/*.c)) \
+             $(addprefix $(OUT)/platform/runner/,runner.o host.o statehash.o) $(OUT)/tests/harness/mps.o
 RT_OBJS  := $(addprefix $(ARSOUT)/rt/,rt_div.o rt_ctype.o $(RT_C:.c=.o))
 FP_OBJS  := $(ARSOUT)/fp/softfp.o $(ARSOUT)/fp/norcroft_abi.o
-RUN_OBJS := $(OUT)/tm_child.o $(RT_OBJS) $(SIM_OBJS) $(TCL_OBJS) $(HL_OBJS) $(FP_OBJS)
+RUN_OBJS := $(OUT)/tm_child.o $(RT_OBJS) $(PORT_OBJS) $(FP_OBJS)
 
-.PHONY: all clean armrefsim FORCE
+.PHONY: all clean runtime FORCE
 all: $(ISO)
 
-armrefsim:
-	$(MAKE) -C $(ARS)
+runtime:
+	$(MAKE) -C $(ARS) $(RT_OBJS) $(FP_OBJS)
 
-$(RUN_OBJS): | armrefsim
+$(RT_OBJS) $(FP_OBJS): | runtime
 
 $(REFSIM): FORCE
 	$(MAKE) -C $(ROOT)/ref/build
 
-$(OUT)/sim.o: $(SIMDIR)/sim.c | $(OUT)
-	armcc $(ARMCFLAGS) $(UPDEFS) -W $(SIM_INC) $(SEEDWRAP) -Dmain=upstream_main \
-	  -DSimFrame=tm_SimFrame -c $< -o $@
+# The 3DO's C library headers, for the core's "name.h" (core/Makefile).
+$(OUT)/core/%.o: $(ROOT)/core/%.c $(PORT_HDRS) $(HERE)/Makefile
+	@mkdir -p $(@D)
+	armcc $(ARMCFLAGS) -I$(DK)/include/3do $(PORT_$*) -c $< -o $@
+PORT_sim := -DSimFrame=tm_SimFrame
+PORT_w_editor := -DanimateTiles=tm_animateTiles
+# The state hash reads the generator's state by this name (platform/runner).
+PORT_rand := -Dstatic= -Dnext=ref_rand_next
 
-$(OUT)/driver.o: $(PATCHES)/driver.c $(PATCHES)/headless.h $(ROOT)/tests/harness/mps.h | $(OUT)
-	armcc $(ARMCFLAGS) $(UPDEFS) $(SIM_INC) -I$(ROOT)/tests/harness -Dmain=hl_main -c $< -o $@
+$(OUT)/platform/%.o: $(ROOT)/platform/%.c $(PORT_HDRS)
+	@mkdir -p $(@D)
+	armcc $(ARMCFLAGS) -Dmain=hl_main -DRUNNER='"3do armcc"' -c $< -o $@
+
+$(OUT)/tests/%.o: $(ROOT)/tests/%.c $(PORT_HDRS)
+	@mkdir -p $(@D)
+	armcc $(ARMCFLAGS) -c $< -o $@
 
 $(OUT)/tm_child.o: $(HERE)/tm_child.c $(HERE)/tm_msg.h $(ARS)/rt/rt.h | $(OUT)
 	armcc $(ARMCFLAGS) -I$(DK)/include/3do -c $< -o $@
@@ -89,33 +102,32 @@ $(OUT)/tm_child.o: $(HERE)/tm_child.c $(HERE)/tm_msg.h $(ARS)/rt/rt.h | $(OUT)
 $(OUT)/tm_launch.o: $(HERE)/tm_launch.c $(HERE)/tm_msg.h | $(OUT)
 	armcc $(ARMCFLAGS) -I$(DK)/include/3do -c $< -o $@
 
+# Changes only when SCRIPTS does.
+$(OUT)/scripts.txt: FORCE | $(OUT)
+	@echo "$(SCRIPTS)" | cmp -s - $@ || echo "$(SCRIPTS)" > $@
+
 # The disc's files, then the expected results from the PC reference.
-$(OUT)/disc.stamp: $(HERE)/Makefile $(PATCHES)/headless.tcl $(addprefix $(ROOT)/,$(SCRIPTS)) $(REFSIM) | $(OUT)
+$(OUT)/disc.stamp: $(OUT)/scripts.txt $(HERE)/Makefile $(PATCHES)/headless.tcl $(addprefix $(ROOT)/,$(SCRIPTS)) $(REFSIM) | $(OUT)
 	test -n "$(DK)" && test -d "$(DK)/takeme"
 	rm -rf $(DISC)
-	mkdir -p $(DISC)/ref/micropolis-activity $(DISC)/ref/patches/headless $(DISC)/expected
+	mkdir -p $(DISC)/ref/micropolis-activity $(DISC)/expected
 	cp -a $(DK)/takeme/. $(DISC)/
 	cp -a $(UP)/res $(UP)/cities $(DISC)/ref/micropolis-activity/
 	cd $(DISC)/ref/micropolis-activity/res && find dejavu-lgc -type f -delete && rmdir dejavu-lgc
-	cp $(PATCHES)/headless.tcl $(DISC)/ref/patches/headless/
 	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  d=$(DISC)/scripts/$${s#tests/scripts/}; mkdir -p $$(dirname $$d); cp $$s $$d; done
 	cd $(DISC) && find scripts -name '*.mps' | LC_ALL=C sort > scripts/LIST
-	cd $(DISC) && for s in $$(cat scripts/LIST); do \
-	  n=$$(basename $$s .mps); \
+	cd $(DISC) && for s in $(TIER3); do grep "/$$s.mps" scripts/LIST || $(TIER3_MISSING); done > scripts/TIER3
+	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  $(REFSIM) -H ref/micropolis-activity -T ref/patches/headless/headless.tcl \
-	    -r $$s > expected/$$n.res || exit 1; done
+	    -r $$s > $(DISC)/expected/$$(basename $$s .mps).res || exit 1; done
 	touch $@
 
 # As spike/fz1speed: cstartup.o after the program's objects so the
-# runtime's exit wins (-dupok), and the BUG-001 pad and link order checked.
+# runtime's exit wins (-dupok), and the link order checked.
 $(DISC)/tmrun: $(RUN_OBJS) $(OUT)/disc.stamp
 	armlink -o $@ $(LDFLAGS) -symbols $(OUT)/tmrun.sym $(RUN_OBJS) $(STARTUP) $(LIBS) \
 	  > $(OUT)/tmrun.link.log 2>&1 || { cat $(OUT)/tmrun.link.log; exit 1; }
-	@pv=$$(awk '$$1=="ProblemVotes"{print $$2}' $(OUT)/tmrun.sym); \
-	 pad=$$(awk '$$1=="bug001_pad"{print $$2}' $(OUT)/tmrun.sym); \
-	 if [ -z "$$pad" ] || [ $$((0x$$pv + 20)) -ne $$((0x$$pad)) ]; then \
-	   echo "BUG-001 pad misplaced: ProblemVotes=$$pv bug001_pad=$$pad"; rm -f $@; exit 1; fi
 	@hdr=$$(awk '$$1=="__my_3DOBinHeader"{print $$2}' $(OUT)/tmrun.sym); \
 	 ex=$$(awk '$$1=="exit"{print $$2}' $(OUT)/tmrun.sym); \
 	 core=$$(awk '$$1=="rt_halt"{print $$2}' $(OUT)/tmrun.sym); \
