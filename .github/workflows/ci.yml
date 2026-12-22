@@ -80,6 +80,10 @@ jobs:
         run: container/run.sh make -s -C core
       - name: Every ported function does what the original does
         run: container/run.sh make -s -C core compare
+      - name: The port runs every script to its golden trace
+        run: container/run.sh make -s -C platform/runner check
+      - name: The port and the reference agree on random scripts
+        run: container/run.sh make -s -C platform/runner random
       - name: Bundled cities pack under 8 KB and come back exactly
         run: container/run.sh make -s -C tools/savesize check
 
