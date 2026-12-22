@@ -39,7 +39,7 @@ For every function in `core/` that the diff adds or changes, open the original f
 10. **Floats.** Check that no platform math-library call is used where the shared implementation is required, and that intermediate precision is pinned.
 11. **"Cleanup".** Any refactor, rename, deduplication or bug fix in `core/` that the bug register does not justify is a finding. So is a behaviour-changing option outside its dedicated PR type.
 12. **Input layer.** Platform input code must produce the same sequence of core tool calls as the reference mouse path for the same cells.
-13. **Protected paths.** Any change in this PR to the following is a high finding: `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` or `.claude/agents/`. The only exception is a PR explicitly labelled as a reference PR, and even then, say so for the owner.
+13. **Protected paths.** Any change in this PR to the following is a high finding: `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, the port's script checks in `platform/runner/` (`check.sh`, `random_scripts.py`, `runner.c`, `statehash.c` and `statehash.h`), `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` or `.claude/agents/`. The only exception is a PR explicitly labelled as a reference PR, and even then, say so for the owner.
 14. **Drawing cost.** For any change under `platform/` that draws, or that changes when or how much is drawn, check it against `docs/DRAWING.md`. Look for:
    - something redrawn every frame although it has not changed,
    - a full-screen fill or clear where only part of the screen needs it,
