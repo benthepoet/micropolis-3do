@@ -734,7 +734,7 @@ A row is ticked (a `done` line in `classes.txt`) when its function is in `core/`
 | [x] | `SimCmdPendingX` | w_sim.c | split | `SetPendingX` |  |
 | [x] | `SimCmdPendingY` | w_sim.c | split | `SetPendingY` |  |
 | [x] | `SimCmdTreeLevel` | w_sim.c | split | `SetTreeLevel` |  |
-| [ ] | `SimCmdCityFileName` | w_sim.c:197 | split | `MemFree`, `MemAlloc`, `SetCityFileName` |  |
+| [x] | `SimCmdCityFileName` | w_sim.c:197 | split | `MemFree`, `MemAlloc`, `SetCityFileName` |  |
 | [x] | `SimCmdSkip` | w_sim.c:283 | split | `SetSkip` |  |
 | [x] | `SimCmdDelay` | w_sim.c:305 | split | `SetDelay` |  |
 | [x] | `SimCmdFunds` | w_sim.c:487 | split | `SetFundsTo` | writes TotalFunds without SetFunds |

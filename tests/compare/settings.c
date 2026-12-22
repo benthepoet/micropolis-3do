@@ -5,6 +5,7 @@
  * result there, and Tcl_GetInt touches the interpreter only for a value
  * that isn't a number, which these never are. */
 #include <stdio.h>
+#include <string.h>
 #include "compare.h"
 #include "state.h"
 #include "../../core/w_sim.h"
@@ -169,6 +170,40 @@ run_ResetDynamic(void)
     }
 }
 
+/* The original gives the name strlen(argv[0]) + 1 bytes (BUG-018). Here
+ * argv[0] is as long as the name, not "sim", so it gives the right number
+ * and the two sides can be compared, the block's size too. No name here has
+ * 15 letters: the engine takes a block of 16 bytes for a StringTable. */
+extern int ref_SimCmdCityFileName(void *, int, char **);
+static void
+run_CityFileName(void)
+{
+    static char *const names[] = {
+        "a.cty", "cities/tokyo.cty", "", "", "x", "sim", "my city.v2.cty"
+    };
+    int i;
+
+    sim_start();
+    for (i = 0; i < 28; i++) {
+        char *argv[4], *name = names[i % 7];
+        char command[32];
+        int a, b;
+
+        strcpy(command, name);
+        argv[0] = command;
+        argv[1] = "CityFileName";
+        argv[2] = name;
+        argv[3] = 0;
+        interp.result = result;
+        some_state(i);
+        cmp_sync();
+        a = ref_SimCmdCityFileName(&interp, 3, argv);
+        b = SetCityFileName(name);
+        cmp_result("name", i, 0, a, b);
+        cmp_check("name", i, 0);
+    }
+}
+
 #define CASE(name) { "SimCmd" #name, run_##name }
 
 const CmpCase cases_settings[] = {
@@ -178,6 +213,6 @@ const CmpCase cases_settings[] = {
     CASE(PoliceFund), CASE(RoadFund), CASE(AutoBudget), CASE(AutoGoto),
     CASE(AutoBulldoze), CASE(Disasters), CASE(Sound), CASE(Fill),
     CASE(DynamicData), CASE(ResetDynamic), CASE(DoAnimation),
-    CASE(DoMessages), CASE(DoNotices), CASE(NeedRest),
+    CASE(DoMessages), CASE(DoNotices), CASE(NeedRest), CASE(CityFileName),
     { 0, 0 }
 };

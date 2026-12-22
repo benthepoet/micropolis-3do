@@ -368,7 +368,7 @@ done ConnecTile _LayDoze _LayRoad _LayRail _LayWire _FixZone _FixSingle
 done checkBigZone checkSize put3x3Rubble put4x4Rubble put6x6Rubble
 done DidTool bulldozer_tool MoveObjects DoBusSprite
 done SimCmdAutoBudget SimCmdAutoBulldoze SimCmdAutoGoto SimCmdDisasters SimCmdSound
-done SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest
+done SimCmdDoAnimation SimCmdDoMessages SimCmdDoNotices SimCmdDelay SimCmdNeedRest SimCmdCityFileName
 done SimCmdFunds SimCmdTaxRate SimCmdFireFund SimCmdPoliceFund SimCmdRoadFund
 done SimCmdTreeLevel SimCmdLakeLevel SimCmdCurveLevel SimCmdCreateIsland
 done SimCmdPendingTool SimCmdPendingX SimCmdPendingY SimCmdOverRide SimCmdSkip

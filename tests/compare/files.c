@@ -450,12 +450,16 @@ save_state(int i)
     ref_firePercent = (float)(state_random(0, 65536) / 65536.0);
 }
 
-/* Good names, then a folder that isn't there, then a full disk: the
- * original says that one was saved (BUG-024). */
-#define SAVES 40
+/* Good names, a folder that isn't there, and two files that stop taking
+ * bytes: a full disk after the histories, which the original says was saved
+ * (BUG-024), and one of /proc's in the middle of them, which leaves a
+ * history with its bytes swapped (BUG-023). */
+#define SAVES 45
+#define NAMES 9
 static const char *const saves[] = {
     "kobe.cty", "my-city.v2.cty", "saves.old/none", "nowhere/kobe.cty",
-    "/dev/full", "a b_c", "saves.old/99.cty", "saves.old"
+    "/dev/full", "a b_c", "saves.old/99.cty", "saves.old",
+    "/proc/self/oom_score_adj"
 };
 
 static long
@@ -486,7 +490,7 @@ run_saveFile(void)
         long size;
         int a, b, files[2];
 
-        strcpy(name, saves[i % 8]);
+        strcpy(name, saves[i % NAMES]);
         save_state(i);
         cmp_sync();
         files[0] = next_file();
@@ -515,11 +519,11 @@ run_SaveCity(void)
 
     start();
     for (i = 0; i < SAVES; i++) {
-        const char *name = saves[i % 8];
+        const char *name = saves[i % NAMES];
         long size;
 
         save_state(i);
-        if (i % 9 == 0) {
+        if (i % 11 == 0) {
             ref_CityFileName = NULL;
         } else {
             ref_CityFileName = ref_NewPtr(64);
@@ -547,7 +551,7 @@ run_SaveCityAs(void)
 
     start();
     for (i = 0; i < SAVES; i++) {
-        const char *name = saves[i % 8];
+        const char *name = saves[i % NAMES];
         long size;
 
         save_state(i);
