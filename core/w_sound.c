@@ -105,3 +105,65 @@ MakeSoundOn(SimView *view, char *channel, char *id)
 
   UIMakeSoundOn(view, channel, id);
 }
+
+
+/* from w_sound.c: ShutDownSound */
+/* Never called. */
+void
+ShutDownSound(void)
+{
+  if (SoundInitialized) {
+    SoundInitialized = 0;
+    UIShutDownSound();
+  }
+}
+
+
+/* from w_sound.c: StartBulldozer */
+void
+StartBulldozer(void)
+{
+  if (!UserSoundOn) return;
+  if (!SoundInitialized) InitializeSound();
+  if (!Dozing) {
+    DoStartSound("edit", "1");
+    Dozing = 1;
+  }
+}
+
+
+/* from w_sound.c: StopBulldozer */
+void
+StopBulldozer(void)
+{
+  if ((!UserSoundOn) || (!SoundInitialized)) return;
+  DoStopSound("1");
+  Dozing = 0;
+}
+
+
+/* from w_sound.c: SoundOff */
+/* comefrom: doKeyEvent */
+void
+SoundOff(void)
+{
+  if (!SoundInitialized) InitializeSound();
+  UISoundOff();
+  Dozing = 0;
+}
+
+
+/* from w_sound.c: DoStartSound */
+void
+DoStartSound(char *channel, char *id)
+{
+  UIStartSound(channel, id);
+}
+
+
+/* from w_sound.c: DoStopSound */
+void
+DoStopSound(char *id)
+{
+  UIStopSound(id);
+}

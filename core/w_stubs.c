@@ -126,3 +126,12 @@ TickCount(void)
 
   return (QUAD)((tv_sec / 60) + (tv_usec * 1000000 / 60));
 }
+
+
+/* from w_stubs.c: InitGame */
+void
+InitGame(void)
+{
+  sim_skips = sim_skip = sim_paused = sim_paused_speed = heat_steps = 0;
+  setSpeed(0);
+}

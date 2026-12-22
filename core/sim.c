@@ -74,11 +74,64 @@ int sim_skip = 0;
 int sim_paused = 0;
 int sim_paused_speed = 3;
 int heat_steps = 0;
-SimTime now_time;
+SimTime start_time, now_time, beat_time;
+int StartupGameLevel = 0;
 int TilesAnimated = 0;
 int DoAnimation = 1;
 int DoMessages = 1;
 int DoNotices = 1;
+
+
+/* from sim.c: sim_init */
+/* Split: gettimeofday is ClockNow. PlatformInit replaces signal_init,
+ * initGraphs and setUpMapProcs, which touch nothing the core has.
+ * tkMustExit and ExitReturn are how the original's process ends. */
+void
+sim_init(void)
+{
+  ClockNow(&start_time.tv_sec, &start_time.tv_usec);
+  ClockNow(&beat_time.tv_sec, &beat_time.tv_usec);
+
+  UserSoundOn = 1;
+  MustUpdateOptions = 1;
+  HaveLastMessage = 0;
+  ScenarioID = 0;
+  StartingYear = 1900;
+  tileSynch = 0x01;
+  sim_skips = sim_skip = 0;
+  autoGo = 1;
+  CityTax = 7;
+  CityTime = 50;
+  NoDisasters = 0;
+  PunishCnt = 0;
+  autoBulldoze = 1;
+  autoBudget = 1;
+  MesNum = 0;
+  LastMesTime = 0;
+  flagBlink = 1;
+  SimSpeed = 3;
+  ChangeEval();
+  MessagePort = 0;
+  MesX = 0;
+  MesY = 0;
+  sim_paused = 0;
+  sim_loops = 0;
+  InitSimLoad = 2;
+
+  InitializeSound();
+  initMapArrays();
+  PlatformInit();
+  InitFundingLevel();
+  StopEarthquake();
+  ResetMapState();
+  ResetEditorState();
+  ClearMap();
+  InitWillStuff();
+  SetFunds(5000);
+  SetGameLevelFunds(StartupGameLevel);
+  setSpeed(0);
+  setSkips(0);
+}
 
 
 /* from sim.c: sim_update */

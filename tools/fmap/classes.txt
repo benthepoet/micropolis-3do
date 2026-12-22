@@ -389,3 +389,6 @@ done UpdateEditors UpdateMaps InitNewView UpdateFlush DoNewEditor
 done DoUpdateEditor DoNewMap DoUpdateMap sim_update sim_update_editors
 done sim_update_maps sim_update_graphs sim_update_budgets
 done sim_update_evaluations sim_loop
+done InitWillStuff ResetMapState ResetEditorState sim_init InitGraphMax
+done DoNewGame InitGame ResetLastKeys ShutDownSound StartBulldozer
+done StopBulldozer SoundOff DoStartSound DoStopSound
