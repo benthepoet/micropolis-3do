@@ -380,6 +380,53 @@ ClockNow(long *sec, long *usec)
     *usec = 0;
 }
 
+/* The preview draws the city itself and never calls the core's screen
+ * update (sim_update), so these have nothing to do. A game that does must
+ * give them their jobs (core/platform_api.h). */
+void
+ViewRedrawCancel(const void *view)
+{
+    (void)view;
+}
+
+void
+ViewInit(SimView *view, int class, int w, int h)
+{
+    (void)class;
+    view->w_width = w;
+    view->w_height = h;
+}
+
+void
+DrawEditor(const void *view, int redraw, int dx, int dy)
+{
+    (void)view;
+    (void)redraw;
+    (void)dx;
+    (void)dy;
+}
+
+void
+DrawMap(const void *view, int redraw, int dx, int dy)
+{
+    (void)view;
+    (void)redraw;
+    (void)dx;
+    (void)dy;
+}
+
+void
+ShowFrame(void)
+{
+}
+
+void
+UISetMapState(const void *view, int state)
+{
+    (void)view;
+    (void)state;
+}
+
 void
 ClockIdle(int job)
 {

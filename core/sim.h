@@ -456,18 +456,29 @@ typedef struct Ink {
   int last_x, last_y;
 } Ink;
 
+/* The original's classes of view. */
+#define Editor_Class 0
+#define Map_Class 1
+
 /* A view of the map: the fields the core reads or writes. The rest is
  * X11's. The platform keeps w_width, w_height, pan_x and pan_y in step
- * with its camera, as the original's window does (STATE_MANIFEST leaves
- * them, and invalid, skip, tool_x, tool_y, track_info and overlay_mode,
- * out of the state). */
+ * with its camera, as the original's window does. STATE_MANIFEST leaves
+ * them out of the state, with title, invalid, updates, tool_x, tool_y,
+ * track_info and overlay_mode. */
 typedef struct SimView {
   struct SimView *next;
   struct SimSprite *follow;
+  char *title;
+  short map_state;
   short tool_state;
+  short tool_state_save;
   short super_user;
+  int visible;
   int invalid;
+  int skips;
   int skip;
+  int update;
+  int updates;
   short tool_x, tool_y;
   int w_width, w_height;
   int pan_x, pan_y;
@@ -475,6 +486,12 @@ typedef struct SimView {
   char *track_info;
   int overlay_mode;
 } SimView;
+
+/* The original's struct timeval: a reading of the clock. */
+typedef struct SimTime {
+  long tv_sec;
+  long tv_usec;
+} SimTime;
 
 /* As the original's, with CAM not defined. */
 typedef struct Sim {
@@ -658,6 +675,10 @@ extern SimSprite *FreeSprites;
 /* Globals: sim.c */
 extern Sim *sim;
 extern int sim_delay;
+extern int sim_loops;
+extern int heat_steps;
+extern SimTime now_time;
+extern int TilesAnimated;
 extern int sim_skips;
 extern int sim_skip;
 extern int sim_paused;
@@ -757,6 +778,7 @@ void UpdateGameLevel(void);
 void setCityName(char *name);
 void setAnyCityName(char *name);
 void SetYear(int year);
+void DoSetMapState(SimView *view, short state);
 int CurrentYear(void);
 void DoPopUpMessage(char *msg);
 
@@ -767,9 +789,16 @@ void Kick(void);
 void StopEarthquake(void);
 void DoEarthQuake(void);
 void InvalidateEditors(void);
+void InvalidateMaps(void);
+void RedrawMaps(void);
+void RedrawEditors(void);
+void MicropolisTimerProc(void);
+void ReallyStartMicropolisTimer(void);
+void DelayedUpdate(void);
 
 /* w_graph.c */
 void ChangeCensus(void);
+void graphDoer(void);
 
 /* w_budget.c */
 void InitFundingLevel(void);
@@ -815,6 +844,8 @@ void SetEvaluation(char *changed, char *score,
 
 /* w_update.c */
 void DoUpdateHeads(void);
+void UpdateEditors(void);
+void UpdateMaps(void);
 void UpdateGraphs(void);
 void UpdateEvaluation(void);
 void UpdateHeads(void);
@@ -1078,6 +1109,25 @@ void _FixSingle(int x, int y, short *TileAdrPtr);
 
 /* w_x.c */
 Sim *MakeNewSim(void);
+SimView *InitNewView(SimView *view, char *title, int class, int w, int h);
+void UpdateFlush(void);
+
+/* w_editor.c */
+void DoNewEditor(SimView *view);
+void DoUpdateEditor(SimView *view);
+
+/* w_map.c */
+void DoNewMap(SimView *view);
+int DoUpdateMap(SimView *view);
+
+/* sim.c */
+void sim_update(void);
+void sim_update_editors(void);
+void sim_update_maps(void);
+void sim_update_graphs(void);
+void sim_update_budgets(void);
+void sim_update_evaluations(void);
+void sim_loop(int doSim);
 
 /* g_smmaps.c */
 extern int DynamicData[32];

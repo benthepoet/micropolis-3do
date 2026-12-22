@@ -30,6 +30,7 @@ void ClockNow(long *sec, long *usec);
 #define CLOCK_START_TIMER	1	/* ReallyStartMicropolisTimer */
 #define CLOCK_DELAYED_UPDATE	2	/* DelayedUpdate */
 #define CLOCK_STOP_EARTHQUAKE	3	/* StopEarthquake */
+#define CLOCK_SIM_TIMER		4	/* MicropolisTimerProc */
 
 /* Tk_DoWhenIdle: run the job once, when no frame or event is waiting.
  * Queued jobs run in the order they were queued. */
@@ -108,6 +109,8 @@ void UISetBudgetValues(const char *roadGot, const char *roadWant, int road,
                        int police, const char *fireGot,
                        const char *fireWant, int fire);
 
+struct SimView;
+
 /* DrawGraphs: the platform redraws the graphs from ResHis and the other
  * histories (the original's doAllGraphs). It changes no core state. */
 void DrawGraphs(void);
@@ -144,6 +147,33 @@ void ViewPixel(const void *view, int x, int y, int *outx, int *outy);
 /* The view must be drawn again soon (the original's EventuallyRedrawView).
  * It changes no core state. */
 void ViewRedraw(const void *view);
+
+/* Forget a ViewRedraw that hasn't been served (CancelRedrawView): the
+ * core is about to update the view itself. */
+void ViewRedrawCancel(const void *view);
+
+/* A view is new: show it (the original's FindXDisplay, IncRefDisplay,
+ * GetPixmaps and DoResizeView). class is the original's Editor_Class or
+ * Map_Class. The platform sets the view's w_width and w_height to w and
+ * h, or to the size of its own screen. For an editor the original also
+ * calls RedrawMaps here (DoAdjustPan), which sets sim_skip and the maps'
+ * skip to 0; at the start of the program they are 0 already. */
+void ViewInit(struct SimView *view, int class, int w, int h);
+
+/* DoUpdateEditor's and DoUpdateMap's drawing, once for each update of a
+ * visible view. redraw is 0 if the picture drawn last time still holds.
+ * dx and dy are how far the screen has shaken, in pixels. The platform
+ * draws what it likes, when it likes (docs/STUB_SPEC.md, section 7), and
+ * changes nothing in the core. */
+void DrawEditor(const void *view, int redraw, int dx, int dy);
+void DrawMap(const void *view, int redraw, int dx, int dy);
+
+/* The end of a screen update that the original sends to the display. */
+void ShowFrame(void);
+
+/* UISetMapState <view> state: what a map view shows. view is the core's
+ * SimView, which the platform names. */
+void UISetMapState(const void *view, int state);
 
 /* A new chalk line, from the platform's free list or a new block of
  * MemAlloc's (the original's NewInk, then StartInk): next null, color

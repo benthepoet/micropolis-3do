@@ -287,3 +287,17 @@ DoPopUpMessage(char *msg)
 {
   UIPopUpMessage(msg);
 }
+
+
+/* from w_util.c: DoSetMapState */
+/* Split: EventuallyRedrawView is ViewRedraw, Eval("UISetMapState ...") is
+ * UISetMapState. */
+void
+DoSetMapState(SimView *view, short state)
+{
+  view->map_state = state;
+  view->invalid = 1;
+  ViewRedraw(view);
+
+  UISetMapState(view, state);
+}

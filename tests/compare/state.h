@@ -88,4 +88,32 @@ void sprite_random(Sprite *s);
  * depend on. Every fourth i, one type's sprite is missing. */
 void world_random(int i);
 
+/* core/sim.h's SimView. */
+struct port_view {
+    void *next;
+    void *follow;
+    char *title;
+    short map_state, tool_state, tool_state_save, super_user;
+    int visible, invalid, skips, skip, update, updates;
+    short tool_x, tool_y;
+    int w_width, w_height, pan_x, pan_y, last_x, last_y;
+    char *track_info;
+    int overlay_mode;
+};
+
+/* Two editor views and two map views (screen.c), the same on both sides.
+ * Once a case; then new values for all four; then linked into each sim for
+ * the calls only, because they are outside the engine's memory; and
+ * compared. */
+void screen_start(void);
+void screen_views(void);
+void screen_attach(int editors, int maps);
+void screen_detach(void);
+void screen_same(long a, long b);
+
+/* The jobs waiting in the original's idle queue against the port's: how
+ * many, and nothing else is there but the drawing of views. Then both are
+ * emptied. */
+void screen_idle(const char *what, long a, long b);
+
 #endif
