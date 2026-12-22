@@ -99,7 +99,7 @@ In Opera, unless it says otherwise.
 
 Time per phase over the FZ-1 set, in ms, 2026-12-22, in Opera and on the
 FZ-1. The last column is the worst over the 52 long scripts (50 years
-each), in Opera.
+each), in Opera (CI run 51158097578, on this disc's code).
 
 | Phase | Average, Opera | Average, FZ-1 | Worst, Opera | Worst, FZ-1 | Worst, long scripts |
 | --- | --- | --- | --- | --- | --- |
@@ -114,9 +114,10 @@ each), in Opera.
 | 15 fire, disasters | 0.6 | 0.59 | 8.4 | 8.32 | 102.6 |
 | Animated tiles, every frame they run | 7.9 | 7.97 | 18.0 | 18.41 | 40.2 |
 
-Opera is within about 5% of the FZ-1 on every line. The slowest step of
-all, the power scan, takes no longer in 50 years of any city than in the
-FZ-1 set.
+Opera is within about 5% of the FZ-1 on every line. The slowest
+phase, the power scan, takes no longer in the 50-year scripts than in the
+FZ-1 set. A whole step also animates the tiles and moves the sprites
+(`docs/TIMESLICE.md`, "The target for the slowest step").
 
 The averages count every turn of a phase, and phases 11 to 15 scan only
 on some of their turns (at speed 3, power on 1 in 5). An average there is
@@ -160,7 +161,16 @@ The other short scripts run only in Opera.
 | --- | --- | --- | --- |
 | 2026-12-22 | M2 | `main` at 395f5e0, sha256 `66b78d55...` | **15 of 15 MATCH** |
 
-Run by the owner. The checksums in the photo are the end lines of the
+Run by the owner. The hardware checklist (PORT_PLAN, "Milestones"), for a
+milestone whose only display is this disc's text:
+
+| Item | 2026-12-22 |
+| --- | --- |
+| Inside the safe area, readable on a CRT | Yes, in the owner's photos of the results and the times |
+| Checksums | 15 of 15 |
+| Flicker, load times, controller feel | Not reported. This disc has no moving picture; M3's checklist asks for all three. |
+
+The checksums in the photo are the end lines of the
 golden traces:
 
 | Script | Checksum | Script | Checksum |

@@ -6,7 +6,8 @@ with a controller, whose simulation behaves exactly like the original's,
 bugs included.
 
 **It isn't playable yet.** The whole simulation is ported and matches the
-original on a real FZ-1; making it a game you can see and play comes next. See [Status](#status).
+original in every test, with a smaller set of them run on a real FZ-1. Making
+it a game you can see and play comes next. See [Status](#status).
 
 | | |
 | --- | --- |

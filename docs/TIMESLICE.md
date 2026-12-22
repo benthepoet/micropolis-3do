@@ -137,7 +137,7 @@ them.
 ## The target for the slowest step
 
 PORT_PLAN (M11) and `docs/M0A_RESULTS.md` leave this target for M2 to set.
-Proposed, for the owner to decide:
+The owner's decision, 2026-12-22:
 
 - **No step takes more than 250 ms** on the FZ-1 with nothing drawn, in any
   city and at any speed. The display runs during a step, so this isn't a
@@ -147,9 +147,18 @@ Proposed, for the owner to decide:
   map drawn. Until it does, big cities run slower than the original, never
   differently.
 
-The first holds today: 244 ms on the FZ-1, and 245 in Opera over all the
-50-year scripts (`platform/testmode/README.md`, "Measured"). The second
-doesn't yet for Kobe (`docs/OPTIMIZATIONS.md`).
+A step here is everything a frame does: its phase (`SimFrame`), the sprites
+and the animated tiles.
+
+**Neither is met yet.**
+
+- **The slowest step is just over.** The power scan alone took 244 ms on the
+  FZ-1, and 245 in Opera over all the 50-year scripts. The animated tiles add
+  8 ms on average and 18 at worst on the FZ-1, so the whole step is about 252
+  to 262 ms (`platform/testmode/README.md`, "Measured"). That is a sum of
+  parts: the whole step hasn't been timed, and nor have the sprites. The
+  50-year scripts all run at speed 3.
+- **The average is over for Kobe** (`docs/OPTIMIZATIONS.md`).
 
 ## Running the prototype
 
