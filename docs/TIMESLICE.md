@@ -134,6 +134,32 @@ Small cities are much lighter in `SimFrame` (7.6 ms for Scenario 1), but
 `animateTiles` still looks at all 12,000 tiles, so it matters even more to
 them.
 
+## The target for the slowest step
+
+PORT_PLAN (M11) and `docs/M0A_RESULTS.md` leave this target for M2 to set.
+The owner's decision, 2026-12-22:
+
+- **No step takes more than 250 ms** on the FZ-1 with nothing drawn, in any
+  city and at any speed. The display runs during a step, so this isn't a
+  frozen picture. It is the longest a tool waits to take effect, and drawing
+  adds a third to two thirds (the tables above).
+- **The average step at normal speed fits the original's 25.1 ms**, with the
+  map drawn. Until it does, big cities run slower than the original, never
+  differently.
+
+A step here is everything a frame does: its phase (`SimFrame`), the sprites
+and the animated tiles.
+
+**Neither is met yet.**
+
+- **The slowest step is just over.** The power scan alone took 244 ms on the
+  FZ-1, and 245 in Opera over all the 50-year scripts. The animated tiles add
+  8 ms on average and 18 at worst on the FZ-1, so the whole step is about 252
+  to 262 ms (`platform/testmode/README.md`, "Measured"). That is a sum of
+  parts: the whole step hasn't been timed, and nor have the sprites. The
+  50-year scripts all run at speed 3.
+- **The average is over for Kobe** (`docs/OPTIMIZATIONS.md`).
+
 ## Running the prototype
 
 `container/run.sh make -C spike/timeslice run` builds one disc for each
