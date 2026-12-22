@@ -10,3 +10,8 @@
 /CLAUDE.md              @benthepoet
 /.claude/agents/        @benthepoet
 /.github/CODEOWNERS     @benthepoet
+/platform/runner/check.sh            @benthepoet
+/platform/runner/random_scripts.py   @benthepoet
+/platform/runner/runner.c            @benthepoet
+/platform/runner/statehash.c         @benthepoet
+/platform/runner/statehash.h         @benthepoet

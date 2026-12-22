@@ -47,7 +47,7 @@ Adjust these paths to the actual repo, but keep the core/platform split and the 
 - Never commit to `main`. Every change goes on its own branch, in its own git worktree, and reaches `main` only through a pull request.
 - Name each branch after its milestone or purpose: `m2/zones`, `m4/zoom-view`, `fix/m3-anim-cadence`, `stretch/tileset`. Keep each branch to one coverage-checklist group or one feature.
 - Make a worktree per branch: `git worktree add ../micropolis-<branch-slug> -b <branch>`. Never switch branches inside an existing worktree to start new work. Remove the worktree after the PR merges.
-- **Protected paths:** `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` and `.claude/agents/`.
+- **Protected paths:** `ref/` (including `ref/patches/`), `tests/golden/`, `tests/scripts/`, `tests/STATE_MANIFEST`, the test harness, the port's script checks in `platform/runner/` (`check.sh`, `random_scripts.py`, `runner.c`, `statehash.c` and `statehash.h`), `docs/STUB_SPEC.md`, `docs/PORT_PLAN.md`, `CLAUDE.md` and `.claude/agents/`.
   - Don't touch these in a normal PR.
   - If one needs changing, open a separate "reference PR" that explains why. The owner must approve it.
 - Never regenerate golden traces yourself. CI regenerates them from a tagged reference build, and every regeneration is logged in `tests/golden/CHANGELOG.md`.
