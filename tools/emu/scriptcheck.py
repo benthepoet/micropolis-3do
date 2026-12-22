@@ -23,7 +23,7 @@ scripts, run headless in Opera, give the PC reference's result files.
 
 The runs are independent, and go at the same time.
 
-Usage: scriptcheck.py OPRUN CORE SYSTEMDIR TESTDIR OUTDIR [WALL [only]]
+Usage: scriptcheck.py OPRUN CORE TESTDIR OUTDIR [WALL [only]]
   TESTDIR  build/testmode: the ISO and disc/ from its make
   WALL     real-time limit for each emulator run, seconds (default 1500)
   only     part 1 alone: the rest needs the usual disc's scripts
@@ -203,7 +203,7 @@ def tm_lines(log):
 
 
 def main():
-    if len(sys.argv) < 6:
+    if len(sys.argv) < 5:
         sys.exit(__doc__)
     import struct
     import zlib
@@ -231,8 +231,8 @@ def main():
                     chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
                     chunk(b"IDAT", zlib.compress(b"".join(rows))) +
                     chunk(b"IEND", b""))
-    oprun_bin, core, _, tdir, out = sys.argv[1:6]
-    wall = int(sys.argv[6]) if len(sys.argv) > 6 else 1500
+    oprun_bin, core, tdir, out = sys.argv[1:5]
+    wall = int(sys.argv[5]) if len(sys.argv) > 5 else 1500
     iso = os.path.join(tdir, "micropolis-test.iso")
     disc = os.path.join(tdir, "disc")
     os.makedirs(out, exist_ok=True)
@@ -247,7 +247,7 @@ def main():
         frames += int(e[0].split()[1]) if e else 0
     fail = 0
 
-    only = sys.argv[7:] == ["only"]
+    only = sys.argv[6:] == ["only"]
     path = lambda tag: os.path.join(out, tag + ".rgb555")
     tier3 = [os.path.basename(l.strip())[:-4]
              for l in open(os.path.join(disc, "scripts/TIER3")) if l.strip()]
@@ -360,7 +360,8 @@ def main():
         fail = 1
         print("FZ-1 set: WRONG: rc %d, %s" % (rc, allran))
 
-    # 4. The screens. The results come first: they teach every digit.
+    # 4. The screens. The results come before the running screens: they teach
+    # every digit.
     checks = [("menu", menu_rows(scripts, len(tier3)))]
     pages = result_pages(names, expected)
     pages += [times_rows(tm), pages[0]]
