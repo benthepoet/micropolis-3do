@@ -305,6 +305,9 @@ simulation's generator, before `MakeMonster`. An earthquake shakes for
   are.
 - `UIStartMicropolis` carries two paths. The port logs the reference's:
   `UIStartMicropolis {ref/micropolis-activity} {ref/micropolis-activity/res/} {}`.
+- The first call logged is the start script's own, which the original also
+  makes through `Eval`. The port logs the reference's:
+  `source ref/patches/headless/headless.tcl`.
 - A city is named in the log by the name the reference uses for the same
   file. Bundled cities are `cities/<name>.cty`. Saves are for M8.
 
@@ -338,7 +341,8 @@ the player gets.
 | `UIShowZoneStatus` | None | Query screen |
 | `UISetToolState`, `UISetMapState` | None | |
 | `UISetDate`, `UISetFunds`, `UISetDemand`, `UISetCityName` | None | HUD |
-| `UISetGameLevel`, `UISetOptions`, `UISetSpeed` | None | Menu |
+| `UISetGameLevel` | None, but the level is kept: `UIPlayNewCity` starts the city at it | Menu |
+| `UISetOptions`, `UISetSpeed` | None | Menu |
 | `UISetEvaluation` | None | Evaluation screen |
 | `UIMakeSound`, `UIMakeSoundOn`, `UIStartSound` | None, but for the monster's `Rand` (section 9) | Sound |
 | `UIInitializeSound`, `UIShutDownSound`, `UIStopSound`, `UISoundOff` | None | Sound |
@@ -381,6 +385,12 @@ checks it in CI.
 3. The `fund` and `budget` events and the `answer budget` header line work,
    in `mps.c`, `driver.c` and `headless.tcl`. After `UILoseGame`, any event
    is a script error.
+
+Added on 2026-12-22, when the port's own runner first ran:
+
+4. `UISetGameLevel` (`headless.tcl`) keeps the level, as the original's
+   does (`micropolis.tcl:5134`). Before, `start generate 2` and `3` both
+   started at level 1. No golden trace changes.
 
 ## 14. Checked against the original GUI game
 
