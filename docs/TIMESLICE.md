@@ -90,8 +90,9 @@ Water, traffic and sprites don't need more than 20, and the city runs faster
 whenever the player is only watching: at a constant 30, Kobe's five years
 take 82 s longer on the FZ-1 than at 20 (484 s against 402 s).
 
-Scrolling at 20 hasn't been judged on the FZ-1. The owner decides by seeing
-it there, when the live map exists (M3).
+Scrolling at 20 hasn't been judged on the FZ-1. The game's disc
+(`platform/play`) has a menu line with four choices, for the owner to decide
+by seeing them there (M3).
 
 ## The speed problem this found
 

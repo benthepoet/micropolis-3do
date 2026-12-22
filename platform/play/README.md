@@ -1,0 +1,114 @@
+# platform/play: the game on the 3DO
+
+The game's own program, begun in M3: a living city, with its animated tiles
+and moving sprites, at the original's pace. Tools, screens, saving and sound
+come in later milestones.
+
+```sh
+container/run.sh make -C platform/play          # build/play/micropolis-play.iso
+container/run.sh make -C platform/play check    # in Opera, against the original
+```
+
+| Button | Does |
+| --- | --- |
+| D-pad | Scrolls. Hold A to go faster |
+| B | Moves the view to the next sprite. Hold it to follow |
+| X | Hides or shows the status lines |
+| P | Opens and closes the menu. The city holds while it is open |
+
+**The menu stands in for the game's own** (`docs/INTERFACE.md`), and so do
+the status lines. Up and Down choose a line, and Left and Right change it.
+
+| Line | Does |
+| --- | --- |
+| City | A loads one of six cities or the 8 scenarios |
+| Speed | The original's five |
+| Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
+| Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
+| Pause | |
+
+The status lines give the date, funds, the last evaluation's population, the
+average and longest time a frame took (the pictures drawn meanwhile
+included), frames a second, and the slowest drawing of the last second.
+
+## How it works
+
+| File | What it does |
+| --- | --- |
+| `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
+| `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
+| `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
+| `host.c` | Files, memory and strings, from Portfolio. It writes nothing. |
+
+The rest is `core/`, `platform/game/` (the code that the test scripts check)
+and `platform/video/`.
+
+- **Requests land between two frames**, where a script's inputs do
+  (`docs/STUB_SPEC.md`, section 2). So whatever is played here could be
+  written as a script.
+- **The display only reads the core.** The bolts on unpowered buildings
+  follow the core's `flagBlink`. In an earthquake the picture shakes by the
+  steps the core drew at random for it.
+- **Tiles move on the display's own clock**, 10 frames a second, and
+  factories get their own smoke (`platform/video/anim.c`, BUG-006).
+- **No budget screen yet.** The budget is automatic. When a city can't pay,
+  the original opens the budget and waits; here it is cancelled at once.
+- **A second city** starts from where the last one left off, as in the
+  original (`platform/preview/README.md`, "Switching cities"). No comparison
+  covers that yet (`docs/STUB_SPEC.md`, section 5).
+
+## The check
+
+`playcheck.py` runs the player's disc, with one more file on it that names a
+city, a seed and a frame. The original (`refsim`) runs the same as a test
+script and writes its state at that frame. Then:
+
+- the 3DO's state hash and call hash must be the original's;
+- the 3DO's picture must be, pixel for pixel, the one drawn on the PC from
+  the original's state. The script has its own copy of the display's rules,
+  made from the original's tables.
+
+The 15 cases have a train, helicopter, plane, ship, monster, tornado and
+explosions, an earthquake, bolts, the four kinds of factory with and without
+power, and two corners of the map. The original's own shaking isn't kept
+anywhere, so that picture takes it from the 3DO's log; the state hash covers
+the random numbers behind it.
+
+Two more runs use the disc as the player has it: one scrolls, opens the
+menu, loads Tokyo and sends the monster, and one loads all 14 places in turn.
+`pacetest.c` checks the pace on the PC.
+
+## Measured
+
+In Opera, 2026-12-22. The FZ-1 decides.
+
+| What | Figure |
+| --- | --- |
+| Map and sprites, view still | 12.3 to 12.7 ms a picture, worst 13.7 (500 at a time, Deadwood, Tokyo and others) |
+| With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late |
+| Scrolling | 480 pixels in 2 seconds: full speed |
+| Deadwood at Normal | about 34 frames a second, of the original's 40 |
+
+**Deadwood is slower than it must be.** A frame takes 26 ms with the pictures
+drawn meanwhile, close to the 25 it may. But the heavy steps come together,
+more than 3 frames' worth late, and `docs/STUB_SPEC.md` section 6 forgets the
+rest. Tried with 16 frames, a whole round of the simulation's steps: about 37
+a second.
+
+## On the FZ-1
+
+M3's checklist for the owner (PORT_PLAN, "Milestones").
+
+1. **The load:** how long from switching on to the city, and does Tokyo load
+   from the menu?
+2. **The picture:** is everything inside the safe area, and are the colours
+   right? Any flicker or tearing while it scrolls, or while it stands still?
+3. **Moving things:** in Tokyo, send the monster from the menu, then hold B
+   to follow it. Press B again for the others: train, helicopter, ship,
+   plane. In Bern, send a tornado. In Boston, an earthquake: the picture
+   shakes for about 3 seconds.
+4. **Pictures a second:** scroll with each of the menu's four choices. Which
+   is the slowest that still looks good?
+5. **The controller:** do the view and the menu answer at once?
+6. **The figures:** photos of the status lines after a minute at Normal in
+   Deadwood, Kobe and Tokyo.

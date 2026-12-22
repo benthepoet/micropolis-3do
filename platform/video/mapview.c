@@ -24,8 +24,8 @@
  * (opera_madam.c, RGB15_NEAR_BLACK).
  *
  * The tile number follows the original editor (g_bigmap.c:121-129),
- * without the lightning-bolt blink for unpowered zones, which is
- * animation (M3), and without the editor's dynamic filter
+ * with the lightning bolt that blinks on unpowered zones when mv_blink
+ * says so, and without the editor's dynamic filter
  * (g_bigmap.c:131-136). That filter is on only after the editor's
  * DynamicFilter command sets it (w_editor.c:716-729); weditor.tcl starts
  * it at 0 (line 76). tools/m1/render.py draws the same view on the PC.
@@ -39,6 +39,9 @@
 
 #define LOMASK 1023
 #define TILE_COUNT 960
+#define PWRBIT 0x8000
+#define ZONEBIT 0x0400
+#define LIGHTNINGBOLT 827
 #define TILE_BYTES 128
 #define COLS 21
 #define ROWS 16
@@ -57,11 +60,17 @@ static CCB cels[COLS * ROWS];
 static CCB *follow;
 static const Anim *anim_now;
 static int anim_frame;
+static int bolts;
 
 void mv_animate(const Anim *a, int frame)
 {
     anim_now = a;
     anim_frame = frame & (ANIM_FRAMES - 1);
+}
+
+void mv_blink(int on)
+{
+    bolts = on;
 }
 
 void mv_follow(CCB *more)
@@ -131,6 +140,8 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     int oy = (sy + 16) % 16;
     const Anim *a = anim_now;
     int frame = anim_frame;
+    /* No map value has these bits alone, so nothing matches it. */
+    int dark = bolts ? ZONEBIT : -1;
     const unsigned short *now = a != NULL ? a->frames[frame] : NULL;
     CCB *cel = cels;
     long x, y;
@@ -168,7 +179,9 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
             if (cel->ccb_Flags & CCB_SKIP)
                 cel->ccb_Flags &= ~CCB_SKIP;
             tile = map[at];
-            if (a != NULL)
+            if ((tile & (ZONEBIT | PWRBIT)) == dark)
+                tile = LIGHTNINGBOLT;
+            else if (a != NULL)
                 tile = ANIM_SHOWN(a, now, map, tile, mx, my, frame);
             t = tile & LOMASK;
             if (t >= TILE_COUNT)

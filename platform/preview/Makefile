@@ -78,7 +78,7 @@ $(OUT)/mapview.o: $(VIDEO)/mapview.c $(VIDEO)/mapview.h $(VIDEO)/anim.h
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
 
-$(OUT)/spriteview.o: $(VIDEO)/spriteview.c $(VIDEO)/spriteview.h $(GEN)/sprites.h
+$(OUT)/spriteview.o: $(VIDEO)/spriteview.c $(VIDEO)/spriteview.h $(VIDEO)/sprite.h $(GEN)/sprites.h
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) -c $< -o $@
 

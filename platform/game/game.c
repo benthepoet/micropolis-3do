@@ -374,6 +374,25 @@ BudgetCancel(void)
 
 /* ---- the player -------------------------------------------------------- */
 
+/* DoLoadCity. UIDidLoadCity plays it. */
+void
+GameLoadCity(char *path)
+{
+    game_lost = 0;
+    budget_open = 0;
+    LoadCity(path);
+}
+
+/* UIStartScenario, as the scenario picker runs it. */
+void
+GameLoadScenario(int scenario)
+{
+    game_lost = 0;
+    budget_open = 0;
+    LoadScenario((short)scenario);
+    play_game();
+}
+
 /* EditorSetTool */
 void
 GameSetTool(int state)

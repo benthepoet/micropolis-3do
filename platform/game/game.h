@@ -47,6 +47,9 @@ extern struct SimView *editor_view, *map_view;
  * screen sets the size it shows, before StartGame, so that a tool can
  * reach every tile on it (docs/STUB_SPEC.md, section 7). */
 extern int editor_w, editor_h;
+/* How far the screen has shaken, in pixels, at the editor's last update:
+ * the core's own random steps, 0 unless there is an earthquake. */
+extern int editor_shake_x, editor_shake_y;
 void EditorMake(void);
 void MapMake(void);
 void EditorPan(int x, int y);
@@ -59,6 +62,11 @@ void EraseOverlay(void);
  * and StartupName are set. Startup is a scenario, a city or a new city,
  * never 0: the views are made only if a game starts (section 5). */
 void StartGame(void);
+/* Another game after the first, from the player's menu (docs/STUB_SPEC.md,
+ * section 5). path must be writable: LoadCity cuts its ending off. The
+ * caller has checked that the file is there and whole. */
+void GameLoadCity(char *path);
+void GameLoadScenario(int scenario);
 void GameSetTool(int state);
 void GamePan(int x, int y);
 void GameToolDown(int constrain, int x, int y);
@@ -76,8 +84,8 @@ void BudgetOpen(void);
 void BudgetContinue(void);
 void BudgetReset(void);
 void BudgetCancel(void);
-/* Set when a scenario is lost: no game goes on after it (section 4), so
- * nothing clears it. */
+/* Set when a scenario is lost: that game can't go on (section 4). Only
+ * GameLoadCity and GameLoadScenario clear it. */
 extern int game_lost;
 
 #endif

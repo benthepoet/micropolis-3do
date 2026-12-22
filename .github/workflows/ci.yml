@@ -126,6 +126,8 @@ jobs:
         run: container/run.sh make -s -C platform/uimock check
       - name: The preview disc runs the PC's city
         run: container/run.sh make -s -C platform/preview check
+      - name: The game's disc, state and pictures equal to the original's
+        run: container/run.sh make -s -C platform/play check
       - name: HUD blend test, four versions equal to the PC pictures
         run: container/run.sh make -s -C spike/hudblend check
       - name: Test-mode disc, every script equal to the PC reference, crash display
@@ -143,4 +145,6 @@ jobs:
             build/m1/fbcheck/
             build/uimock/png/
             build/uimock/check/
+            build/play/check/*.png
+            build/play/check/*.log
           if-no-files-found: ignore
