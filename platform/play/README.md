@@ -48,7 +48,8 @@ and `platform/video/`.
   written as a script.
 - **The display only reads the core.** The bolts on unpowered buildings
   follow the core's `flagBlink`. In an earthquake the picture shakes by the
-  steps the core drew at random for it.
+  steps the core drew at random for it. With the view against the
+  edge of what it can show, steps past that edge don't show.
 - **Tiles move on the display's own clock**, 10 frames a second, and
   factories get their own smoke (`platform/video/anim.c`, BUG-006).
 - **The options are the city's own**, as in the original: a city's file says
@@ -82,9 +83,9 @@ read from the picture. The original's own shaking isn't kept
 anywhere, so that picture takes it from the 3DO's log; the state hash covers
 the random numbers behind it.
 
-Three more runs use the disc as the player has it: one scrolls, opens the
-menu, loads Tokyo and sends the monster; one loads all 14 places in turn; and
-one has two bad files.
+Four more runs use the disc as the player has it: one scrolls, opens the
+menu, loads Tokyo and sends the monster; one tries the other buttons and menu
+lines; one loads all 14 places in turn; and one has two bad files.
 `pacetest.c` checks the pace on the PC.
 
 ## Measured
@@ -94,8 +95,8 @@ In Opera, 2026-12-22. The FZ-1 decides.
 | What | Figure |
 | --- | --- |
 | Map and sprites, view still | 12.3 to 12.8 ms a picture, worst 14.0 (500 at a time, Deadwood, Tokyo and others) |
-| The most sprites there can be: 64 of the largest, all on the screen | 18.0 ms a picture, worst 18.9 (the PR #99 review, with the preview's `DRAW_LOG=3`). Not seen in play: the original makes one of each type, and explosions |
-| With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late, even with 64 sprites as well (about 25 ms) |
+| The most sprites there can be: 64 of the largest, all on the screen | 18.0 ms a picture, worst 18.9 (the PR #99 review, with a copy of the preview changed to draw 64 with `DRAW_LOG=3`; as it is, it draws 16). Not seen in play: the original makes one of each type, and explosions |
+| With the status lines, and one of them redrawn | about 19.5 ms at worst. Two blanks are 33 ms, so no picture is late, even with 64 sprites as well (about 25 ms, added up, not measured) |
 | Scrolling | 480 pixels in 2 seconds: full speed |
 | Deadwood at Normal | about 34 frames a second, of the original's 40 |
 

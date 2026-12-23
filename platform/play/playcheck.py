@@ -22,8 +22,8 @@ one. The font is the 3DO's, so it isn't known here: every character must look
 the same wherever it is, and unlike every other.
 
 Then the disc as the player has it: the view scrolls, the menu loads Tokyo
-and sends the monster, and the game keeps the original's pace. It loads every
-place in turn. And with a scenario's file gone or cut short, the menu says so
+and sends the monster, and the game keeps the original's pace. The rest of
+the buttons and the menu do what they should. It loads every place in turn. And with a scenario's file gone or cut short, the menu says so
 and the city goes on.
 
 Run from the root of the tree. Usage: playcheck.py OPERA_CORE
@@ -453,6 +453,111 @@ def played(_):
                                      max(r[0] for r in rates) // 1000)
 
 
+def middle_sprites(path):
+    """The types of sprite whose picture is in the middle of the screen. Not
+    8, the bus: its pictures are the train's, and the original makes none."""
+    data = open(path, "rb").read()
+    shot = struct.unpack(">%dH" % (len(data) // 2), data)
+    _, count, _ = render.sprite_tables(OUT + "/gen")
+    found = set()
+    for t in range(1, 8):
+        for f in range(1, count[t] + 1):
+            rows = [[None] * 320 for _ in range(240)]
+            one = path + ".sprite"
+            open(one, "w").write("%d %d 136 96\n" % (t, f))
+            render.draw_sprites(rows, OUT + "/gen", one, 0, 0)
+            drawn = [(y * 320 + x, v) for y, r in enumerate(rows)
+                     for x, v in enumerate(r) if v is not None]
+            if len(drawn) > 50 and all(shot[i] == v for i, v in drawn):
+                found.add(t)
+    return found
+
+
+def buttons(_):
+    """The buttons and menu lines that the other runs don't use."""
+    items, t = [], 2400
+
+    def press(keys, length=4, after=26):
+        nonlocal t
+        items.extend(["--press", "%d:%d:%s" % (t, length, keys)])
+        t += length + after
+
+    def shot(name):
+        items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
+
+    # Up from the first line is Pause, then Pictures, Disaster and Speed.
+    for key in ("p", "up", "a", "up", "left", "up", "up", "left", "p"):
+        press(key)
+    # Pictures is now 15 a second: one for each 4 blanks, so each of these
+    # is held for exactly one picture. 16 pixels a blank with A, 4 without.
+    for keys in ("a,up", "a,up", "a,left", "up", "left", "down", "right"):
+        press(keys)
+    t += 60
+    for name in ("shown", "hidden", "again"):
+        shot(name)
+        t += 10
+        press("x", after=80)
+    # The third X hid the lines again, and opening the menu shows them.
+    for key in ("p", "right", "down", "down", "down", "right", "down"):
+        press(key)
+    for _ in range(places()[::-1].index(5) + 1):
+        press("left")
+    # No monster: its explosions are sprites too, and end while B follows.
+    press("a", after=900)
+    # B held follows one sprite, and pressed again takes the next.
+    for first, second in (("follow1", "follow2"), ("next1", "next2")):
+        start = t
+        t += 60
+        shot(first)
+        t += 180
+        shot(second)
+        t += 20
+        items.extend(["--press", "%d:%d:b" % (start, t - start)])
+        t += 30
+    code, text, said = opera("buttons", disc("buttons", None),
+                             items + ["--frames", str(t)])
+    if code or "fatal" in said:
+        return "FAILED buttons: oprun %d: %s %s" % (code, text, said[-300:])
+    path = WORK + "/buttons-%s.rgb555"
+    for name in ("shown", "hidden", "again", "follow1", "follow2", "next1",
+                 "next2"):
+        png(path % name)
+    asked = re.findall(r"play: request (\d+) (\d+)", said)
+    want = [("3", "1"), ("2", "1"), ("2", "2"), ("3", "0"),
+            ("1", str(places().index(5)))]
+    if asked != want:
+        return "FAILED buttons: requests %s, want %s" % (asked, want)
+    views = [(int(x), int(y)) for x, y in
+             re.findall(r"play: view (-?\d+) (-?\d+)", said)]
+    want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
+            (1520, 1056), (1520, 1072), (1536, 1072)]
+    if views[:7] != want:
+        return "FAILED buttons: views %s, want %s" % (views[:7], want)
+    # The city is paused, so only the status lines differ.
+    shown, hidden, again = (open(path % n, "rb").read()
+                            for n in ("shown", "hidden", "again"))
+    for other in (hidden, again):
+        if any(shown[2 * i:2 * i + 2] != other[2 * i:2 * i + 2]
+               for i in range(320 * 240) if not in_box(i, STATUS)):
+            return "FAILED buttons: X changed more than the status lines"
+    # The text's white is rare in the map.
+    white = [sum(p[2 * i:2 * i + 2] == b"\x63\x18" for i in range(320 * 240)
+                 if in_box(i, STATUS)) for p in (shown, hidden, again)]
+    if white[1] * 4 > white[0] or white[1] * 4 > white[2]:
+        return "FAILED buttons: X didn't hide the status lines and show " \
+            "them again: %s" % white
+    seen = [middle_sprites(path % n)
+            for n in ("follow1", "follow2", "next1", "next2")]
+    if not seen[0] & seen[1] or not seen[2] & seen[3] or \
+            seen[0] & seen[1] & seen[2] & seen[3]:
+        return "FAILED buttons: B put sprites %s in the middle" % seen
+    if open(path % "follow1", "rb").read() == \
+            open(path % "follow2", "rb").read():
+        return "FAILED buttons: nothing moved while B was held"
+    return "buttons: pause, speed, pictures a second, fast scrolling, X, " \
+        "and B following sprites %s" % [sorted(s) for s in seen]
+
+
 def everywhere(_):
     """Every place in the menu loads and runs, one after another."""
     presses, t, n = [], 2400, len(places())
@@ -512,6 +617,8 @@ def main():
     jobs = [(case, c) for c in CASES if not only or c[0] in only]
     if not only or "played" in only:
         jobs.append((played, None))
+    if not only or "buttons" in only:
+        jobs.append((buttons, None))
     if not only or "everywhere" in only:
         jobs.append((everywhere, None))
     if not only or "unreadable" in only:
