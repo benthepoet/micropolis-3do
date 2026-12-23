@@ -18,6 +18,7 @@
 
 SimView *editor_view, *map_view;
 int editor_w = 256, editor_h = 256;
+int editor_shake_x, editor_shake_y;
 EditorPlace editor_place = { 0, 0, 0, 0, 0, 0, -1, -1 };
 
 /* DoAdjustPan (w_x.c), without its drawing. */
@@ -189,8 +190,8 @@ DrawEditor(const void *view, int redraw, int dx, int dy)
 {
     (void)view;
     (void)redraw;
-    (void)dx;
-    (void)dy;
+    editor_shake_x = dx;
+    editor_shake_y = dy;
 }
 
 void

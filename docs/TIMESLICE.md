@@ -90,8 +90,9 @@ Water, traffic and sprites don't need more than 20, and the city runs faster
 whenever the player is only watching: at a constant 30, Kobe's five years
 take 82 s longer on the FZ-1 than at 20 (484 s against 402 s).
 
-Scrolling at 20 hasn't been judged on the FZ-1. The owner decides by seeing
-it there, when the live map exists (M3).
+Scrolling at 20 hasn't been judged on the FZ-1. The game's disc
+(`platform/play`) has a menu line with four choices, for the owner to decide
+by seeing them there (M3).
 
 ## The speed problem this found
 
@@ -159,6 +160,10 @@ and the animated tiles.
   parts: the whole step hasn't been timed, and nor have the sprites. The
   50-year scripts all run at speed 3.
 - **The average is over for Kobe** (`docs/OPTIMIZATIONS.md`).
+
+**Still to measure**, from M0a's list (`docs/M0A_RESULTS.md`, "Not yet
+measured"): Kobe at Medium and Slow, and a fire spreading through a dense
+city with every sprite active. The game's disc can show both.
 
 ## Running the prototype
 

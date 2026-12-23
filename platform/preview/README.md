@@ -1,8 +1,9 @@
 # Preview disc
 
 A city running on the 3DO, with the port's main loop and its moving
-sprites. It isn't a milestone. It goes when M3's map and the game's own
-interface replace it.
+sprites. It isn't a milestone. The game's own disc (`platform/play`, M3) has
+taken its place for playing. It stays for now for its `bench`, and for its
+check of factories in every city (`layout.c`).
 
     container/run.sh make -C platform/preview          # build/preview/micropolis-preview.iso
     container/run.sh make -C platform/preview check    # in Opera

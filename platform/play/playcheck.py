@@ -1,0 +1,637 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The game's disc in Opera, against the original (platform/play/README.md).
+
+For each case in CASES the disc runs a city to a frame and stops. Beside it
+the original (refsim) runs the same thing as a test script, and writes its
+state at that frame. Then:
+
+- the 3DO's state hash and call hash must be the original's;
+- the 3DO's picture must be the one drawn here from the original's state:
+  its map, sprites and blinking. The rules for what the display shows
+  differently (animation on its own clock, the factories' smoke) are written
+  again here from the original's tables, not taken from anim.c.
+
+The earthquake's shake is random steps that the original keeps nowhere, so
+the picture takes them from the 3DO's log. The state hash covers the random
+numbers they came from.
+
+Two cases also show the status lines and the menu. Outside their box the
+picture must still be the same, and each character in it must be the right
+one. The font is the 3DO's, so it isn't known here: every character must look
+the same wherever it is, and unlike every other.
+
+Then the disc as the player has it: the view scrolls, the menu loads Tokyo
+and sends the monster, and the game keeps the original's pace. The rest of
+the buttons and the menu do what they should. It loads every place in turn. And with a scenario's file gone or cut short, the menu says so
+and the city goes on.
+
+Run from the root of the tree. Usage: playcheck.py OPERA_CORE
+"""
+import concurrent.futures
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+
+sys.path.insert(0, "tools/m1")
+import render  # noqa: E402
+
+REF = "ref/micropolis-activity"
+OUT = "build/play"
+WORK = OUT + "/check"
+REFSIM = ["build/ref-gcc-O0/refsim", "-H", REF, "-T",
+          "ref/patches/headless/headless.tcl"]
+DISASTERS = ["monster", "tornado", "earthquake", "fire", "flood", "meltdown"]
+WORLD_Y = 100
+
+# name, place, seed, frame, tick, events, view. An event is a script's, at a
+# frame. The view is a position, or a sprite type to put in the middle.
+MONSTER = [(100, "disaster monster")]
+CASES = [
+    ("deadwood", "deadwood.cty", 1, 640, 3, [], (1552, 992)),
+    ("tokyo-copter", 5, 3, 200, 6, MONSTER, 2),
+    ("kobe-corner", "kobe.cty", 7, 333, 0, [], (-16, -16)),
+    ("yokohama-train", "yokohama.cty", 5, 900, 1, [], 1),
+    ("tokyo-monster", 5, 3, 200, 2, MONSTER, 5),
+    # All four factories with power, and three of them without (FACTORIES).
+    ("kobe-factories", "kobe.cty", 7, 333, 6, [], (0, 1056)),
+    ("tokyo-factories", 5, 3, 200, 3, MONSTER, (768, 736)),
+    ("tokyo-ship", 5, 3, 200, 0, MONSTER, 4),
+    ("tokyo-plane", 5, 3, 150, 6, MONSTER, 3),
+    ("bern-tornado", 4, 4, 200, 7, [(100, "disaster tornado")], 6),
+    ("boston-quake", 7, 6, 130, 4, [(100, "disaster earthquake")], (800, 680)),
+    ("hamburg-bombs", 3, 8, 90, 1, [], 7),
+    # Without power, and the bolts showing: flagBlink is -1 at both frames.
+    ("hamburg-dark", 3, 8, 300, 5, [], (400, 320)),
+    ("tokyo-dark", 5, 3, 250, 3, MONSTER, (640, 640)),
+    # Deadwood's file has the sound and the automatic budget off, so its
+    # monster roars unheard and its budget opens by the 768th frame.
+    ("deadwood-monster", "deadwood.cty", 6, 900, 2, MONSTER, (1600, 1200)),
+    ("medisle-menu", "med_isle.cty", 3, 300, 4, [
+        (20, "priority 4"), (50, "pause"), (50, "resume"),
+        (60, "disaster fire"), (90, "disaster flood"),
+        (120, "priority 1"), (150, "disaster meltdown")], (1200, 976)),
+    ("happisle-status", "happisle.cty", 4, 1700, 0, [(1650, "pause"),
+                                                    (1650, "resume")],
+     (416, 912)),
+    ("wetcity-edge", "wetcity.cty", 9, 500, 5, [], (1616, 1376)),
+]
+
+# Centre tiles, and whether each has power, that must be in the picture.
+FACTORIES = {
+    "kobe-factories": {(643, 1), (652, 1), (679, 1), (688, 1)},
+    "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
+}
+STATUS, MENU = 1, 2
+OVER = {"happisle-status": STATUS, "medisle-menu": MENU}
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def places():
+    text = open("platform/play/live.c").read()
+    body = text[text.index("live_places[] = {"):]
+    body = body[:body.index("};")]
+    found = re.findall(r'\{ "[^"]*", (?:"([^"]*)"|NULL), (\d)', body)
+    return [f or int(n) for f, n in found]
+
+
+def request(event):
+    """The event as live.h's kind and argument."""
+    word, _, arg = event.partition(" ")
+    if word == "disaster":
+        return 4, DISASTERS.index(arg)
+    if word == "priority":
+        return 2, int(arg)
+    return 3, {"pause": 1, "resume": 0}[word]
+
+
+def options(place):
+    """The options a place starts with: a city's file has three of them
+    (s_fileio.c, loadFile). A scenario's file has them too, but the original
+    doesn't read them (LoadScenario)."""
+    budget = bulldoze = sound = 1
+    if isinstance(place, str):
+        data = open("%s/cities/%s" % (REF, place), "rb").read()
+        misc = struct.unpack(">120h", data[6 * 480:6 * 480 + 240])
+        bulldoze, budget, sound = misc[52], misc[53], misc[55]
+    return (("autobudget", budget), ("autogoto", 0),
+            ("autobulldoze", bulldoze), ("disasters", 1), ("sound", sound),
+            ("animation", 1), ("messages", 1), ("notices", 1))
+
+
+def run(cmd, **kw):
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       **kw)
+    return r.returncode, r.stdout.decode("latin-1")
+
+
+# ---- the original ---------------------------------------------------------
+
+def original(name, place, seed, frame, events):
+    """Runs refsim to the frame. Returns (state, calls, dump)."""
+    start = ("city " + place) if isinstance(place, str) else (
+        "scenario %d" % place)
+    lines = ["micropolis-script 1", "name " + name, "start " + start,
+             "seed %d" % seed, "frames %d" % (frame + 1), "every 1",
+             "priority 2", "speed 3"]
+    lines += ["option %s %d" % o for o in options(place)]
+    lines.append("answer budget continue")
+    lines += ["@%d %s" % e for e in events]
+    script, dump = "%s/%s.mps" % (WORK, name), "%s/%s.dump" % (WORK, name)
+    open(script, "w").write("\n".join(lines) + "\n")
+    code, text = run(REFSIM + ["-r", script, "-D", str(frame), "-O", dump])
+    m = re.search(r"^F %d \S+ \S+ (\w+) (\w+)$" % frame, text, re.M)
+    if code or not m:
+        sys.exit("%s: refsim: %s" % (name, text[-300:]))
+    values = {}
+    for line in open(dump):
+        if line[0] != "#":
+            k, v = line.split()
+            values[k] = int(v)
+    return m.group(1), m.group(2), values
+
+
+def sprites(d):
+    out = []
+    for i in range(d["sprites"]):
+        s = {k: d["sprite[%d].%s" % (i, k)]
+             for k in ("type", "frame", "x", "y", "x_offset", "y_offset")}
+        if s["frame"]:
+            out.append((s["type"], s["frame"], s["x"] + s["x_offset"],
+                        s["y"] + s["y_offset"]))
+    return out
+
+
+# ---- what the display shows -------------------------------------------------
+
+def ani_tile():
+    text = open(REF + "/src/sim/headers/animtab.h").read()
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"^#if 0$.*?^#e(?:lse|ndif)$", "", text, flags=re.S | re.M)
+    text = re.sub(r"^#.*$", "", text, flags=re.M)
+    body = text[text.index("{") + 1:text.index("}")]
+    table = [int(v, 0) for v in body.replace(",", " ").split()]
+    assert len(table) == 956         # C makes the other 68 zero
+    return table + [0] * (1024 - len(table))
+
+
+def loops(table):
+    """tile -> its loop, from the lowest tile on. No entry: not in a loop."""
+    out = {}
+    for t in range(len(table)):
+        loop, at = [t], table[t]
+        while at != t and len(loop) <= 8:
+            loop.append(at)
+            at = table[at]
+        if at == t:
+            i = loop.index(min(loop))
+            out[t] = loop[i:] + loop[:i]
+    return out
+
+
+# s_zone.c, SetSmoke: a factory's centre and, for each of its two chimneys,
+# the place (SmX1 and the rest), the tile without smoke (the factory's 3 by 3
+# tiles are in rows from centre - 4), and the smoke's first tile.
+def chimneys():
+    out = {}
+    for centre, spots in (
+            (643, ((1, -1, 884), (1, 0, 888))),
+            (652, ((0, -1, 892), (1, -1, 896))),
+            (679, ((0, -1, 900), (1, -1, 904))),
+            (688, ((1, -1, 908), (1, 0, 912)))):
+        for dx, dy, smoke in spots:
+            out[(centre, dx, dy)] = (centre + dx + 3 * dy, smoke)
+    return out
+
+
+def displayed(d, tick):
+    """The tile to draw at each place, as a list of 12,000 map values."""
+    cells = [d["Map[%d][%d]" % (x, y)] & 0xffff
+             for x in range(120) for y in range(100)]
+    loop = loops(ani_tile())
+    spots = chimneys()
+    chimney = {}
+    for still, smoke in spots.values():
+        for t in [still] + list(range(smoke, smoke + 4)):
+            chimney[t] = 1
+    dark = d["flagBlink"] <= 0
+    out = []
+    for i, v in enumerate(cells):
+        x, y = divmod(i, WORLD_Y)
+        t = v & 1023
+        if dark and v & 0x400 and not v & 0x8000:
+            out.append(827)
+            continue
+        if t in chimney:
+            for (centre, dx, dy), (still, smoke) in spots.items():
+                cx, cy = x - dx, y - dy
+                if 0 <= cx < 120 and 0 <= cy < 100:
+                    c = cells[cx * WORLD_Y + cy]
+                    if c & 1023 == centre:
+                        t = smoke + tick % 4 if c & 0x8000 else still
+                        break
+            else:
+                if v & 0x800 and t in loop:
+                    t = loop[t][tick % len(loop[t])]
+        elif v & 0x800 and t in loop:
+            f = tick
+            if 56 <= t < 64:         # fires near each other differ
+                f = (tick + x * 5 + y * 3) % 8
+            t = loop[t][f % len(loop[t])]
+        out.append(t)
+    return out
+
+
+def picture(d, tick, sx, sy, path, with_sprites=True):
+    values = displayed(d, tick)
+    city = path + ".cty"
+    open(city, "wb").write(bytes(3120) + struct.pack(">12000H", *values))
+    rows = render.render(OUT + "/gen", city, sx, sy)
+    if with_sprites:
+        open(path + ".sprites", "w").write(
+            "".join("%d %d %d %d\n" % s for s in sprites(d)))
+        render.draw_sprites(rows, OUT + "/gen", path + ".sprites", sx, sy)
+    render.write_png(path + ".png", rows)
+    return b"".join(struct.pack(">320H", *r) for r in rows)
+
+
+# ---- the 3DO ----------------------------------------------------------------
+
+def disc(name, line, change=None):
+    """The player's disc, with check.txt added if there is a line. change is
+    called with the disc's folder."""
+    d, iso = "%s/%s.disc" % (WORK, name), "%s/%s.iso" % (WORK, name)
+    shutil.copytree(OUT + "/disc", d)
+    if line:
+        open(d + "/check.txt", "w").write(line + "\n")
+    if change:
+        change(d)
+    code, text = run(["3dt", "pack", d, "-o", iso])
+    if code:
+        sys.exit(text)
+    shutil.rmtree(d)
+    return iso
+
+
+def opera(name, iso, extra):
+    log = "%s/%s.log" % (WORK, name)
+    system = "%s/%s.sys" % (WORK, name)
+    os.makedirs(system)
+    code, text = run(["build/emu/oprun", "--core", CORE, "--system", system,
+                      "--iso", iso, "--wall-timeout", "600", "--log", log]
+                     + extra)
+    said = open(log, errors="replace").read()
+    os.remove(iso)
+    return code, text, said
+
+
+def png(path):
+    data = open(path, "rb").read()
+    v = struct.unpack(">%dH" % (len(data) // 2), data)
+    render.write_png(path[:-7] + ".png",
+                     [v[i:i + 320] for i in range(0, len(v), 320)])
+
+
+def clamp(v, low, high):
+    return min(max(v, low), high)
+
+
+def case(c):
+    """Returns the text to print, starting with "FAILED" if it did."""
+    name, place, seed, frame, tick, events, view = c
+    state, calls, d = original(name, place, seed, frame, events)
+    over = OVER.get(name, 0)
+    shown = sprites(d)
+    if isinstance(view, int):
+        at = [s for s in shown if s[0] == view]
+        if not at:
+            return "FAILED %s: no sprite of type %d (%s)" % (name, view, shown)
+        view = (clamp(at[0][2] - 136, -16, 1616), clamp(at[0][3] - 96, -16, 1376))
+    sx, sy = view
+    line = " ".join(str(v) for v in (
+        places().index(place), seed, frame, sx + 16, sy + 16, tick, over)
+        + sum(((at,) + request(e) for at, e in events), ()))
+    shot = "%s/%s.3do.rgb555" % (WORK, name)
+    code, text, said = opera(name, disc(name, line), [
+        "--frames", "20000", "--until", "play: held", "--tail", "4",
+        "--last-shot", shot])
+    if code:
+        return "FAILED %s: oprun %d: %s %s" % (name, code, text, said[-300:])
+    png(shot)
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
+    got = "%8s %8s %s" % m.groups()
+    want = "%s %s %d" % (state, calls, frame)
+    if got.replace(" ", "0") != want.replace(" ", "0"):
+        return "FAILED %s: state, calls, frame: 3DO %s, original %s" % (
+            name, got, want)
+    dx, dy = (int(v) for v in
+              re.search(r"play: shake (-?\d+) (-?\d+)", said).groups())
+    if (d["ShakeNow"] == 0) != (dx == 0 and dy == 0):
+        return "FAILED %s: shake %d %d, ShakeNow %d" % (
+            name, dx, dy, d["ShakeNow"])
+    vx, vy = clamp(sx - dx, -16, 1616), clamp(sy - dy, -16, 1376)
+    pc = picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name))
+    data = open(shot, "rb").read()
+    wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
+                if not in_box(i // 2, over))
+    if wrong or len(data) != len(pc):
+        return "FAILED %s: %d pixels differ (%s/%s.*.png)" % (
+            name, wrong, WORK, name)
+    if over:
+        error = text_error(data, over, said, name, place, d)
+        if error:
+            return "FAILED %s: %s" % (name, error)
+    # What each case is for must be in its picture.
+    if isinstance(c[6], int) and pc == picture(
+            d, tick, vx, vy, "%s/%s.none" % (WORK, name), False):
+        return "FAILED %s: the sprite isn't in the picture" % name
+    if name in FACTORIES:
+        seen = set()
+        for x in range(vx // 16 + 1, (vx + 320) // 16 - 1):
+            for y in range(vy // 16 + 1, (vy + 240) // 16 - 1):
+                v = d["Map[%d][%d]" % (x, y)] & 0xffff
+                seen.add((v & 1023, v >> 15))
+        if not FACTORIES[name] <= seen:
+            return "FAILED %s: not every factory is in the picture" % name
+    if name.endswith("-dark") and (d["flagBlink"] > 0 or 827 not in [
+            t for i, t in enumerate(displayed(d, tick))
+            if vx <= i // 100 * 16 < vx + 304 and vy <= i % 100 * 16 < vy + 224]):
+        return "FAILED %s: no lightning bolt in the picture" % name
+    return "%s, frame %d: state %s, calls %s, picture the same (%d sprites, " \
+        "shake %d %d)" % (name, frame, state, calls, len(shown), dx, dy)
+
+
+def in_box(pixel, over):
+    """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
+    x, y = pixel % 320, pixel // 320
+    return over and 16 <= x < 16 + 288 and \
+        16 <= y < 16 + 10 * (4 if over == STATUS else 6)
+
+
+def text_error(data, over, said, name, place, d):
+    """What is wrong with the text over the map, or None."""
+    rows = re.findall(r"play: row (.*)", said)
+    title = re.findall(r'\{ "([^"]*)", (?:"[^"]*"|NULL), \d',
+                       open("platform/play/live.c").read())
+    if over == STATUS:
+        want = ["%s, %s %d" % (title[places().index(place)],
+                               MONTHS[d["CityTime"] % 48 // 4],
+                               d["CityTime"] // 48 + d["StartingYear"]),
+                "Funds %d, people %d" % (d["TotalFunds"], d["CityPop"]),
+                r"Frame \d+ ms, worst \d+, \d+ a second",
+                r"Drawing \d+\.\d ms worst, 30/20"]
+    else:
+        want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
+                "  Pictures: 30 a second, 20 still", "  Pause: no",
+                r"Left, right: change\. A: do\. P: back"]
+    if len(rows) != len(want) or not all(
+            re.fullmatch(w, r) for w, r in zip(want, rows)):
+        return "the text is %s, not %s" % (rows, want)
+    # DrawText8 has capitals only.
+    font = {}
+    for r, row in enumerate(rows):
+        for c, ch in enumerate(row.upper()):
+            shape = tuple(
+                data[2 * i:2 * i + 2] == b"\x63\x18"
+                for y in range(16 + 10 * r, 26 + 10 * r)
+                for i in range(320 * y + 16 + 8 * c, 320 * y + 24 + 8 * c))
+            if any(shape) == (ch == " "):
+                return "row %d: %r is blank, or a blank isn't" % (r, ch)
+            if font.setdefault(ch, shape) != shape:
+                return "row %d: %r looks different elsewhere" % (r, ch)
+    shapes = [s for ch, s in font.items() if ch != "0"]
+    if len(set(shapes)) != len(shapes):
+        return "two characters look the same"
+    return None
+
+
+def played(_):
+    """The player's own disc: the menu, a scenario, a monster, the pace."""
+    # Tokyo is the 11th place: Left 4 times from Deadwood.
+    # First the view: Left for 2 seconds moves it 480 pixels, 4 a blank.
+    presses = ["--press", "2200:120:left", "--press", "2400:4:p"]
+    t = 2430
+    for _ in range(places()[::-1].index(5) + 1):
+        presses += ["--press", "%d:4:left" % t]
+        t += 20
+    presses += ["--shot", "%d:%s/menu.rgb555" % (t + 20, WORK),
+                "--press", "%d:4:a" % (t + 40)]
+    t += 400
+    for button in ("p", "down", "down", "a"):     # the monster is first
+        presses += ["--press", "%d:4:%s" % (t, button)]
+        t += 30
+    presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
+    code, text, said = opera("played", disc("played", None),
+                             presses + ["--frames", str(t + 610)])
+    if code:
+        return "FAILED played: oprun %d: %s" % (code, text)
+    for shot in ("menu", "tokyo"):
+        png("%s/%s.rgb555" % (WORK, shot))
+    asked = re.findall(r"play: request (\d+) (\d+)", said)
+    want = [("1", str(places().index(5))), ("4", "0")]
+    if asked != want or "fatal" in said:
+        return "FAILED played: requests %s, want %s" % (asked, want)
+    view = re.search(r"play: view (\d+) (\d+)", said)
+    if not view or abs(int(view.group(1)) - (1600 - 480)) > 8:
+        return "FAILED played: Left moved the view to %s" % (
+            view and view.group(0))
+    rates = [(int(a), int(b), int(c)) for a, b, c in re.findall(
+        r"frames in us: (\d+), of the clock: (\d+), average (\d+)", said)]
+    # Real time never runs behind the clock, but for the 3 frames that may
+    # be caught up and a blank.
+    fast = [r for r in rates if r[1] - r[0] > 3 * 25000 + 16667]
+    # Nor far ahead: about 1,900 ms for 64 frames is usual here, in a city
+    # this size. The clock allows 1,600.
+    middle = sorted(r[0] for r in rates)[len(rates) // 2] if rates else 0
+    if len(rates) < 5 or fast or middle > 2200000:
+        return "FAILED played: pace %s" % rates
+    return "played: scrolling at full speed, the menu, Tokyo and the monster; 64 frames in %d to %d " \
+        "ms (1,600 of the clock)" % (min(r[0] for r in rates) // 1000,
+                                     max(r[0] for r in rates) // 1000)
+
+
+def middle_sprites(path):
+    """The types of sprite whose picture is in the middle of the screen. Not
+    8, the bus: its pictures are the train's, and the original makes none."""
+    data = open(path, "rb").read()
+    shot = struct.unpack(">%dH" % (len(data) // 2), data)
+    _, count, _ = render.sprite_tables(OUT + "/gen")
+    found = set()
+    for t in range(1, 8):
+        for f in range(1, count[t] + 1):
+            rows = [[None] * 320 for _ in range(240)]
+            one = path + ".sprite"
+            open(one, "w").write("%d %d 136 96\n" % (t, f))
+            render.draw_sprites(rows, OUT + "/gen", one, 0, 0)
+            drawn = [(y * 320 + x, v) for y, r in enumerate(rows)
+                     for x, v in enumerate(r) if v is not None]
+            if len(drawn) > 50 and all(shot[i] == v for i, v in drawn):
+                found.add(t)
+    return found
+
+
+def buttons(_):
+    """The buttons and menu lines that the other runs don't use."""
+    items, t = [], 2400
+
+    def press(keys, length=4, after=26):
+        nonlocal t
+        items.extend(["--press", "%d:%d:%s" % (t, length, keys)])
+        t += length + after
+
+    def shot(name):
+        items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
+
+    # Up from the first line is Pause, then Pictures, Disaster and Speed.
+    for key in ("p", "up", "a", "up", "left", "up", "up", "left", "p"):
+        press(key)
+    # Pictures is now 15 a second: one for each 4 blanks, so each of these
+    # is held for exactly one picture. 16 pixels a blank with A, 4 without.
+    for keys in ("a,up", "a,up", "a,left", "up", "left", "down", "right"):
+        press(keys)
+    t += 60
+    for name in ("shown", "hidden", "again"):
+        shot(name)
+        t += 10
+        press("x", after=80)
+    # The third X hid the lines again, and opening the menu shows them.
+    for key in ("p", "right", "down", "down", "down", "right", "down"):
+        press(key)
+    for _ in range(places()[::-1].index(5) + 1):
+        press("left")
+    # No monster: its explosions are sprites too, and end while B follows.
+    press("a", after=900)
+    # B held follows one sprite, and pressed again takes the next.
+    for first, second in (("follow1", "follow2"), ("next1", "next2")):
+        start = t
+        t += 60
+        shot(first)
+        t += 180
+        shot(second)
+        t += 20
+        items.extend(["--press", "%d:%d:b" % (start, t - start)])
+        t += 30
+    code, text, said = opera("buttons", disc("buttons", None),
+                             items + ["--frames", str(t)])
+    if code or "fatal" in said:
+        return "FAILED buttons: oprun %d: %s %s" % (code, text, said[-300:])
+    path = WORK + "/buttons-%s.rgb555"
+    for name in ("shown", "hidden", "again", "follow1", "follow2", "next1",
+                 "next2"):
+        png(path % name)
+    asked = re.findall(r"play: request (\d+) (\d+)", said)
+    want = [("3", "1"), ("2", "1"), ("2", "2"), ("3", "0"),
+            ("1", str(places().index(5)))]
+    if asked != want:
+        return "FAILED buttons: requests %s, want %s" % (asked, want)
+    views = [(int(x), int(y)) for x, y in
+             re.findall(r"play: view (-?\d+) (-?\d+)", said)]
+    want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
+            (1520, 1056), (1520, 1072), (1536, 1072)]
+    if views[:7] != want:
+        return "FAILED buttons: views %s, want %s" % (views[:7], want)
+    # The city is paused, so only the status lines differ.
+    shown, hidden, again = (open(path % n, "rb").read()
+                            for n in ("shown", "hidden", "again"))
+    for other in (hidden, again):
+        if any(shown[2 * i:2 * i + 2] != other[2 * i:2 * i + 2]
+               for i in range(320 * 240) if not in_box(i, STATUS)):
+            return "FAILED buttons: X changed more than the status lines"
+    # The text's white is rare in the map.
+    white = [sum(p[2 * i:2 * i + 2] == b"\x63\x18" for i in range(320 * 240)
+                 if in_box(i, STATUS)) for p in (shown, hidden, again)]
+    if white[1] * 4 > white[0] or white[1] * 4 > white[2]:
+        return "FAILED buttons: X didn't hide the status lines and show " \
+            "them again: %s" % white
+    seen = [middle_sprites(path % n)
+            for n in ("follow1", "follow2", "next1", "next2")]
+    if not seen[0] & seen[1] or not seen[2] & seen[3] or \
+            seen[0] & seen[1] & seen[2] & seen[3]:
+        return "FAILED buttons: B put sprites %s in the middle" % seen
+    if open(path % "follow1", "rb").read() == \
+            open(path % "follow2", "rb").read():
+        return "FAILED buttons: nothing moved while B was held"
+    return "buttons: pause, speed, pictures a second, fast scrolling, X, " \
+        "and B following sprites %s" % [sorted(s) for s in seen]
+
+
+def everywhere(_):
+    """Every place in the menu loads and runs, one after another."""
+    presses, t, n = [], 2400, len(places())
+    for i in range(n):
+        # The menu stays at the place loaded last, on its first line.
+        for button in ("p", "right", "a"):
+            presses += ["--press", "%d:4:%s" % (t, button)]
+            t += 20
+        t += 300
+    code, text, said = opera("everywhere", disc("everywhere", None),
+                             presses + ["--frames", str(t)])
+    parts = re.split(r"play: request 1 (\d+)", said)
+    asked = [int(v) for v in parts[1::2]]
+    want = [(i + 1) % n for i in range(n)]
+    if code or asked != want or "fatal" in said or not all(
+            "frames in us" in p for p in parts[2::2]):
+        return "FAILED everywhere: oprun %d, places %s, want %s: %s" % (
+            code, asked, want, said[-300:])
+    return "everywhere: %d places, one after another" % n
+
+
+def unreadable(_):
+    """Bern's file is gone and Tokyo's is short. The city goes on."""
+    def change(d):
+        res = d + "/ref/micropolis-activity/res/"
+        os.remove(res + "snro.444")
+        data = open(res + "snro.555", "rb").read()
+        open(res + "snro.555", "wb").write(data[:20000])
+
+    presses, t = [], 2400
+    back = places()[::-1]
+    for keys in (["p"] + ["left"] * (back.index(5) + 1) + ["a"],
+                 ["p", "left", "a"]):
+        for button in keys:
+            presses += ["--press", "%d:4:%s" % (t, button)]
+            t += 20
+        t += 600
+    code, text, said = opera("unreadable", disc("unreadable", None, change),
+                             presses + ["--frames", str(t)])
+    parts = said.split("play: can't read place ")
+    asked = [int(p.split()[0]) for p in parts[1:]]
+    want = [places().index(5), places().index(4)]
+    if code or asked != want or "fatal" in said or "play: request" in said \
+            or not all("frames in us" in p for p in parts):
+        return "FAILED unreadable: oprun %d, %s, want %s: %s" % (
+            code, asked, want, said[-300:])
+    return "unreadable: two bad files refused, and the city goes on"
+
+
+def main():
+    global CORE
+    CORE = sys.argv[1]
+    only = sys.argv[2:]
+    shutil.rmtree(WORK, ignore_errors=True)
+    os.makedirs(WORK)
+    failed = 0
+    jobs = [(case, c) for c in CASES if not only or c[0] in only]
+    if not only or "played" in only:
+        jobs.append((played, None))
+    if not only or "buttons" in only:
+        jobs.append((buttons, None))
+    if not only or "everywhere" in only:
+        jobs.append((everywhere, None))
+    if not only or "unreadable" in only:
+        jobs.append((unreadable, None))
+    with concurrent.futures.ThreadPoolExecutor(
+            min(8, os.cpu_count() or 4)) as pool:
+        for f in [pool.submit(j, a) for j, a in jobs]:
+            text = f.result()
+            print(text, flush=True)
+            failed += text.startswith("FAILED")
+    print("play: %s" % ("%d FAILED" % failed if failed else "OK"))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

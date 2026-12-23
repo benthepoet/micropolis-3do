@@ -65,7 +65,7 @@ CCB *sv_cels(const SvSprite *list, int n, int sx, int sy)
     CCB *first = NULL, *last = NULL;
     int i, used = 0;
 
-    for (i = 0; i < n && i < SV_MAX; i++) {
+    for (i = 0; i < n && used < SV_MAX; i++) {
         const SvSprite *s = &list[i];
         int size, x, y;
         CCB *c;

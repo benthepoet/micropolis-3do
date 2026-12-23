@@ -32,6 +32,10 @@ Err mv_init(const char **what);
    as at the start: as the map has them. */
 void mv_animate(const struct Anim *a, int frame);
 
+/* From now on mv_draw shows a lightning bolt on every building without
+   power (on not 0), as the original does half of the time, or doesn't. */
+void mv_blink(int on);
+
 /* From now on mv_draw draws these cels after the map, in the same list:
    the first of a list whose last has CCB_LAST set. NULL, as at the start:
    none. */
