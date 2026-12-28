@@ -56,6 +56,7 @@ static const struct {
     { 4, 4, "15 a second" }
 };
 #define NRATES ((int)(sizeof rates / sizeof rates[0]))
+#define SPRITE_TYPES 8                /* the original's, from 1 */
 #define ANIM_BLANKS 6                /* an animated tile's frame: 10 a second */
 
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
@@ -352,35 +353,47 @@ static void view_place(View *v, int place)
         zoom_out(v);
 }
 
-/* The type of sprite after this one in the list, or the same if there is no
- * other. Not by a place in the list: new sprites go in at its front. */
+/* The next type of sprite there is, by number, or the same if there is no
+ * other. By type, since the list changes: new sprites go in at its front, and
+ * explosions are in it more than once. */
 static int next_type(const LiveShown *now, int type)
 {
-    int i, at = -1;
+    int i, best = 0, best_by = SPRITE_TYPES + 1;
 
-    for (i = 0; i < now->nsprites && at < 0; i++)
-        if (now->sprites[i].type == type)
-            at = i;
-    for (i = 1; i <= now->nsprites; i++) {
-        int t = now->sprites[(at + i) % now->nsprites].type;
+    for (i = 0; i < now->nsprites; i++) {
+        int by = now->sprites[i].type - type;
 
-        if (t != type)
-            return t;
+        if (by <= 0)
+            by += SPRITE_TYPES;
+        if (by < best_by) {
+            best_by = by;
+            best = now->sprites[i].type;
+        }
     }
-    return type;
+    return best;
 }
 
-/* Puts the sprite of this type in the middle, if there is one. */
-static void centre_on(const LiveShown *now, int type, View *v)
+/* A distance in the map's pixels as one in the view's, rounded down. */
+static int in_view(int v, int zoom)
+{
+    if (!zoom)
+        return v;
+    return v >= 0 ? v / 2 : -((1 - v) / 2);
+}
+
+/* Puts the sprite of this type in the middle, if there is one, and returns
+ * it. */
+static const SvSprite *centre_on(const LiveShown *now, int type, View *v)
 {
     int i;
 
     for (i = 0; i < now->nsprites; i++)
         if (now->sprites[i].type == type) {
-            v->sx = (now->sprites[i].x + 24) / (v->zoom + 1) - MV_SCREEN_W / 2;
-            v->sy = (now->sprites[i].y + 24) / (v->zoom + 1) - MV_SCREEN_H / 2;
-            return;
+            v->sx = in_view(now->sprites[i].x + 24, v->zoom) - MV_SCREEN_W / 2;
+            v->sy = in_view(now->sprites[i].y + 24, v->zoom) - MV_SCREEN_H / 2;
+            return &now->sprites[i];
         }
+    return NULL;
 }
 
 /* The map and its sprites. */
@@ -390,8 +403,8 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
 
     /* An earthquake's steps are halved too. */
     v = *at;
-    v.sx -= now->shake_x / (v.zoom + 1);
-    v.sy -= now->shake_y / (v.zoom + 1);
+    v.sx -= in_view(now->shake_x, v.zoom);
+    v.sy -= in_view(now->shake_y, v.zoom);
     view_limit(&v);
     if (v.zoom) {
         zv_draw(bm, live_map(), &anim, tick, now->bolts,
@@ -438,7 +451,7 @@ static void display(void)
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
     int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
-    int type = 0, after = 0, said = 0, tests = 0;
+    int type = 0, followed = 0, after = 0, said = 0, tests = 0;
     static View view;
     u32 old = 0;
 
@@ -465,6 +478,7 @@ static void display(void)
         u32 buttons = 0, pressed;
         int ox = view.sx, oy = view.sy, step, wait;
         int tick = blanks / ANIM_BLANKS;
+        const SvSprite *on = NULL;
 
         if (DoControlPad(1, &buttons, ControlUp | ControlDown | ControlLeft |
                          ControlRight | ControlA | ControlB) < 0 || checking)
@@ -500,11 +514,18 @@ static void display(void)
                 show = !show;
             if (pressed & ControlB) {
                 type = next_type(&now, type);
-                kprintf("play: following type %d\n", type);
+                followed = 0;
             }
             if (buttons & ControlB)
-                centre_on(&now, type, &view);
+                on = centre_on(&now, type, &view);
             view_limit(&view);
+            /* For the check, twice a second or so. */
+            if (on != NULL && followed++ % 8 == 0) {
+                /* kprintf gets more values than these wrong. */
+                kprintf("play: following type %d at %d %d", type, on->x, on->y);
+                kprintf(", view %d %d%s\n", view.sx, view.sy,
+                        view.zoom ? " zoomed out" : "");
+            }
             if (pressed & ControlC) {
                 if (view.zoom)
                     zoom_in(&view);

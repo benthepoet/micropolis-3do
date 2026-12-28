@@ -73,7 +73,7 @@ missed their vertical blank.
   only when it changes (`platform/video/zoomview.c`). Finding out cheaply
   that nothing changed mattered most. Looking at every tile took 21.5 ms a
   picture in Kobe. Comparing two map tiles at a time as one word, and knowing
-  beforehand which tiles really move, took 14.8 (Opera).
+  beforehand which tiles really move, took 15 (Opera).
 - **The map's animation bit doesn't mean that a tile moves.** 1,194 of 1,271
   tiles in a view of Kobe have it. Most of those have one picture only.
 - **Set `CCB_NOBLK` when a cel must draw true black.** Without it the

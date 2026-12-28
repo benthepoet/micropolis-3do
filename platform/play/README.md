@@ -97,9 +97,10 @@ six of them the view jumps about and zooms in and out all through the run,
 and then stands still while the animation and the bolts go on. The state and
 the calls must still be the original's.
 
-Not covered: a factory's smoke or a fire left over in the zoomed-out picture
-from another part of the map. `zoomview.c` always looks at those tiles again,
-but no case fails if it doesn't.
+`zoomtest.c` checks that view on the PC too, since what it keeps from one
+picture to the next could be out of date. Over 6,000 pictures a random map
+changes, scrolls, animates and blinks, with many fires and factories. Every
+pixel must be what looking up each tile afresh gives.
 
 Four more runs use the disc as the player has it: one scrolls, opens the
 menu, loads Tokyo and sends the monster; one tries the other buttons and menu
@@ -128,13 +129,20 @@ a second.
 
 | What | Average | Worst | Normal view |
 | --- | --- | --- | --- |
-| Kobe, still | 14.8 ms | 17.0 | 13.4, worst 13.5 |
-| Kobe, scrolling fast | 14.2 ms | 17.4 | 13.0, worst 13.6 |
-| Deadwood, still | 12.0 ms | 12.6 | 12.3, worst 13.5 |
-| The first picture after zooming out in Kobe, when every tile is put in | 31.6 ms, once | | |
+| Kobe, still | 15.1 ms | 16.4 | 13.5, worst 13.5 |
+| Kobe, scrolling fast | 14.4 ms | 17.7 | 13.1, worst 13.6 |
+| Deadwood, still | 11.8 ms | 12.1 | 12.3, worst 12.9 |
+| The first picture after zooming out in Kobe, when every tile is put in | 32.7 ms, once | | |
+| Deadwood in the map's corner, with 64 sprites on the screen | 14.2 ms | 14.7 | |
+| Nothing but factories with smoke in view | 24.3 ms | 25.6 | |
+| Nothing but fire in view | 27.6 ms | 34.0 | |
+
+The last three are from changed copies of the disc and aren't seen in play:
+they are upper limits. A picture of nothing but fire can take a little longer
+than the 33 ms there are, though none of the 500 was late.
 
 The first way, looking at every tile every time, took 21.5 ms in Kobe. The two
-blanks between pictures, 33 ms, pay for all of it. One picture was late in
+blanks between pictures, 33 ms, pay for the rest. One picture was late in
 each Kobe run: the first one.
 
 ## On the FZ-1

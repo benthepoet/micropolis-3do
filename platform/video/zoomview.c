@@ -57,7 +57,8 @@ static CCB parts[4];
  * animation bit, but few of them have more than one picture. */
 #define STILL 0
 #define MOVES 1                      /* if it has the animation bit */
-#define ODD 2                        /* shown() decides */
+#define FIRE 2                       /* the same, and its place matters */
+#define ODD 3                        /* shown() decides */
 static unsigned char kinds[LOMASK + 1];
 
 Err zv_init(const Anim *a, const char **what)
@@ -83,7 +84,9 @@ Err zv_init(const Anim *a, const char **what)
         for (j = 0; j < ANIM_FRAMES; j++)
             if (a->frames[j][i] != i)
                 kinds[i] = MOVES;
-        if (a->chimney[i] || ANIM_IS_FIRE(i) || i >= TILE_COUNT)
+        if (ANIM_IS_FIRE(i))
+            kinds[i] = FIRE;
+        if (a->chimney[i] || i >= TILE_COUNT)
             kinds[i] = ODD;
     }
     for (i = 0; i < COLS; i++)
@@ -139,8 +142,8 @@ static int shown(const unsigned short *map, const Anim *a, int frame,
     return t >= TILE_COUNT ? t - TILE_COUNT : t;
 }
 
-/* PLACE puts tile n into the picture at to. SHOWN is shown(), with the two
- * commonest kinds of tile done here: this runs up to 1,300 times a picture. */
+/* PLACE puts tile n into the picture at to. SHOWN is shown(), with the
+ * commonest kinds of tile, and fire, done here: this runs up to 1,300 times a picture. */
 #define PLACE(to, n) do { \
     const u32 *s = tiles + (n) * 8; \
     (to)[0] = s[0]; \
@@ -156,11 +159,15 @@ static int shown(const unsigned short *map, const Anim *a, int frame,
     t = (v) & LOMASK; \
     if (kinds[t] == ODD || ((v) & (ZONEBIT | PWRBIT)) == ZONEBIT) \
         t = shown(map, a, frame, bolts, now, (int)(v), x, y, &when); \
-    else if (kinds[t] == MOVES && ((v) & 0x800)) { \
+    else if (kinds[t] == STILL || !((v) & 0x800)) \
+        when = 0; \
+    else if (kinds[t] == MOVES) { \
         t = table[t]; \
         when = now; \
-    } else \
-        when = 0; \
+    } else { \
+        t = a->frames[(frame + x * 5 + (y) * 3) & (ANIM_FRAMES - 1)][t]; \
+        when = NEVER; \
+    } \
 } while (0)
 
 /* Puts the map's tiles x0 to x1 - 1, y0 to y1 - 1 into the picture.

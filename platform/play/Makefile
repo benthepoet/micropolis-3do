@@ -94,9 +94,15 @@ $(OUT)/pacetest: $(HERE)/pacetest.c $(HERE)/pace.c $(HERE)/pace.h $(HERE)/live.c
 	gcc $(PCFLAGS) -c $(HERE)/live.c -o $(OUT)/live-pc.o
 	gcc $(PCFLAGS) $(HERE)/pacetest.c $(HERE)/pace.c -o $@
 
+# The zoomed-out view against looking up every tile afresh.
+$(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -O2 -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c -o $@
+
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest
 	$(OUT)/pacetest
+	$(OUT)/zoomtest
 	$(MAKE) -s -C $(UP)/tools/emu
 	$(MAKE) -s -C $(UP)/ref/build CC=gcc OPT=-O0
 	cd $(UP) && python3 $(HERE)/playcheck.py $(OPERA_CORE)
