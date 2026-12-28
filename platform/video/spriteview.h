@@ -20,4 +20,10 @@ Err sv_init(const char **what);
    call. */
 CCB *sv_cels(const SvSprite *list, int n, int sx, int sy);
 
+/* The same for the zoomed-out view (zoomview.h), at half the size: sx and sy
+   are that view's pixels. sv_init_small first, after sv_init. They share
+   their cels with sv_cels. */
+Err sv_init_small(const char **what);
+CCB *sv_cels_small(const SvSprite *list, int n, int sx, int sy);
+
 #endif

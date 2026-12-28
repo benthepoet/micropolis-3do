@@ -21,6 +21,11 @@ picture must still be the same, and each character in it must be the right
 one. The font is the 3DO's, so it isn't known here: every character must look
 the same wherever it is, and unlike every other.
 
+The zoomed-out view has the same check, with a PC renderer of its own. In
+some of its cases the view has moved and zoomed all through the run, so the
+state shows that this changes nothing in the city, and the picture that the
+view is right after it.
+
 Then the disc as the player has it: the view scrolls, the menu loads Tokyo
 and sends the monster, and the game keeps the original's pace. The rest of
 the buttons and the menu do what they should. It loads every place in turn. And with a scenario's file gone or cut short, the menu says so
@@ -78,7 +83,22 @@ CASES = [
                                                     (1650, "resume")],
      (416, 912)),
     ("wetcity-edge", "wetcity.cty", 9, 500, 5, [], (1616, 1376)),
+    # Zoomed out (ZOOM), where a view is in that view's pixels.
+    ("kobe-out", "kobe.cty", 7, 333, 6, [], (-16, -16)),
+    ("deadwood-out", "deadwood.cty", 1, 640, 3, [], (333, 211)),
+    ("wetcity-out", "wetcity.cty", 9, 500, 5, [], (656, 576)),
+    ("yokohama-out", "yokohama.cty", 5, 900, 1, [], 1),
+    ("tokyo-out", 5, 3, 200, 2, MONSTER, 5),
+    ("tokyo-out-dark", 5, 3, 250, 3, MONSTER, (321, 322)),
+    ("bern-out", 4, 4, 200, 7, [(100, "disaster tornado")], 6),
+    ("boston-out-quake", 7, 6, 130, 4, [(100, "disaster earthquake")],
+     (400, 340)),
 ]
+# 1: the zoomed-out view. 2: the same, after moving and zooming all through
+# the run (main.c, wander).
+ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
+        "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
+        "boston-out-quake": 1}
 
 # Centre tiles, and whether each has power, that must be in the picture.
 FACTORIES = {
@@ -245,15 +265,17 @@ def displayed(d, tick):
     return out
 
 
-def picture(d, tick, sx, sy, path, with_sprites=True):
+def picture(d, tick, sx, sy, path, with_sprites=True, small=False):
     values = displayed(d, tick)
     city = path + ".cty"
     open(city, "wb").write(bytes(3120) + struct.pack(">12000H", *values))
-    rows = render.render(OUT + "/gen", city, sx, sy)
+    rows = (render.render_small if small else render.render)(
+        OUT + "/gen", city, sx, sy)
     if with_sprites:
         open(path + ".sprites", "w").write(
             "".join("%d %d %d %d\n" % s for s in sprites(d)))
-        render.draw_sprites(rows, OUT + "/gen", path + ".sprites", sx, sy)
+        render.draw_sprites(rows, OUT + "/gen", path + ".sprites", sx, sy,
+                            small)
     render.write_png(path + ".png", rows)
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
@@ -304,15 +326,20 @@ def case(c):
     name, place, seed, frame, tick, events, view = c
     state, calls, d = original(name, place, seed, frame, events)
     over = OVER.get(name, 0)
+    zoom = ZOOM.get(name, 0)
+    # The view's furthest place, and how much smaller its pixels are.
+    right, bottom, by = (656, 576, 2) if zoom else (1616, 1376, 1)
     shown = sprites(d)
     if isinstance(view, int):
         at = [s for s in shown if s[0] == view]
         if not at:
             return "FAILED %s: no sprite of type %d (%s)" % (name, view, shown)
-        view = (clamp(at[0][2] - 136, -16, 1616), clamp(at[0][3] - 96, -16, 1376))
+        view = (clamp((at[0][2] + 24) // by - 160, -16, right),
+                clamp((at[0][3] + 24) // by - 120, -16, bottom))
     sx, sy = view
     line = " ".join(str(v) for v in (
-        places().index(place), seed, frame, sx + 16, sy + 16, tick, over)
+        places().index(place), seed, frame, sx + 16, sy + 16, tick, over,
+        zoom)
         + sum(((at,) + request(e) for at, e in events), ()))
     shot = "%s/%s.3do.rgb555" % (WORK, name)
     code, text, said = opera(name, disc(name, line), [
@@ -332,8 +359,10 @@ def case(c):
     if (d["ShakeNow"] == 0) != (dx == 0 and dy == 0):
         return "FAILED %s: shake %d %d, ShakeNow %d" % (
             name, dx, dy, d["ShakeNow"])
-    vx, vy = clamp(sx - dx, -16, 1616), clamp(sy - dy, -16, 1376)
-    pc = picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name))
+    # Half of each step when zoomed out, rounded down.
+    vx = clamp(sx - dx // by, -16, right)
+    vy = clamp(sy - dy // by, -16, bottom)
+    pc = picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name), True, zoom > 0)
     data = open(shot, "rb").read()
     wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
                 if not in_box(i // 2, over))
@@ -346,7 +375,7 @@ def case(c):
             return "FAILED %s: %s" % (name, error)
     # What each case is for must be in its picture.
     if isinstance(c[6], int) and pc == picture(
-            d, tick, vx, vy, "%s/%s.none" % (WORK, name), False):
+            d, tick, vx, vy, "%s/%s.none" % (WORK, name), False, zoom > 0):
         return "FAILED %s: the sprite isn't in the picture" % name
     if name in FACTORIES:
         seen = set()
@@ -356,9 +385,11 @@ def case(c):
                 seen.add((v & 1023, v >> 15))
         if not FACTORIES[name] <= seen:
             return "FAILED %s: not every factory is in the picture" % name
+    tile = 16 // by
     if name.endswith("-dark") and (d["flagBlink"] > 0 or 827 not in [
             t for i, t in enumerate(displayed(d, tick))
-            if vx <= i // 100 * 16 < vx + 304 and vy <= i % 100 * 16 < vy + 224]):
+            if vx <= i // 100 * tile < vx + 320 - tile
+            and vy <= i % 100 * tile < vy + 240 - tile]):
         return "FAILED %s: no lightning bolt in the picture" % name
     return "%s, frame %d: state %s, calls %s, picture the same (%d sprites, " \
         "shake %d %d)" % (name, frame, state, calls, len(shown), dx, dy)
@@ -453,26 +484,6 @@ def played(_):
                                      max(r[0] for r in rates) // 1000)
 
 
-def middle_sprites(path):
-    """The types of sprite whose picture is in the middle of the screen. Not
-    8, the bus: its pictures are the train's, and the original makes none."""
-    data = open(path, "rb").read()
-    shot = struct.unpack(">%dH" % (len(data) // 2), data)
-    _, count, _ = render.sprite_tables(OUT + "/gen")
-    found = set()
-    for t in range(1, 8):
-        for f in range(1, count[t] + 1):
-            rows = [[None] * 320 for _ in range(240)]
-            one = path + ".sprite"
-            open(one, "w").write("%d %d 136 96\n" % (t, f))
-            render.draw_sprites(rows, OUT + "/gen", one, 0, 0)
-            drawn = [(y * 320 + x, v) for y, r in enumerate(rows)
-                     for x, v in enumerate(r) if v is not None]
-            if len(drawn) > 50 and all(shot[i] == v for i, v in drawn):
-                found.add(t)
-    return found
-
-
 def buttons(_):
     """The buttons and menu lines that the other runs don't use."""
     items, t = [], 2400
@@ -492,11 +503,17 @@ def buttons(_):
     # is held for exactly one picture. 16 pixels a blank with A, 4 without.
     for keys in ("a,up", "a,up", "a,left", "up", "left", "down", "right"):
         press(keys)
+    # Out and back is the same place. So is the middle after a move: 16
+    # pixels there are 32 here, from where the edge of the map stopped it.
+    for keys in ("c", "c", "c", "left", "c"):
+        press(keys)
     t += 60
     for name in ("shown", "hidden", "again"):
         shot(name)
         t += 10
         press("x", after=80)
+    # Tokyo starts zoomed out, with the same middle.
+    press("c")
     # The third X hid the lines again, and opening the menu shows them.
     for key in ("p", "right", "down", "down", "down", "right", "down"):
         press(key)
@@ -504,23 +521,17 @@ def buttons(_):
         press("left")
     # No monster: its explosions are sprites too, and end while B follows.
     press("a", after=900)
-    # B held follows one sprite, and pressed again takes the next.
-    for first, second in (("follow1", "follow2"), ("next1", "next2")):
-        start = t
-        t += 60
-        shot(first)
-        t += 180
-        shot(second)
-        t += 20
-        items.extend(["--press", "%d:%d:b" % (start, t - start)])
-        t += 30
+    # B held follows one sprite, and pressed again takes the next: the first
+    # zoomed out, and the second not.
+    press("b", 260)
+    press("c")
+    press("b", 260)
     code, text, said = opera("buttons", disc("buttons", None),
                              items + ["--frames", str(t)])
     if code or "fatal" in said:
         return "FAILED buttons: oprun %d: %s %s" % (code, text, said[-300:])
     path = WORK + "/buttons-%s.rgb555"
-    for name in ("shown", "hidden", "again", "follow1", "follow2", "next1",
-                 "next2"):
+    for name in ("shown", "hidden", "again"):
         png(path % name)
     asked = re.findall(r"play: request (\d+) (\d+)", said)
     want = [("3", "1"), ("2", "1"), ("2", "2"), ("3", "0"),
@@ -529,10 +540,17 @@ def buttons(_):
         return "FAILED buttons: requests %s, want %s" % (asked, want)
     views = [(int(x), int(y)) for x, y in
              re.findall(r"play: view (-?\d+) (-?\d+)", said)]
+    zoomed = [bool(z) for z in re.findall(r"play: view \S+ \S+( zoomed)?",
+                                          said)]
     want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
-            (1520, 1056), (1520, 1072), (1536, 1072)]
-    if views[:7] != want:
-        return "FAILED buttons: views %s, want %s" % (views[:7], want)
+            (1520, 1056), (1520, 1072), (1536, 1072),
+            (656, 476), (1536, 1072), (656, 476), (640, 476), (1440, 1072),
+            (640, 476), (320, 280)]
+    if views[:14] != want or \
+            zoomed[:14] != [False] * 7 + [True, False, True, True, False,
+                                          True, True]:
+        return "FAILED buttons: views %s %s, want %s" % (views[:14],
+                                                         zoomed[:14], want)
     # The city is paused, so only the status lines differ.
     shown, hidden, again = (open(path % n, "rb").read()
                             for n in ("shown", "hidden", "again"))
@@ -546,16 +564,27 @@ def buttons(_):
     if white[1] * 4 > white[0] or white[1] * 4 > white[2]:
         return "FAILED buttons: X didn't hide the status lines and show " \
             "them again: %s" % white
-    seen = [middle_sprites(path % n)
-            for n in ("follow1", "follow2", "next1", "next2")]
-    if not seen[0] & seen[1] or not seen[2] & seen[3] or \
-            seen[0] & seen[1] & seen[2] & seen[3]:
-        return "FAILED buttons: B put sprites %s in the middle" % seen
-    if open(path % "follow1", "rb").read() == \
-            open(path % "follow2", "rb").read():
-        return "FAILED buttons: nothing moved while B was held"
-    return "buttons: pause, speed, pictures a second, fast scrolling, X, " \
-        "and B following sprites %s" % [sorted(s) for s in seen]
+    # Where the sprites are is up to chance, and they can crash. So this looks
+    # at where the view was for each place a followed sprite was logged at.
+    lines = [(int(k), int(x), int(y), int(sx), int(sy), 2 if z else 1)
+             for k, x, y, sx, sy, z in re.findall(
+                 r"play: following type (\d+) at (-?\d+) (-?\d+), "
+                 r"view (-?\d+) (-?\d+)( zoomed)?", said)]
+    for kind, x, y, sx, sy, by in lines:
+        right, bottom = (656, 576) if by == 2 else (1616, 1376)
+        if (sx, sy) != (clamp((x + 24) // by - 160, -16, right),
+                        clamp((y + 24) // by - 120, -16, bottom)):
+            return "FAILED buttons: the view is at %d %d for a sprite at " \
+                "%d %d" % (sx, sy, x, y)
+    types = list(dict.fromkeys(line[0] for line in lines))
+    if len(types) != 2 or {(li[0], li[5]) for li in lines} != {
+            (types[0], 2), (types[1], 1)}:
+        return "FAILED buttons: B followed %s" % lines
+    if len({line[1:3] for line in lines}) < 3:
+        return "FAILED buttons: no followed sprite moved: %s" % lines
+    return "buttons: pause, speed, pictures a second, fast scrolling, C, " \
+        "X, Tokyo loaded zoomed out, and B following types %d (zoomed out) " \
+        "and %d, %d places" % (types[0], types[1], len(lines))
 
 
 def everywhere(_):

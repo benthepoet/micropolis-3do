@@ -24,6 +24,7 @@
 #include "timerutils.h"
 
 #include "../video/mapview.h"
+#include "../video/zoomview.h"
 #include "../video/spriteview.h"
 #include "../video/anim.h"
 #include "../game/game.h"
@@ -55,18 +56,22 @@ static const struct {
     { 4, 4, "15 a second" }
 };
 #define NRATES ((int)(sizeof rates / sizeof rates[0]))
+#define SPRITE_TYPES 8                /* the original's, from 1 */
 #define ANIM_BLANKS 6                /* an animated tile's frame: 10 a second */
 
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
  * order. The city runs to a frame and stops there. The screen shows the map
  * from sx, sy, with the animation held at tick, and over it nothing, the
- * status lines (over 1) or the menu (2). */
+ * status lines (over 1) or the menu (2). zoom 1 shows the zoomed-out view,
+ * whose pixels sx and sy then are. zoom 2 ends the same, but until then each
+ * picture is of another part of the map, every third the normal view, and
+ * the animation runs. */
 #define MOST_EVENTS 8
 static struct {
     int place;
     unsigned long seed;
     int frame;
-    int sx, sy, tick, over;
+    int sx, sy, tick, over, zoom;
     struct { int at, kind, arg; } events[MOST_EVENTS];  /* requests */
     int nevents;
 } check;
@@ -292,17 +297,149 @@ static int clamp(int v, int lo, int hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-/* Puts the sprite of this type in the middle, if there is one. */
-static void centre_on(const LiveShown *now, int type, int *sx, int *sy)
+/* The view: its top left corner, in the pixels of the map at its zoom. */
+typedef struct View {
+    int zoom;                        /* 1: zoomed out */
+    int sx, sy;
+    /* What zoom_out left, and the view it made of it. */
+    int was_sx, was_sy, made_sx, made_sy;
+} View;
+
+static void view_limit(View *v)
+{
+    v->sx = clamp(v->sx, v->zoom ? ZV_MIN_SX : MV_MIN_SX,
+                  v->zoom ? ZV_MAX_SX : MV_MAX_SX);
+    v->sy = clamp(v->sy, v->zoom ? ZV_MIN_SY : MV_MIN_SY,
+                  v->zoom ? ZV_MAX_SY : MV_MAX_SY);
+}
+
+/* The middle of the picture stays in the middle, as far as the map's edges
+ * let it. */
+static void zoom_out(View *v)
+{
+    v->was_sx = v->sx;
+    v->was_sy = v->sy;
+    v->zoom = 1;
+    v->sx = (v->sx + MV_SCREEN_W / 2) / 2 - MV_SCREEN_W / 2;
+    v->sy = (v->sy + MV_SCREEN_H / 2) / 2 - MV_SCREEN_H / 2;
+    view_limit(v);
+    v->made_sx = v->sx;
+    v->made_sy = v->sy;
+}
+
+/* Back to exactly the same place if the view hasn't moved since. */
+static void zoom_in(View *v)
+{
+    v->zoom = 0;
+    if (v->sx == v->made_sx && v->sy == v->made_sy) {
+        v->sx = v->was_sx;
+        v->sy = v->was_sy;
+        return;
+    }
+    v->sx = (v->sx + MV_SCREEN_W / 2) * 2 - MV_SCREEN_W / 2;
+    v->sy = (v->sy + MV_SCREEN_H / 2) * 2 - MV_SCREEN_H / 2;
+    view_limit(v);
+}
+
+/* To where a place starts, zoomed as it is. */
+static void view_place(View *v, int place)
+{
+    int zoom = v->zoom;
+
+    v->zoom = 0;
+    v->sx = live_places[place].sx;
+    v->sy = live_places[place].sy;
+    if (zoom)
+        zoom_out(v);
+}
+
+/* The next type of sprite there is, by number, or the same if there is no
+ * other, or 0 if there are none. By type, since the list changes: new sprites go in at its front, and
+ * explosions are in it more than once. */
+static int next_type(const LiveShown *now, int type)
+{
+    int i, best = 0, best_by = SPRITE_TYPES + 1;
+
+    for (i = 0; i < now->nsprites; i++) {
+        int by = now->sprites[i].type - type;
+
+        if (by <= 0)
+            by += SPRITE_TYPES;
+        if (by < best_by) {
+            best_by = by;
+            best = now->sprites[i].type;
+        }
+    }
+    return best;
+}
+
+/* A distance in the map's pixels as one in the view's, rounded down. */
+static int in_view(int v, int zoom)
+{
+    if (!zoom)
+        return v;
+    return v >= 0 ? v / 2 : -((1 - v) / 2);
+}
+
+/* Puts the sprite of this type in the middle, if there is one, and returns
+ * it. */
+static const SvSprite *centre_on(const LiveShown *now, int type, View *v)
 {
     int i;
 
     for (i = 0; i < now->nsprites; i++)
         if (now->sprites[i].type == type) {
-            *sx = now->sprites[i].x + 24 - MV_SCREEN_W / 2;
-            *sy = now->sprites[i].y + 24 - MV_SCREEN_H / 2;
-            return;
+            v->sx = in_view(now->sprites[i].x + 24, v->zoom) - MV_SCREEN_W / 2;
+            v->sy = in_view(now->sprites[i].y + 24, v->zoom) - MV_SCREEN_H / 2;
+            return &now->sprites[i];
         }
+    return NULL;
+}
+
+/* The map and its sprites. */
+static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
+{
+    View v;
+
+    /* An earthquake's steps are halved too. */
+    v = *at;
+    v.sx -= in_view(now->shake_x, v.zoom);
+    v.sy -= in_view(now->shake_y, v.zoom);
+    view_limit(&v);
+    if (v.zoom) {
+        zv_draw(bm, live_map(), &anim, tick, now->bolts,
+                sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy),
+                v.sx, v.sy);
+        return;
+    }
+    mv_animate(&anim, tick);
+    mv_blink(now->bolts);
+    mv_follow(sv_cels(now->sprites, now->nsprites, v.sx, v.sy));
+    mv_draw(bm, live_map(), v.sx, v.sy);
+}
+
+/* A test's view (zoom 2, above), at its nth picture, after pictures after the
+ * city stopped. The first few of those are in the right place, but first the
+ * animation runs on, and then the bolts are the wrong way. Returns the tick. */
+#define RUNS_ON 8
+static int wander(View *v, LiveShown *now, int n, int after)
+{
+    v->zoom = check.zoom != 0;
+    v->sx = check.sx;
+    v->sy = check.sy;
+    if (check.zoom == 2 && held && after < RUNS_ON) {
+        if (after < RUNS_ON / 2)
+            return n;
+        now->bolts = !now->bolts;
+        return check.tick;
+    }
+    if (check.zoom == 2 && !held) {
+        v->zoom = n % 3 != 0;
+        v->sx = n * 52 % (ZV_MAX_SX - ZV_MIN_SX + 1) + ZV_MIN_SX;
+        v->sy = n * 37 % (ZV_MAX_SY - ZV_MIN_SY + 1) + ZV_MIN_SY;
+        return n / 2;
+    }
+    return check.tick;
 }
 
 static void display(void)
@@ -314,15 +451,15 @@ static void display(void)
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
     int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
-    int sx, sy, next = 0, type = 0, after = 0;
+    int type = 0, followed = 0, after = 0, said = 0, tests = 0;
+    static View view;
     u32 old = 0;
 
     if (checking) {
         place = check.place;
         show = check.over;
     }
-    sx = checking ? check.sx : live_places[place].sx;
-    sy = checking ? check.sy : live_places[place].sy;
+    view_place(&view, place);
     /* A task can draw only on screens it made itself. */
     if (CreateBasicDisplay(&sc, DI_TYPE_DEFAULT, 2) < 0) {
         kprintf("play: no display\n");
@@ -339,7 +476,9 @@ static void display(void)
     for (;;) {
         Item bm = sc.sc_BitmapItems[cur];
         u32 buttons = 0, pressed;
-        int ox = sx, oy = sy, step, wait, vx, vy;
+        int ox = view.sx, oy = view.sy, step, wait;
+        int tick = blanks / ANIM_BLANKS;
+        const SvSprite *on = NULL;
 
         if (DoControlPad(1, &buttons, ControlUp | ControlDown | ControlLeft |
                          ControlRight | ControlA | ControlB) < 0 || checking)
@@ -350,8 +489,7 @@ static void display(void)
             now = shown;
         if (here != place) {
             place = here;
-            sx = live_places[place].sx;
-            sy = live_places[place].sy;
+            view_place(&view, place);
         }
         if (held && check.over == 2)
             menu_open = 1;
@@ -365,32 +503,41 @@ static void display(void)
             /* 4 pixels a blank, M1's speed, or 16 with A. */
             step = ((buttons & ControlA) ? 16 : 4) * rates[menu.rate].moving;
             if (buttons & ControlLeft)
-                sx -= step;
+                view.sx -= step;
             if (buttons & ControlRight)
-                sx += step;
+                view.sx += step;
             if (buttons & ControlUp)
-                sy -= step;
+                view.sy -= step;
             if (buttons & ControlDown)
-                sy += step;
+                view.sy += step;
             if (pressed & ControlX)
                 show = !show;
-            if ((pressed & ControlB) && now.nsprites > 0) {
-                next = (next + 1) % now.nsprites;
-                type = now.sprites[next].type;
+            if (pressed & ControlB) {
+                type = next_type(&now, type);
+                followed = 0;
             }
             if (buttons & ControlB)
-                centre_on(&now, type, &sx, &sy);
+                on = centre_on(&now, type, &view);
+            view_limit(&view);
+            /* For the check, twice a second or so. */
+            if (on != NULL && followed++ % 8 == 0) {
+                /* kprintf gets more values than these wrong. */
+                kprintf("play: following type %d at %d %d", type, on->x, on->y);
+                kprintf(", view %d %d%s\n", view.sx, view.sy,
+                        view.zoom ? " zoomed out" : "");
+            }
+            if (pressed & ControlC) {
+                if (view.zoom)
+                    zoom_in(&view);
+                else
+                    zoom_out(&view);
+            }
         }
-        sx = clamp(sx, MV_MIN_SX, MV_MAX_SX);
-        sy = clamp(sy, MV_MIN_SY, MV_MAX_SY);
+        if (checking)
+            tick = wander(&view, &now, tests++, after);
 
         t = now_us(timer);
-        vx = clamp(sx - now.shake_x, MV_MIN_SX, MV_MAX_SX);
-        vy = clamp(sy - now.shake_y, MV_MIN_SY, MV_MAX_SY);
-        mv_animate(&anim, checking ? check.tick : blanks / ANIM_BLANKS);
-        mv_blink(now.bolts);
-        mv_follow(sv_cels(now.sprites, now.nsprites, vx, vy));
-        mv_draw(bm, live_map(), vx, vy);
+        draw_view(bm, &view, &now, tick);
         if (!menu_open) {
             unsigned long d = now_us(timer) - t;
 
@@ -401,7 +548,7 @@ static void display(void)
         if (show) {
             if (menu_open)
                 menu_rows(rows, now.stopped);
-            else if (++count >= ST_EVERY) {
+            else if (++count >= ST_EVERY && !said) {
                 status_rows(rows, place, &now, shown_worst, menu.rate);
                 count = 0;
             }
@@ -429,17 +576,26 @@ static void display(void)
             pictures = late = 0;
         }
         /* A test takes its picture once the last frame, and all the text
-         * about it, has been drawn on both screens. */
-        if (held && ++after == 2 * ST_EVERY + 4) {
+         * about it, has been drawn on both screens. The status lines are
+         * read again every ST_EVERY pictures and drawn one a picture, so it
+         * waits until they are all drawn. They aren't read again after that:
+         * the test's picture comes a little later. */
+        if (held)
+            after++;
+        if (after >= 2 * ST_EVERY + 4 && !said &&
+            (!show || menu_open || count == ST_EVERY - 2)) {
             int i;
+
+            said = 1;
 
             for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
                 kprintf("play: row %s\n", rows[i]);
             kprintf("play: held\n");
         }
-        if (moving && sx == ox && sy == oy)
-            kprintf("play: view %d %d\n", sx, sy);
-        moving = sx != ox || sy != oy;
+        if (moving && view.sx == ox && view.sy == oy && !checking)
+            kprintf("play: view %d %d%s\n", view.sx, view.sy,
+                    view.zoom ? " zoomed out" : "");
+        moving = view.sx != ox || view.sy != oy;
         wait = moving ? rates[menu.rate].moving : rates[menu.rate].still;
         if (!now.stopped && !menu_open)
             blanks = (blanks + wait) % (ANIM_BLANKS * ANIM_FRAMES);
@@ -562,7 +718,7 @@ static void read_check(void)
 {
     s32 size = 0;
     char *text = (char *)LoadFile("check.txt", &size, MEMTYPE_ANY);
-    unsigned long v[7 + 3 * MOST_EVENTS];
+    unsigned long v[8 + 3 * MOST_EVENTS];
     const int most = (int)(sizeof v / sizeof v[0]);
     int i = 0, digit = 0;
     s32 at;
@@ -588,8 +744,9 @@ static void read_check(void)
     check.sy = (int)v[4] - 16;
     check.tick = (int)v[5];
     check.over = (int)v[6];
+    check.zoom = (int)v[7];
     here = check.place;
-    for (i = 7; i + 2 < most && v[i + 1] != 0; i += 3) {
+    for (i = 8; i + 2 < most && v[i + 1] != 0; i += 3) {
         check.events[check.nevents].at = (int)v[i];
         check.events[check.nevents].kind = (int)v[i + 1];
         check.events[check.nevents++].arg = (int)v[i + 2];
@@ -607,11 +764,12 @@ int main(int argc, char **argv)
     (void)argv;
     city_timer = GetTimerIOReq();
     city_vbl = GetVBLIOReq();
-    if (mv_init(&what) < 0 || sv_init(&what) < 0) {
+    anim_init();
+    if (mv_init(&what) < 0 || sv_init(&what) < 0 || zv_init(&anim, &what) < 0 ||
+        sv_init_small(&what) < 0) {
         kprintf("play: can't load %s\n", what);
         return 1;
     }
-    anim_init();
     read_check();
     loading = 1;
     main_task = KernelBase->kb_CurrentTask->t.n_Item;
