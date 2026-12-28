@@ -354,7 +354,7 @@ static void view_place(View *v, int place)
 }
 
 /* The next type of sprite there is, by number, or the same if there is no
- * other. By type, since the list changes: new sprites go in at its front, and
+ * other, or 0 if there are none. By type, since the list changes: new sprites go in at its front, and
  * explosions are in it more than once. */
 static int next_type(const LiveShown *now, int type)
 {

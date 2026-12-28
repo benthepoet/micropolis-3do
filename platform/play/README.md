@@ -12,7 +12,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | Button | Does |
 | --- | --- |
 | D-pad | Scrolls. Hold A to go faster |
-| B | Moves the view to the next sprite. Hold it to follow |
+| B | Moves the view to the next kind of sprite. Hold it to follow |
 | C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The middle stays in the middle, as far as the map's edges let it |
 | X | Hides or shows the status lines |
 | P | Opens and closes the menu. The city holds while it is open |
