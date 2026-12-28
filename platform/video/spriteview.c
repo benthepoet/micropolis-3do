@@ -12,6 +12,10 @@
  * x and y plus its x_offset and y_offset, which city.c has already added,
  * less the view's corner. Sprites wholly off the screen get no cel; the
  * cel engine clips the rest.
+ *
+ * The zoomed-out view has its own pictures, half the size
+ * (tools/m1/small.py), in the same order, so each starts at a quarter of
+ * the place. A sprite at an odd pixel goes up or left by half of one.
  */
 #include "spriteview.h"
 #include "sprites.h"
@@ -23,7 +27,7 @@
                   CCB_LDPRS | CCB_LDPPMP | CCB_CCBPRE | CCB_YOXY | \
                   CCB_ACW | CCB_ACCW | CCB_ACE | CCB_USEAV | CCB_NOBLK)
 
-static unsigned char *pictures;
+static unsigned char *pictures, *small;
 static u16 *plut;
 static CCB cels[SV_MAX];
 
@@ -60,7 +64,26 @@ Err sv_init(const char **what)
     return 0;
 }
 
-CCB *sv_cels(const SvSprite *list, int n, int sx, int sy)
+Err sv_init_small(const char **what)
+{
+    s32 size;
+
+    *what = "m1/sprites8.4bpp";
+    small = (unsigned char *)LoadFile("m1/sprites8.4bpp", &size, MEMTYPE_CEL);
+    if (small == NULL || size != SPRITE_BYTES / 4)
+        return -1;
+    *what = "";
+    return 0;
+}
+
+/* Rounded down. Sprites can be past the map's top and left edges. */
+static int half(int v)
+{
+    return v >= 0 ? v / 2 : -((1 - v) / 2);
+}
+
+/* zoom is 0, or 1 for half the size. */
+static CCB *make_cels(const SvSprite *list, int n, int sx, int sy, int zoom)
 {
     CCB *first = NULL, *last = NULL;
     int i, used = 0;
@@ -73,15 +96,16 @@ CCB *sv_cels(const SvSprite *list, int n, int sx, int sy)
         if (s->type < 1 || s->type > 8 || s->frame < 1 ||
             s->frame > sprite_count[s->type])
             continue;
-        size = sprite_size[s->type];
-        x = s->x - sx;
-        y = s->y - sy;
+        size = sprite_size[s->type] >> zoom;
+        x = (zoom ? half(s->x) : s->x) - sx;
+        y = (zoom ? half(s->y) : s->y) - sy;
         if (x <= -size || y <= -size || x >= 320 || y >= 240)
             continue;
         c = &cels[used++];
         c->ccb_Flags = SV_FLAGS | (first == NULL ? CCB_LDPLUT : 0);
-        c->ccb_SourcePtr =
-            (CelData *)(pictures + sprite_start[s->type][s->frame]);
+        c->ccb_SourcePtr = (CelData *)(zoom ?
+            small + sprite_start[s->type][s->frame] / 4 :
+            pictures + sprite_start[s->type][s->frame]);
         c->ccb_XPos = (Coord)(x * 65536L);
         c->ccb_YPos = (Coord)(y * 65536L);
         c->ccb_PRE0 = PRE0_BPP_4 |
@@ -103,4 +127,14 @@ CCB *sv_cels(const SvSprite *list, int n, int sx, int sy)
         last->ccb_Flags |= CCB_LAST;
     }
     return first;
+}
+
+CCB *sv_cels(const SvSprite *list, int n, int sx, int sy)
+{
+    return make_cels(list, n, sx, sy, 0);
+}
+
+CCB *sv_cels_small(const SvSprite *list, int n, int sx, int sy)
+{
+    return make_cels(list, n, sx, sy, 1);
 }

@@ -72,6 +72,26 @@ def render(gendir, city, sx, sy):
     return out
 
 
+def render_small(gendir, city, sx, sy):
+    """The zoomed-out view, 8 pixels a tile, from small.py's tiles."""
+    tiles = open(os.path.join(gendir, "tiles8.4bpp"), "rb").read()
+    plut = struct.unpack(">16H", open(os.path.join(gendir, "tiles.plut"),
+                                       "rb").read())
+    cmap = load_map(city)
+    if not (-MARGIN <= sx <= WORLD_X * 8 - W + MARGIN
+            and -MARGIN <= sy <= WORLD_Y * 8 - H + MARGIN):
+        sys.exit("scroll position out of range")
+    out = [[0] * W for _ in range(H)]
+    for py in range(H):
+        for px in range(W):
+            mx, my = sx + px, sy + py
+            if 0 <= mx < WORLD_X * 8 and 0 <= my < WORLD_Y * 8:
+                t = tile_number(cmap[mx // 8 * WORLD_Y + my // 8])
+                b = tiles[t * 32 + my % 8 * 4 + mx % 8 // 2]
+                out[py][px] = plut[b & 15 if mx % 2 else b >> 4]
+    return out
+
+
 def sprite_tables(gendir):
     """Return (size, count, start) from sprites.h: lists by type."""
     text = open(os.path.join(gendir, "sprites.h")).read()
@@ -87,8 +107,10 @@ def sprite_tables(gendir):
     return table("sprite_size"), table("sprite_count"), table("sprite_start")
 
 
-def draw_sprites(rows, gendir, path, sx, sy):
-    data = open(os.path.join(gendir, "sprites.4bpp"), "rb").read()
+def draw_sprites(rows, gendir, path, sx, sy, small=False):
+    """small: small.py's pictures, for the zoomed-out view at sx, sy."""
+    data = open(os.path.join(gendir, "sprites8.4bpp" if small else
+                             "sprites.4bpp"), "rb").read()
     plut = struct.unpack(">16H", open(os.path.join(gendir, "sprites.plut"),
                                        "rb").read())
     size, count, start = sprite_tables(gendir)
@@ -97,6 +119,8 @@ def draw_sprites(rows, gendir, path, sx, sy):
         if not (1 <= t < len(size) and 1 <= f <= count[t]):
             continue
         n, at = size[t], start[t][f]
+        if small:
+            n, at, x, y = n // 2, at // 4, x // 2, y // 2
         for py in range(n):
             ry = y - sy + py
             if not 0 <= ry < H:

@@ -33,7 +33,7 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c spriteview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c spriteview.c anim.c) \
         $(addprefix $(HERE)/,main.c live.c host.c pace.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
         $(OUT)/softfp.o $(OUT)/norcroft_abi.o
@@ -50,6 +50,10 @@ $(GEN)/tiles.4bpp $(GEN)/tiles.plut &: $(TOOLS)/tiles4.py
 
 $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(GEN)/sprites.h &: $(TOOLS)/sprites4.py
 	python3 $(TOOLS)/sprites4.py $(REF)/images $(GEN)
+
+# The zoomed-out view's, at half the size.
+$(GEN)/tiles8.4bpp $(GEN)/sprites8.4bpp &: $(TOOLS)/small.py $(TOOLS)/render.py $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(GEN)/sprites.h
+	python3 $(TOOLS)/small.py $(GEN)
 
 # The state hash reads the generator's state by this name (platform/runner).
 $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
@@ -69,11 +73,12 @@ $(OUT)/norcroft_abi.o: $(SOFTFP)/norcroft_abi.c $(SOFTFP)/softfp.h
 	@mkdir -p $(@D)
 	armcc $(subst /wide/,/narrow/,$(CFLAGS)) -c $< -o $@
 
-$(ISO): $(OBJS) $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut
+ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp)
+$(ISO): $(OBJS) $(ART)
 	rm -rf $(DISC)
 	mkdir -p $(DISC)/m1 $(DISC)/ref/micropolis-activity/cities $(DISC)/ref/micropolis-activity/res
 	cp -a $(DK)/takeme/. $(DISC)/
-	cp $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(DISC)/m1/
+	cp $(ART) $(DISC)/m1/
 	cp $(REF)/res/stri.* $(REF)/res/snro.* $(DISC)/ref/micropolis-activity/res/
 	cp $(CITIES:%=$(REF)/cities/%.cty) $(DISC)/ref/micropolis-activity/cities/
 	armlink -o $(DISC)/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) $(OBJS) \

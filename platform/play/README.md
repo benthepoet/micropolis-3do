@@ -1,8 +1,8 @@
 # platform/play: the game on the 3DO
 
 The game's own program, begun in M3: a living city, with its animated tiles
-and moving sprites, at the original's pace. Tools, screens, saving and sound
-come in later milestones.
+and moving sprites, at the original's pace. M4 adds the zoomed-out view.
+Tools, screens, saving and sound come in later milestones.
 
 ```sh
 container/run.sh make -C platform/play          # build/play/micropolis-play.iso
@@ -13,6 +13,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | --- | --- |
 | D-pad | Scrolls. Hold A to go faster |
 | B | Moves the view to the next sprite. Hold it to follow |
+| C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The middle stays in the middle, as far as the map's edges let it |
 | X | Hides or shows the status lines |
 | P | Opens and closes the menu. The city holds while it is open |
 
@@ -52,6 +53,13 @@ and `platform/video/`.
   edge of what it can show, steps past that edge don't show.
 - **Tiles move on the display's own clock**, 10 frames a second, and
   factories get their own smoke (`platform/video/anim.c`, BUG-006).
+- **The zoomed-out view is one picture, not 1,271 tiles.** It is kept in
+  memory, only tiles that changed are put in again, and up to 4 cels show it
+  (`platform/video/zoomview.c`). Its tiles are the original's at half their
+  size, in the same colours (`tools/m1/small.py`): the original has none of
+  8x8. Power lines, a pixel wide, are kept on purpose.
+- **Zooming changes nothing in the city.** The core's editor view keeps the
+  normal view's size. An earthquake's steps are halved on the screen only.
 - **The options are the city's own**, as in the original: a city's file says
   whether its sound, automatic budget and automatic bulldozing are on.
 - **No budget screen yet.** The original opens the budget and waits for the
@@ -83,6 +91,16 @@ read from the picture. The original's own shaking isn't kept
 anywhere, so that picture takes it from the 3DO's log; the state hash covers
 the random numbers behind it.
 
+Eight more cases are of the zoomed-out view: two corners, the open map, a
+train, the monster with its fires, a tornado, an earthquake and the bolts. In
+six of them the view jumps about and zooms in and out all through the run,
+and then stands still while the animation and the bolts go on. The state and
+the calls must still be the original's.
+
+Not covered: a factory's smoke or a fire left over in the zoomed-out picture
+from another part of the map. `zoomview.c` always looks at those tiles again,
+but no case fails if it doesn't.
+
 Four more runs use the disc as the player has it: one scrolls, opens the
 menu, loads Tokyo and sends the monster; one tries the other buttons and menu
 lines; one loads all 14 places in turn; and one has two bad files.
@@ -106,6 +124,19 @@ more than 3 frames' worth late, and `docs/STUB_SPEC.md` section 6 forgets the
 rest. Tried with 16 frames, a whole round of the simulation's steps: about 37
 a second.
 
+**Zoomed out** (Opera, 2026-12-28, map and sprites, 500 pictures at a time):
+
+| What | Average | Worst | Normal view |
+| --- | --- | --- | --- |
+| Kobe, still | 14.8 ms | 17.0 | 13.4, worst 13.5 |
+| Kobe, scrolling fast | 14.2 ms | 17.4 | 13.0, worst 13.6 |
+| Deadwood, still | 12.0 ms | 12.6 | 12.3, worst 13.5 |
+| The first picture after zooming out in Kobe, when every tile is put in | 31.6 ms, once | | |
+
+The first way, looking at every tile every time, took 21.5 ms in Kobe. The two
+blanks between pictures, 33 ms, pay for all of it. One picture was late in
+each Kobe run: the first one.
+
 ## On the FZ-1
 
 M3's checklist for the owner (PORT_PLAN, "Milestones").
@@ -123,3 +154,13 @@ M3's checklist for the owner (PORT_PLAN, "Milestones").
 5. **The controller:** do the view and the menu answer at once?
 6. **The figures:** photos of the status lines after a minute at Normal in
    Deadwood, Kobe and Tokyo.
+
+M4's, for the zoomed-out view:
+
+1. **Reading it:** in Kobe and Tokyo, press C. Can you tell roads, rails,
+   power lines and the kinds of zone apart on the CRT? Any rainbows or
+   flicker on the dashed roads?
+2. **Zooming:** does C answer at once, both ways, and stay on the same spot?
+3. **Moving:** scroll zoomed out, with and without A. Is it smooth?
+4. **The figures:** a photo of the status lines after a minute zoomed out in
+   Kobe.

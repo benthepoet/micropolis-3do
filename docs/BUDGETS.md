@@ -30,13 +30,15 @@ there.
 | 3DO layer: drawing, input, storage, audio, screens, text, libraries | 100 | Estimate |
 | Stacks | 16 | Estimate. The reference used 6. |
 | Map tiles, 960 at 16x16, 4-bit | 120 | Measured |
-| Zoomed-out tiles, 960 at 8x8, 4-bit | 30 | Calculated |
+| Zoomed-out tiles, 960 at 8x8, 4-bit | 30 | Measured |
+| Zoomed-out view: its picture, and what is in it | 52 | Calculated from `platform/video/zoomview.c` |
 | Sprites, 61 pictures, 4-bit | 58 | Calculated from the original's pictures |
+| The same at half the size, for the zoomed-out view | 15 | Measured |
 | Interface art: font, tool icons, panels | 60 | Estimate |
 | Sounds | 560 | Calculated (below) |
-| **Total** | **1,218** | |
+| **Total** | **1,285** | |
 | Rounding and allocation overhead | 8 | Estimate |
-| **Spare** | **246** | |
+| **Spare** | **179** | |
 
 The harness, its traces and the test scripts aren't here, because test
 builds don't load sounds.
@@ -111,7 +113,8 @@ M9 needs an SDX2 encoder: the pinned devkit has none. It's a small script.
 
 In this order, before anything is dropped:
 
-1. Move the interface art and zoomed-out tiles to video memory: 90 KB.
+1. Move the interface art, the zoomed-out tiles and the zoomed-out view's
+   picture to video memory: 131 KB.
    Measure the drawing cost first (`docs/DRAWING.md`).
 2. Choosing-a-tool sounds at 11,025 Hz: 99 KB.
 3. `Explosion-Low`, five seconds long, at 11,025 Hz: 55 KB.

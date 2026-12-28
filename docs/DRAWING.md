@@ -67,6 +67,15 @@ missed their vertical blank.
 - **Cover the screen with cels and draw them in one `DrawCels` call**
   over a linked list, rather than many calls. Mark the cels that are
   off the map with `CCB_SKIP` and keep the list; don't rebuild it.
+- **Many small tiles: keep one picture and change what changed.** The
+  zoomed-out view has up to 1,271 tiles on the screen. They are kept in one
+  4-bit picture that wraps, shown by up to 4 cels, and a tile is put in again
+  only when it changes (`platform/video/zoomview.c`). Finding out cheaply
+  that nothing changed mattered most. Looking at every tile took 21.5 ms a
+  picture in Kobe. Comparing two map tiles at a time as one word, and knowing
+  beforehand which tiles really move, took 14.8 (Opera).
+- **The map's animation bit doesn't mean that a tile moves.** 1,194 of 1,271
+  tiles in a view of Kobe have it. Most of those have one picture only.
 - **Set `CCB_NOBLK` when a cel must draw true black.** Without it the
   cel engine writes black as "near black" (red 1 of 31), because the
   display shows a frame-buffer pixel of exactly 0 as its background
