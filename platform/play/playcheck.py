@@ -488,8 +488,14 @@ def played(_):
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 30
     presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
+    # The city map, from a running city, for 3 seconds. Then it goes on.
+    t += 620
+    for button in ("p", "down", "down", "down", "a"):
+        presses += ["--press", "%d:4:%s" % (t, button)]
+        t += 20
+    presses += ["--press", "%d:4:c" % (t + 180)]
     code, text, said = opera("played", disc("played", None),
-                             presses + ["--frames", str(t + 610)])
+                             presses + ["--frames", str(t + 600)])
     if code:
         return "FAILED played: oprun %d: %s" % (code, text)
     for shot in ("menu", "tokyo"):
@@ -502,6 +508,11 @@ def played(_):
     if not view or abs(int(view.group(1)) - (1600 - 480)) > 8:
         return "FAILED played: Left moved the view to %s" % (
             view and view.group(0))
+    held = re.findall(r"play: city map (?:made|left) .*, frame (\d+)", said)
+    if len(held) != 2 or held[0] != held[1] or held[0] == "0" or \
+            "frames in us" not in said.split("play: city map left")[1]:
+        return "FAILED played: the city map opened and closed at frames %s, " \
+            "and then: %s" % (held, said[-300:])
     rates = [(int(a), int(b), int(c)) for a, b, c in re.findall(
         r"frames in us: (\d+), of the clock: (\d+), average (\d+)", said)]
     # Real time never runs behind the clock, but for the 3 frames that may
@@ -512,7 +523,8 @@ def played(_):
     middle = sorted(r[0] for r in rates)[len(rates) // 2] if rates else 0
     if len(rates) < 5 or fast or middle > 2200000:
         return "FAILED played: pace %s" % rates
-    return "played: scrolling at full speed, the menu, Tokyo and the monster; 64 frames in %d to %d " \
+    return "played: scrolling at full speed, the menu, Tokyo, the " \
+        "monster, and the city holding under its map; 64 frames in %d to %d " \
         "ms (1,600 of the clock)" % (min(r[0] for r in rates) // 1000,
                                      max(r[0] for r in rates) // 1000)
 
@@ -549,15 +561,18 @@ def buttons(_):
     # The city map: a picture there moves the box 8 tiles, 64 pixels here, or
     # 32 zoomed out. A goes to the box, and C leaves the view as it was.
     # The box looks the same moved to a place, by way of the map's edge, as
-    # opened there.
-    for key in ("p", "up", "up", "a", "up", "far right", "left", "map-moved",
-                "a", "p", "a", "map-opened", "right", "down", "map-on", "c",
+    # opened there. "two left" is two pictures, so that the last of all is on
+    # the other of the two screens than when the map has just opened.
+    for key in ("p", "up", "up", "a", "up", "far right", "two left",
+                "map-moved", "a", "p", "a", "map-opened", "right", "down", "map-on", "c",
                 "c", "p", "a", "left", "a", "c"):
         if key.startswith("map"):
             shot(key)
             t += 10
         elif key.startswith("far"):
             press(key[4:], 40)
+        elif key.startswith("two"):
+            press(key[4:], 8)
         else:
             press(key)
     # Tokyo starts zoomed out, with the same middle.
@@ -602,7 +617,7 @@ def buttons(_):
                                                          zoomed[:16], want)
     maps = [(int(x), int(y)) for x, y in
             re.findall(r"play: city map left for (-?\d+) (-?\d+)", said)]
-    want = [(1552, 1008), (1552, 1008), (624, 444)]
+    want = [(1488, 1008), (1488, 1008), (624, 444)]
     if maps != want:
         return "FAILED buttons: the city map went to %s, want %s" % (maps,
                                                                      want)
@@ -610,6 +625,13 @@ def buttons(_):
                          for n in ("map-moved", "map-opened", "map-on"))
     if moved != opened or on == opened:
         return "FAILED buttons: the city map's box leaves a trail, or stays"
+    # Everything twice each time, once for each screen. Then only for a move:
+    # the box's 1, 3 and 2 pictures, 1 and 1, and 1, and one more after each.
+    draws = [(sum("everything" in d for d in ds), len(ds)) for ds in (
+        re.findall(r"play: city map drawn in \d+ us(?:, everything)?", p)
+        for p in said.split("play: city map made")[1:])]
+    if draws != [(2, 11), (2, 6), (2, 4)]:
+        return "FAILED buttons: the city map was drawn %s times" % draws
     # The city is paused, so only the status lines differ.
     shown, hidden, again = (open(path % n, "rb").read()
                             for n in ("shown", "hidden", "again"))

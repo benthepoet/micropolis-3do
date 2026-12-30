@@ -161,8 +161,10 @@ blanks between pictures, 33 ms, pay for the rest. One picture was late in
 each Kobe run: the first one.
 
 **The city map** (Opera, 2026-12-30): 44.7 ms to make the picture, once each
-time it opens. The first two pictures, with everything around the map, take
-15.4 ms. After that nothing is drawn unless the box moves, and then 5.9 ms.
+time it opens. Then two pictures of everything, one for each of the two
+screens, of 15.4 ms. After that nothing is drawn unless the box moves: 5.9 ms a
+picture, and one more when it stops. The menu's line shows the last opening's
+making, and the longest of each kind of picture, for the FZ-1.
 The city holds meanwhile, so none of this is taken from it.
 
 ## On the FZ-1
@@ -199,3 +201,5 @@ And for the city map (P, Up, A):
    Is the text beside it whole, and is the yellow box easy to see?
 2. **The box:** does it move at a good speed? Does A go where it was, from the
    normal view and from the zoomed-out one, and does C go back?
+3. **The figures:** move the box about, close the map, open the menu again and
+   take a photo of its City map line.

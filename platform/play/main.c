@@ -103,6 +103,7 @@ static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
 static volatile int menu_open;       /* the city holds */
 static volatile int holding;         /* and is between two frames */
+static volatile long frames_run;
 
 /* Returns 0 if too many wait already. */
 static int ask(int kind, int arg)
@@ -236,6 +237,9 @@ static struct {
 #define MAP_ASKED 1
 #define MAP_SHOWN 2
 static int map_open;
+/* us: to make its picture, and the longest drawing of everything and of what
+ * moves. The menu shows them after the first time. */
+static unsigned long map_made, map_whole, map_moved;
 
 static void menu_rows(char rows[MENU_ROWS][64], int stopped)
 {
@@ -247,6 +251,11 @@ static void menu_rows(char rows[MENU_ROWS][64], int stopped)
     sprintf(rows[M_RATE], "  Pictures: %s", rates[menu.rate].name);
     sprintf(rows[M_PAUSE], "  Pause: %s", stopped ? "yes" : "no");
     strcpy(rows[M_MAP], "  City map");
+    if (map_made != 0)
+        sprintf(rows[M_MAP], "  City map: %lu ms, %lu.%lu, then %lu.%lu",
+                map_made / 1000UL, map_whole / 1000UL,
+                map_whole % 1000UL / 100UL, map_moved / 1000UL,
+                map_moved % 1000UL / 100UL);
     strcpy(rows[M_ENTRIES], "Left, right: change. A: do. P: back");
     for (i = 0; i < M_ENTRIES; i++)
         if (i == menu.entry)
@@ -493,7 +502,9 @@ static void display(void)
     int pictures = 0, late = 0, moving = 0;
     int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
     int type = 0, followed = 0, after = 0, said = 0, tests = 0;
-    int stale = 0;                   /* screens the city map isn't right on */
+    /* Of the two screens, how many the city map isn't right on, and how many
+     * have nothing of it yet. */
+    int stale = 0, whole = 0;
     static View view, box;           /* box: the city map's */
     u32 old = 0;
 
@@ -535,6 +546,9 @@ static void display(void)
         }
         if (held && check.over >= 2)
             menu_open = 1;
+        /* Nothing holds a city that broke down, and its status says why. */
+        if (broken != NULL && map_open != MAP_SHOWN)
+            map_open = menu_open = 0;
         if (held && check.over == 3 && !map_open) {
             wander(&view, &now, 0, 0);
             map_open = MAP_ASKED;
@@ -542,9 +556,11 @@ static void display(void)
         if (map_open == MAP_ASKED && holding) {
             t = now_us(timer);
             cm_read(live_map());
-            kprintf("play: city map made in %lu us\n", now_us(timer) - t);
+            map_made = now_us(timer) - t;
+            kprintf("play: city map made in %lu us, frame %ld\n", map_made,
+                    frames_run);
             box = view;
-            stale = 4;
+            stale = whole = 2;
             map_open = MAP_SHOWN;
             pressed = 0;
         }
@@ -554,24 +570,31 @@ static void display(void)
             if (pressed & (ControlA | ControlC)) {
                 if (pressed & ControlA)
                     view = box;
-                kprintf("play: city map left for %d %d\n", view.sx, view.sy);
+                kprintf("play: city map left for %d %d", view.sx, view.sy);
+                kprintf(", frame %ld\n", frames_run);
                 map_open = menu_open = 0;
                 since = woke = now_us(timer);
                 continue;
             }
             map_keys(buttons, &box);
-            if ((box.sx != bx || box.sy != by) && stale < 2)
+            if (box.sx != bx || box.sy != by)
                 stale = 2;
             /* Both screens get everything once, and then what moves. */
             if (stale > 0) {
+                unsigned long *longest = whole ? &map_whole : &map_moved;
+
                 t = now_us(timer);
-                draw_map(bm, &box, stale > 2);
+                draw_map(bm, &box, whole > 0);
                 t = now_us(timer) - t;
                 DisplayScreen(sc.sc_Screens[cur], 0);
                 cur = !cur;
-                if (stale == 4 || stale == 2)
-                    kprintf("play: city map drawn in %lu us\n", t);
+                if (t > *longest)
+                    *longest = t;
+                kprintf("play: city map drawn in %lu us%s\n", t,
+                        whole ? ", everything" : "");
                 stale--;
+                if (whole > 0)
+                    whole--;
             } else if (checking && !said) {
                 said = 1;
                 kprintf("play: held\n");
@@ -912,6 +935,7 @@ int main(int argc, char **argv)
         if (length < 0)
             GameFatal("no frame is due");
         done++;
+        frames_run = done;
         publish();
         pace_ran(&pace, length);
         /* The clock is read once a frame: a reading takes a while. */
