@@ -548,13 +548,16 @@ def buttons(_):
         press("x", after=80)
     # The city map: a picture there moves the box 8 tiles, 64 pixels here, or
     # 32 zoomed out. A goes to the box, and C leaves the view as it was.
-    # The box looks the same moved to a place as opened there.
-    for key in ("p", "up", "up", "a", "up", "left", "map-moved", "a",
-                "p", "a", "map-opened", "right", "down", "map-on", "c",
-                "c", "p", "a", "right", "a", "c"):
+    # The box looks the same moved to a place, by way of the map's edge, as
+    # opened there.
+    for key in ("p", "up", "up", "a", "up", "far right", "left", "map-moved",
+                "a", "p", "a", "map-opened", "right", "down", "map-on", "c",
+                "c", "p", "a", "left", "a", "c"):
         if key.startswith("map"):
             shot(key)
             t += 10
+        elif key.startswith("far"):
+            press(key[4:], 40)
         else:
             press(key)
     # Tokyo starts zoomed out, with the same middle.
@@ -591,7 +594,7 @@ def buttons(_):
     want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
             (1520, 1056), (1520, 1072), (1536, 1072),
             (656, 476), (1536, 1072), (656, 476), (640, 476), (1440, 1072),
-            (608, 444), (1440, 1008), (640, 444), (320, 280)]
+            (656, 444), (1408, 1008), (624, 444), (320, 280)]
     if views[:16] != want or \
             zoomed[:16] != [False] * 7 + [True, False, True, True, False,
                                           True, False, True, True]:
@@ -599,7 +602,7 @@ def buttons(_):
                                                          zoomed[:16], want)
     maps = [(int(x), int(y)) for x, y in
             re.findall(r"play: city map left for (-?\d+) (-?\d+)", said)]
-    want = [(1376, 1008), (1376, 1008), (640, 444)]
+    want = [(1552, 1008), (1552, 1008), (624, 444)]
     if maps != want:
         return "FAILED buttons: the city map went to %s, want %s" % (maps,
                                                                      want)
