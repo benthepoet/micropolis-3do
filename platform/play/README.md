@@ -78,7 +78,8 @@ and `platform/video/`.
   as plain colours (power). The others tint areas of 2x2 or 8x8 tiles, traffic
   over the roads alone. A tint is an even mix, where the original has dots
   (`docs/INTERFACE.md`), and is drawn with a palette already mixed. The views
-  show sprites, animation and bolts as always, but no bolts on the power map.
+  show sprites, animation and bolts as always. On the power map a building's
+  colour says whether it has power, in place of the bolt.
   The areas are read for every picture, so they change as the simulation
   finishes them.
 - **Zooming changes nothing in the city.** The core's editor view keeps the
@@ -129,9 +130,9 @@ picture to the next could be out of date. Over 6,000 pictures a random map
 changes, scrolls, animates and blinks, with many fires and factories. Every
 pixel must be what looking up each tile afresh gives.
 
-Five cases are of the overlays. Three show all 14 in turn, on each of the
-views and on the city map, and then none again, 15 pictures each. In the
-zoomed-out ones they change all through the run as well. The rules, limits and
+Seven cases are of the overlays. Five show all 14 in turn, on each of the
+views, past two corners of the map and on the city map, and then none again, 15
+pictures each. In the zoomed-out ones they change all through the run as well. The rules, limits and
 colours to compare with are read from the original's source
 (`tools/m1/overlays.py`). `overlaytest.c` compares every map value and every
 area value with them on the PC, since no city has them all.
@@ -195,12 +196,22 @@ time, average and worst):
 | Overlay | Normal view | Zoomed out |
 | --- | --- | --- |
 | None | 13.3, 13.5 ms | 15.4, 16.6 ms |
+| Residential | 16.8, 16.9 | 12.8, 13.5 |
+| Commercial | 16.8, 16.9 | 12.8, 13.5 |
+| Industrial | 16.6, 16.7 | 15.6, 16.8 |
 | Power grid | 16.8, 17.0 | 12.7, 13.2 |
+| Transportation | 16.8, 16.9 | 12.8, 13.5 |
 | Population density | 14.7, 14.9 | 20.7, 21.7 |
 | Rate of growth | 15.0, 15.6 | 20.0, 21.0 |
 | Traffic density | 16.9, 17.2 | 15.2, 16.6 |
 | Pollution | 14.7, 14.9 | 19.5, 20.5 |
+| Crime | 14.8, 14.9 | 19.5, 20.2 |
+| Land value | 14.8, 14.9 | 18.6, 19.6 |
+| Fire coverage | 15.0, 15.1 | 18.7, 19.6 |
+| Police coverage | 15.0, 15.1 | 18.7, 19.6 |
 | Pollution, scrolling fast | 14.7, 15.2 | 18.6, 21.5 |
+| Traffic, in the map's bottom right corner | 15.3, 16.0 | 14.0, 14.5 |
+| Pollution, there | 13.9, 14.3 | 17.4, 18.2 |
 | No two areas side by side alike, scrolling fast (a changed copy: an upper limit, not seen in play) | 16.1, 16.4 | 25.5, 28.8 |
 
 Without one, both are as before, within 0.3 ms. The two blanks between

@@ -62,7 +62,8 @@ the drawing time.
 
 **The special maps** are the original's, 14 of its 15, with its titles
 (spelling included). Left out is the last, the dynamic filter, which needs a
-panel of sliders. On the city map L and R change the map. A goes to the box
+panel of sliders and which the original's own menu leaves out too
+(`res/wmap.tcl`). On the city map L and R change the map. A goes to the box
 and keeps the map as an overlay on both views, and C changes nothing. The
 picture is 4 pixels lower than in the approved design, to make room for the
 title, and the key to the colours is beside it. The original has a key too,

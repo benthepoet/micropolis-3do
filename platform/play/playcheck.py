@@ -112,6 +112,9 @@ CASES = [
     ("happisle-out-overlays", "happisle.cty", 4, 1700, 0, [], (405, 403)),
     ("kobe-map-overlays", "kobe.cty", 7, 333, 6, [], (400, 500)),
     ("happisle-growth", "happisle.cty", 4, 1700, 0, [], (1245, 421)),
+    # Past two corners of the map (EDGES).
+    ("tokyo-first-overlays", 5, 3, 200, 2, MONSTER, (-16, -16)),
+    ("tokyo-last-overlays", 5, 3, 200, 2, MONSTER, (1616, 1376)),
     ("deadwood-out-power", "deadwood.cty", 1, 640, 3, [], (656, 211)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
@@ -123,9 +126,13 @@ ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
 RULES = overlays.Rules(REF)
 KINDS = len(overlays.NAMES)
 OVERLAY = {"tokyo-overlays": KINDS, "happisle-out-overlays": KINDS,
-           "kobe-map-overlays": KINDS,
+           "kobe-map-overlays": KINDS, "tokyo-first-overlays": KINDS,
+           "tokyo-last-overlays": KINDS,
            "happisle-growth": overlays.NAMES.index("growth"),
            "deadwood-out-power": overlays.NAMES.index("power")}
+# What has nothing to show in a corner. The other corner has it.
+EDGES = {"tokyo-first-overlays": ["land"],
+         "tokyo-last-overlays": ["growth", "fire", "police"]}
 TOUR = 120                          # main.c's: blanks for each in turn
 
 # Centre tiles, and whether each has power, that must be in the picture.
@@ -506,19 +513,21 @@ def overlay_error(name, d, over, vx, vy, tile):
     places = [(x, y) for x in range(120) for y in range(100)
               if over == MAP or (vx <= x * tile <= vx + 320 - tile and
                                  vy <= y * tile <= vy + 240 - tile)]
-    seen = set()
+    seen, plain = set(), []
     for kind in (range(1, KINDS) if OVERLAY[name] == KINDS else
                  [OVERLAY[name]]):
         shown = [RULES.tile(kind, raw(d, *p)) for p in places]
         tints = {RULES.tint_at(kind, d, *p) for p in places} - {None}
         if shown.count(None) == len(shown) and not tints:
-            return "%s changes nothing here" % overlays.NAMES[kind]
-        if kind == overlays.NAMES.index("power") and len(
+            plain.append(overlays.NAMES[kind])
+        elif kind == overlays.NAMES.index("power") and len(
                 {s for s in shown if isinstance(s, tuple)}) < 2:
             return "the power map has only one colour here"
         seen |= tints
-    # The four values' tints, or three of the four changes'.
-    if len(seen) < {KINDS: 4, overlays.NAMES.index("growth"): 3}.get(
+    if plain != EDGES.get(name, []):
+        return "nothing changes here with: %s" % ", ".join(plain)
+    # The four values' tints, or three of either in a corner or of the changes'.
+    if len(seen) < {KINDS: 3 if name in EDGES else 4, overlays.NAMES.index("growth"): 3}.get(
             OVERLAY[name], 0):
         return "only %d tints" % len(seen)
     return None
