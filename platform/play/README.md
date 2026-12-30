@@ -86,10 +86,10 @@ and `platform/video/`.
   of the tile, as a player with a mouse would. In the map's first row the tip
   can't get there, and the core has the line 3 pixels lower than it is shown.
 - **The chalk's lines** go over the map and its sprites, in both views, and on
-  the city map. They are the original's 3 pixels wide, or 2 zoomed out. The
+  the city map. They are the original's 3 pixels wide, or 2 zoomed out. A slant's rows and a dot
+  are as an X server draws them; the ends of lines are a pixel longer and square. The
   eraser takes a whole line, as the original's does.
-  A dot isn't where it should be on the city map, or not there at all, as in the
-  original (BUG-028).
+  A dot isn't on the city map, as in the original (BUG-028).
 - **Not there yet** (M7): the query answers nothing, and no message says why a
   tool wouldn't work.
 - **The display only reads the core.** The bolts on unpowered buildings
@@ -340,8 +340,8 @@ original has no more than a few), the worst picture takes 27.4 ms, zoomed out in
 Kobe with pollution and the HUD. None was late.
 
 **The chalk** costs a picture nothing while there is none. A grid of lines 4
-tiles apart over the whole map takes 3.4 to 3.7 ms a picture, and 4.2 to 4.8
-zoomed out, where the worst picture, Kobe's corner with pollution, took 26 ms.
+tiles apart over the whole map takes 3.4 to 3.7 ms a picture, and 4.0 to 4.9
+zoomed out, where the worst picture, Kobe's corner with pollution, took 27 ms.
 That comes out of the 33 ms that a picture has, and so out of the city's time.
 
 A step at a slant is a cel of its own, so slants cost more: a screen with every
@@ -349,7 +349,8 @@ step there can be, both ways, takes 40 to 70 ms more. Nothing pays for that:
 pictures are late, and the city runs slower, until the lines are erased or out of
 the screen. It takes over a thousand steps of the cursor to draw, so it was
 left. There is room for 800 cels a picture, and for 2,048 strokes on the map.
-Lines past that are kept, but aren't drawn in the views.
+Lines past that are kept, but aren't drawn in the views,
+and each step then takes the city about 10 ms.
 
 The city adds each step of a line in 0.15 ms, and 1 ms when it is the first line.
 When the eraser takes a line, the rest are listed anew: 10 ms, once.

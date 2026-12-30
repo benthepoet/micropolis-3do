@@ -230,6 +230,8 @@ follow_chalk(int kind)
             read_chalk();
         return;
     }
+    if (last == NULL)                /* a drag without a press */
+        return;
     x1 = last->last_x >> 4;
     y1 = last->last_y >> 4;
     if (kind == LIVE_DOWN) {

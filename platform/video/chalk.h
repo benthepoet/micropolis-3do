@@ -28,7 +28,9 @@
 #define CK_STEPS(s) ((int)((s) & 255))
 
 /* More strokes than this aren't in the views, only on the city map. */
+#ifndef CK_STROKES                   /* a test has fewer */
 #define CK_STROKES 2048
+#endif
 
 /* The display can interrupt the city anywhere, so a stroke is written before
  * it is counted. */

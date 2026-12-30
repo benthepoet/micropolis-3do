@@ -124,6 +124,12 @@ $(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
 	gcc $(PCFLAGS) -msse2 -mfpmath=sse -Wno-maybe-uninitialized $(PCEXTRA) -c $< -o $@
 $(OUT)/inputtest: $(INPUT_OBJS)
 	gcc -m32 $^ -o $@
+# The same with room for 4 strokes of chalk.
+FEW := live.c inputtest.c
+$(OUT)/inputtest-few: $(INPUT_OBJS) $(addprefix $(HERE)/,$(FEW))
+	gcc $(PCFLAGS) -msse2 -mfpmath=sse -DCK_STROKES=4 $(addprefix $(HERE)/,$(FEW)) \
+	  $(UP)/platform/video/chalk.c \
+	  $(filter-out %/live.o %/inputtest.o %/chalk.o,$(INPUT_OBJS)) -o $@
 
 # Both views against looking up every tile afresh.
 $(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c $(HDRS)
@@ -146,7 +152,7 @@ $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/p
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest
 	$(OUT)/pacetest
 	$(OUT)/cursortest
 	$(OUT)/zoomtest

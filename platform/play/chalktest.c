@@ -99,21 +99,28 @@ expect(int sx, int sy, int tile)
             if (c & CK_DOWN)
                 fill(px, py, thick, tile + thick);
             for (i = 0; i < tile + thick; i++) {
+                /* An X server gives a row 5 pixels, 2 on each side of the
+                   middle. Zoomed out they are 3. */
                 if (c & CK_RIGHT_DOWN)
-                    fill(px - 1 + i, py + i, thick + 1, 1);
+                    fill(px - (tile == 8 ? 1 : 2) + i, py + i,
+                         tile == 8 ? 3 : 5, 1);
                 if (c & CK_LEFT_DOWN)
-                    fill(px + thick - 2 - i, py + i, thick + 1, 1);
+                    fill(px - i, py + i, tile == 8 ? 3 : 5, 1);
             }
-            if (c & CK_DOT) {
-                int r = tile == 8 ? 2 : 3, mx = px + (tile == 16);
-                int my = py + (tile == 16);
+            if ((c & CK_DOT) && tile == 8) {
+                fill(px - 1, py, 4, 2);
+                fill(px, py - 1, 2, 4);
+            } else if (c & CK_DOT) {
+                /* From an X server: XFillArc, 6 by 6. */
+                static const char *const rows[6] = {
+                    "...#..", ".#####", ".#####", "######", ".#####", ".#####"
+                };
+                int j;
 
-                if (tile == 8) {
-                    mx++;
-                    my++;
-                }
-                fill(mx - r, my - r + 1, 2 * r, 2 * r - 2);
-                fill(mx - r + 1, my - r, 2 * r - 2, 2 * r);
+                for (j = 0; j < 6; j++)
+                    for (i = 0; i < 6; i++)
+                        if (rows[j][i] == '#')
+                            fill(px - 2 + i, py - 2 + j, 1, 1);
             }
         }
 }

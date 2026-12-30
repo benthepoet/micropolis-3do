@@ -210,7 +210,9 @@ def play(name, head, presses):
     place = {"generate": 0, "city": start[1]}[start[0]]
     path = "%s/%s.txt" % (OUT, name)
     presses.write(path)
-    return run(["build/play/inputtest", str(places().index(place)),
+    # Some of the random runs have room for 4 strokes of chalk only.
+    few = "-few" if re.match(r"random-\d*[37]$", name) else ""
+    return run(["build/play/inputtest" + few, str(places().index(place)),
                 head["seed"][0], head["frames"][0], head["every"][0], path])
 
 

@@ -4,7 +4,8 @@
  *
  * The original draws lines 3 pixels wide in white (w_editor.c,
  * DrawTheOverlay). Here a line reaches a pixel past its last points, so that
- * two that meet leave no gap. Zoomed out they are 2 pixels wide.
+ * two that meet leave no gap. A slant has 5 pixels in a row, and a dot has the
+ * shape, that an X server gives them. Zoomed out they are 2 pixels wide.
  *
  * Steps in a row, across or down, are one stretched pixel (bars.h). A step at
  * a slant is a small stencil, drawn pixel for pixel.
@@ -24,10 +25,16 @@
                      CCB_LDPRS | CCB_LDPPMP | CCB_LDPLUT | CCB_CCBPRE | \
                      CCB_YOXY | CCB_ACW | CCB_ACCW | CCB_ACE | CCB_USEAV | \
                      CCB_NOBLK)
-/* A step at a slant: rows of two words. By zoom, and 1 for left and down. */
+/* A step at a slant: rows of two words. By zoom, and 1 for left and down. It
+ * begins before the line's first pixel by the last number. */
 #define ROWS 19
 static u32 slants[2][2][ROWS * 2];
-static const int rows_of[2] = { 19, 10 }, wide[2] = { 22, 12 };
+static const int rows_of[2] = { 19, 10 }, wide[2] = { 23, 12 }, before[2] = { 2, 1 };
+/* A dot, as X fills a circle of 6 pixels. */
+static u32 round_dot[6 * 2] = {
+    0x10000000UL, 0, 0x7C000000UL, 0, 0x7C000000UL, 0, 0xFC000000UL, 0,
+    0x7C000000UL, 0, 0x7C000000UL, 0
+};
 
 static u32 white[2][2] = { { (u32)WHITE << 16, 0 } };
 static u32 inks[2][1];               /* see-through, and the white */
@@ -48,8 +55,7 @@ Err ck_init(void)
     inks[1][0] = white[1][0] >> 16;
     for (zoom = 0; zoom < 2; zoom++)
         for (i = 0; i < rows_of[zoom]; i++) {
-            /* 4 pixels in a row are 3 across the line, and 3 are 2. */
-            u32 bits = zoom ? 0xE0000000UL : 0xF0000000UL;
+            u32 bits = zoom ? 0xE0000000UL : 0xF8000000UL;
 
             slants[zoom][0][i * 2] = bits >> i;
             slants[zoom][1][i * 2] = bits >> (rows_of[zoom] - 1 - i);
@@ -84,10 +90,9 @@ static void box(int x, int y, int w, int h)
     }
 }
 
-static void slant(int x, int y, int zoom, int left)
+static void stencil(int x, int y, const u32 *from, int w, int h)
 {
-    const u32 *from = slants[zoom][left];
-    int h = rows_of[zoom], w = wide[zoom], rows, dark;
+    int rows, dark;
 
     for (; h > 0; h -= rows, y += rows, from += rows * 2) {
         CCB *c = next_cel();
@@ -141,15 +146,11 @@ CCB *ck_cels(CCB *list, const Chalk *chalk, int sx, int sy, int tile)
         else if (kind == CK_DOWN)
             box(x, y, thick, (n << shift) + thick);
         else if (kind == CK_DOT) {
-            /* 6 pixels wide and round, from 3 before the middle as the
-               original's, or 4. */
             if (zoom) {
                 box(x - 1, y, 4, 2);
                 box(x, y - 1, 2, 4);
-            } else {
-                box(x - 2, y - 1, 6, 4);
-                box(x - 1, y - 2, 4, 6);
-            }
+            } else
+                stencil(x - 2, y - 2, round_dot, 6, 6);
         } else {
             /* Only the steps in the screen's rows. */
             first = y + tile + 4 <= 0 ? -(y + 4) >> shift : 0;
@@ -158,11 +159,13 @@ CCB *ck_cels(CCB *list, const Chalk *chalk, int sx, int sy, int tile)
                 last = n - 1;
             for (; first <= last; first++) {
                 int down = first << shift;
-                int left = kind == CK_RIGHT_DOWN ? x - 1 + down :
-                         x - tile - 1 - down;
+                int left = (kind == CK_RIGHT_DOWN ? x + down :
+                            x - tile - down) - before[zoom];
 
                 if (left < MV_SCREEN_W && left + wide[zoom] > 0)
-                    slant(left, y + down, zoom, kind == CK_LEFT_DOWN);
+                    stencil(left, y + down,
+                            slants[zoom][kind == CK_LEFT_DOWN], wide[zoom],
+                            rows_of[zoom]);
             }
         }
     }

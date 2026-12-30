@@ -406,17 +406,15 @@ def chalk_pixels(lines, tile):
     for line in lines:
         if len(line) == 1 and tile > 2:
             # A round dot of 6 pixels, or 4.
-            # As the original's circle, from 3 pixels before the middle.
-            r = tile // 8 + 1
             cx, cy = (v * tile + tile // 2 for v in line[0])
-            out |= {(cx + x, cy + y) for x in range(-r, r)
-                    for y in range(-r, r)
-                    if not (x in (-r, r - 1) and y in (-r, r - 1))}
+            # 6 by 6 as an X server fills it (XFillArc), or a smaller one.
+            rows = ("...#..", ".#####", ".#####", "######", ".#####",
+                    ".#####") if tile == 16 else (".##.", "####", "####", ".##.")
+            r = len(rows) // 2
+            out |= {(cx - r + x, cy - r + y) for y, row in enumerate(rows)
+                    for x, c in enumerate(row) if c == "#"}
         elif len(line) == 1:
-            # The original forgets to make its place smaller (BUG-028).
-            x, y = ((v * 16 + 7) * 2 // 3 for v in line[0])
-            if x < 240 and y < 200:
-                out.add((x, y))
+            pass                     # 1 by 1, which X leaves empty (BUG-028)
         for a, b in zip(line, line[1:]):
             (x0, y0), (x1, y1) = sorted((a, b), key=lambda p: p[::-1])
             dx, dy = x1 - x0, y1 - y0
@@ -428,9 +426,11 @@ def chalk_pixels(lines, tile):
             x0, y0 = x0 + tile // 2 - 1, y0 + tile // 2 - 1
             wide = 3 if tile == 16 else 2
             if dx and dy:
-                first = -1 if dx > 0 else 1 if tile == 16 else 0
+                # An X server gives a slant of 3 pixels 5 in a row.
+                first = 0 if dx < 0 else -2 if tile == 16 else -1
                 out |= {(x0 + first + dx * i + j, y0 + i)
-                        for i in range(tile + wide) for j in range(wide + 1)}
+                        for i in range(tile + wide)
+                        for j in range(5 if tile == 16 else 3)}
             else:
                 out |= {(x0 + i, y0 + j)
                         for i in range(dx * tile + wide)

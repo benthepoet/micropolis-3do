@@ -82,14 +82,15 @@ check_chalk(void)
         int kind = CK_KIND(s), x = CK_X(s), y = CK_Y(s);
 
         for (k = 0; k < CK_STEPS(s) + (kind == CK_DOT); k++) {
-            if (got[x][y] & kind)
-                GameFatal("chalk: a step is in two strokes");
+            if (got[x][y] & kind || !(want[x][y] & kind))
+                GameFatal("chalk: a step is in two strokes, or in no line");
             got[x][y] |= kind;
             x += kind == CK_LEFT_DOWN ? -1 : kind != CK_DOWN;
             y += kind != CK_RIGHT;
         }
     }
-    if (memcmp(want, got, sizeof want) != 0)
+    /* With a full list some are missing. */
+    if (c->nstrokes < CK_STROKES && memcmp(want, got, sizeof want) != 0)
         GameFatal("chalk: not the strokes of its lines");
 }
 
