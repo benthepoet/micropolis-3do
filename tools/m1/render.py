@@ -33,6 +33,8 @@ WORLD_X, WORLD_Y = 120, 100
 LOMASK, TILE_COUNT = 1023, 960
 MAP_OFFSET = 3120          # bytes of history before the map in a .cty file
 MARGIN = 16                # the view may scroll this far past each edge
+# With the HUD, the map comes out from behind its bars (platform/video/bars.h).
+PAST_TOP, PAST_BOTTOM = 36, 32
 
 
 def load_map(path):
@@ -54,7 +56,7 @@ def render(gendir, city, sx, sy):
                                        "rb").read())
     cmap = load_map(city)
     if not (-MARGIN <= sx <= WORLD_X * 16 - W + MARGIN
-            and -MARGIN <= sy <= WORLD_Y * 16 - H + MARGIN):
+            and -PAST_TOP <= sy <= WORLD_Y * 16 - H + PAST_BOTTOM):
         sys.exit("scroll position out of range")
     out = []
     for py in range(H):
@@ -79,7 +81,7 @@ def render_small(gendir, city, sx, sy):
                                        "rb").read())
     cmap = load_map(city)
     if not (-MARGIN <= sx <= WORLD_X * 8 - W + MARGIN
-            and -MARGIN <= sy <= WORLD_Y * 8 - H + MARGIN):
+            and -PAST_TOP <= sy <= WORLD_Y * 8 - H + PAST_BOTTOM):
         sys.exit("scroll position out of range")
     out = [[0] * W for _ in range(H)]
     for py in range(H):

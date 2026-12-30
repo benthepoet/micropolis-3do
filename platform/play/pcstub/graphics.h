@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Just enough of the 3DO's drawing calls for zoomtest.c to run zoomview.c on
+/* Just enough of the 3DO's drawing calls for zoomtest.c to run the views on
  * the PC. Written for that test: not the SDK's headers. The cel's fields and
  * where they are in its two PRE words are the hardware's. */
 #ifndef PCSTUB_GRAPHICS_H
@@ -31,7 +31,7 @@ typedef struct Rect {
     int rect_XLeft, rect_YTop, rect_XRight, rect_YBottom;
 } Rect;
 
-/* The test looks at the last two only. */
+/* The test looks at the last three only. */
 #define CCB_NPABS 0
 #define CCB_SPABS 0
 #define CCB_PPABS 0
@@ -48,8 +48,11 @@ typedef struct Rect {
 #define CCB_NOBLK 0
 #define CCB_LDPLUT 1
 #define CCB_LAST 2
+#define CCB_SKIP 4
 
 #define PRE0_BPP_4 3
+#define PRE0_BPP_16 6
+#define PRE0_LINEAR 16
 #define PRE0_VCNT_SHIFT 6
 #define PRE0_VCNT_PREFETCH 1
 #define PRE1_TLLSB_PDC0 0x1000

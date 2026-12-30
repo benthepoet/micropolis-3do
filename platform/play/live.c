@@ -238,6 +238,16 @@ live_areas(OvData *to)
     to->police = PoliceMapEffect[0];
 }
 
+/* As the original's drawValve and SetDemand (w_update.c). */
+static int
+gauge(int valve)
+{
+    int v = valve < 0 ? -valve : valve;
+
+    v = (v > 1500 ? 1500 : v) / 100;
+    return valve < 0 ? -v : v;
+}
+
 void
 live_show(LiveShown *to)
 {
@@ -251,6 +261,10 @@ live_show(LiveShown *to)
     to->stopped = live_stopped();
     to->lost = game_lost;
     to->tool = editor_view->tool_state;
+    to->tax = CityTax;
+    to->demand[0] = gauge(RValve);
+    to->demand[1] = gauge(CValve);
+    to->demand[2] = gauge(IValve);
     to->bolts = flagBlink <= 0;
     to->shake_x = editor_shake_x;
     to->shake_y = editor_shake_y;

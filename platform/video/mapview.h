@@ -49,8 +49,9 @@ void mv_follow(CCB *more);
 
 /* Draws the view of map (Map[x][y] at map[x * MV_WORLD_Y + y]) whose top
    left corner is map pixel (sx, sy) into bitmap. sx and sy may be in
-   MV_MIN_SX..MV_MAX_SX and MV_MIN_SY..MV_MAX_SY; outside the map the
-   screen is black. */
+   MV_MIN_SX..MV_MAX_SX and MV_MIN_SY..MV_MAX_SY, or as far past the map's top
+   and bottom as the HUD's bars reach (bars.h); outside the map the screen is
+   black. */
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy);
 
 #endif

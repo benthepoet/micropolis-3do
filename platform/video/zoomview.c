@@ -27,6 +27,7 @@
 #include "zoomview.h"
 #include "anim.h"
 #include "overlay.h"
+#include "bars.h"
 
 #include "blockfile.h"
 #include "graphics.h"
@@ -49,7 +50,9 @@
 
 static const u32 *tiles;             /* 8 words each */
 static u32 *plut;                    /* 16 colours */
-static u32 mixed[OV_TINTS][8];       /* it, tinted. The first isn't */
+/* It, tinted, and the same behind one of the HUD's bars (bars.h). The first
+ * isn't tinted. */
+static u32 mixed[2][OV_TINTS][8];
 static u32 solids[OV_SOLIDS][8];
 static u32 *picture;                 /* ROWS * ROW_WORDS */
 /* What is at each place in it, for two tiles, one above the other. */
@@ -59,10 +62,12 @@ typedef struct Pair {
     int tile[2];                     /* the tiles they show */
 } Pair;
 static Pair pairs[COLS][ROWS / 2];
-/* 4 without tints. With them: 41 by 31 tiles are up to 21 by 16 areas, and
- * the wrap can cut a run of each row in two. */
-#define PARTS (22 * 16)
+/* Up to 12 without tints. With them: 41 by 31 tiles are up to 21 by 16 areas,
+ * the wrap can cut a run of each row in two, and each bar's edge a row. */
+#define PARTS (22 * 18)
 static CCB parts[PARTS];
+static int nparts;
+static const u32 *loaded;            /* the last part's palette */
 static int overlaid;                 /* the kind of overlay in the picture */
 
 /* What each tile number needs. Most tiles of a built-up city have the map's
@@ -86,7 +91,10 @@ Err zv_init(const Anim *a, const char **what)
     plut = (u32 *)LoadFile("m1/tiles.plut", &size, MEMTYPE_CEL);
     if (plut == NULL || size != 32 || !ov_solid_tiles(plut, solids[0], 8))
         return -1;
-    ov_palettes(plut, mixed);
+    ov_palettes(plut, mixed[0]);
+    for (i = 0; i < OV_TINTS; i++)
+        for (j = 0; j < 8; j++)
+            mixed[1][i][j] = BARS_DARK(mixed[0][i][j]);
     *what = "memory for the zoomed-out view";
     picture = (u32 *)AllocMem((s32)ROWS * ROW_WORDS * 4, MEMTYPE_CEL);
     if (picture == NULL)
@@ -233,34 +241,45 @@ static void update(const unsigned short *map, const Anim *a, int frame,
     }
 }
 
-/* Part n of the picture: nx by ny tiles from its (px, py), to (x, y) on the
- * screen. */
-static void part(int n, int px, int py, int nx, int ny, int x, int y)
+/* A part of the picture: nx tiles by h pixel rows, from tile px of pixel row
+ * py, to (x, y) on the screen. In pieces, if a bar's edge crosses it. The first
+ * of a palette loads it for the next (docs/DRAWING.md). */
+static void part(int px, int py, int nx, int h, int x, int y, int tint)
 {
-    CCB *c = &parts[n];
+    int rows, dark;
 
-    c->ccb_SourcePtr = (CelData *)(picture + py * ROW_WORDS + px);
-    c->ccb_XPos = (Coord)(x * 65536L);
-    c->ccb_YPos = (Coord)(y * 65536L);
-    c->ccb_PRE0 = PRE0_BPP_4 |
-                  ((ny * 8 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
-    c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
-                  ((COLS - PRE1_WOFFSET_PREFETCH) << PRE1_WOFFSET8_SHIFT) |
-                  ((nx * 8 - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
-    c->ccb_Width = nx * 8;
-    c->ccb_Height = ny * 8;
-    if (n > 0)
-        parts[n - 1].ccb_NextPtr = c;
+    for (; h > 0; h -= rows, py += rows, y += rows) {
+        CCB *c = &parts[nparts++];
+        const u32 *colours;
+
+        rows = bars_cut(y, h, &dark);
+        colours = mixed[dark][tint];
+        c->ccb_Flags = PART_FLAGS | (colours != loaded ? CCB_LDPLUT : 0);
+        c->ccb_PLUTPtr = (void *)colours;
+        loaded = colours;
+        c->ccb_SourcePtr = (CelData *)(picture + py * COLS + px);
+        c->ccb_XPos = (Coord)(x * 65536L);
+        c->ccb_YPos = (Coord)(y * 65536L);
+        c->ccb_PRE0 = PRE0_BPP_4 |
+                      ((rows - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
+        c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
+                      ((COLS - PRE1_WOFFSET_PREFETCH) << PRE1_WOFFSET8_SHIFT) |
+                      ((nx * 8 - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
+        c->ccb_Width = nx * 8;
+        c->ccb_Height = rows;
+        if (nparts > 1)
+            c[-1].ccb_NextPtr = c;
+    }
 }
 
 void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
              int frame, int bolts, Overlay *o, CCB *more, int sx, int sy)
 {
-    /* The tiles in view that are on the map. sx and sy are at least -16, so
-       these divide non-negative values. */
+    /* The tiles in view that are on the map. */
     int x0 = sx < 0 ? 0 : sx / 8, y0 = sy < 0 ? 0 : sy / 8;
     int x1 = (sx + MV_SCREEN_W + 7) / 8, y1 = (sy + MV_SCREEN_H + 7) / 8;
-    int x, y, nx, ny, n = 0;
+    int x, y, nx, ny;
+    CCB *first = parts, *end;
 
     if (x1 > MV_WORLD_X)
         x1 = MV_WORLD_X;
@@ -288,6 +307,8 @@ void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
     update(map, a, frame & (ANIM_FRAMES - 1), bolts,
            o != NULL && o->filters ? o : NULL, x0, y0, x1, y1);
 
+    nparts = 0;
+    loaded = NULL;
     if (o == NULL || !o->colours) {
         for (y = y0; y < y1; y += ny) {
             ny = ROWS - y % ROWS;
@@ -297,16 +318,11 @@ void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
                 nx = COLS - x % COLS;
                 if (nx > x1 - x)
                     nx = x1 - x;
-                part(n, x % COLS, y % ROWS, nx, ny, x * 8 - sx, y * 8 - sy);
-                /* The first loads the palette for all (docs/DRAWING.md). */
-                parts[n].ccb_Flags = PART_FLAGS | (n == 0 ? CCB_LDPLUT : 0);
-                parts[n].ccb_PLUTPtr = plut;
-                n++;
+                part(x % COLS, y % ROWS * 8, nx, ny * 8, x * 8 - sx,
+                     y * 8 - sy, 0);
             }
         }
     } else {
-        int last = -1;
-
         /* A cel for each run of areas of one tint. A run ends where the
            picture wraps, too. */
         ov_look(o, x0, y0, x1, y1);
@@ -323,20 +339,22 @@ void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
                     nx += 2;
                 if (nx > most)
                     nx = most;
-                part(n, px, y % ROWS, nx, ny, x * 8 - sx, y * 8 - sy);
-                parts[n].ccb_Flags = PART_FLAGS |
-                                     (tint != last ? CCB_LDPLUT : 0);
-                parts[n].ccb_PLUTPtr = mixed[tint];
-                last = tint;
+                part(px, y % ROWS * 8, nx, ny * 8, x * 8 - sx, y * 8 - sy,
+                     tint);
                 px += nx;
                 if (px == COLS)
                     px = 0;
-                n++;
             }
         }
     }
-    parts[n - 1].ccb_NextPtr = more;
+    end = &parts[nparts - 1];
+    end->ccb_NextPtr = more;
     if (more == NULL)
-        parts[n - 1].ccb_Flags |= CCB_LAST;
-    DrawCels(bitmap, &parts[0]);
+        end->ccb_Flags |= CCB_LAST;
+#ifdef MV_BARS
+    if (sx < 0 || sy < 0 || sx > MV_WORLD_X * 8 - MV_SCREEN_W ||
+        sy > MV_WORLD_Y * 8 - MV_SCREEN_H)
+        first = bars_back(first);
+#endif
+    DrawCels(bitmap, first);
 }

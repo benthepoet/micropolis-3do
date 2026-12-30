@@ -30,6 +30,8 @@ typedef struct LiveShown {
     int stopped;                 /* paused, or lost */
     int lost;                    /* a scenario was lost */
     int tool;                    /* the core's */
+    int tax;                     /* percent */
+    int demand[3];               /* the original's gauge: -15 to 15 */
     int bolts;                   /* unpowered buildings show their bolt */
     int shake_x, shake_y;
     int nsprites;

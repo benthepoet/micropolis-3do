@@ -2,7 +2,7 @@
 
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
-the city map and the overlays, and M5 the cursor and the tools.
+the city map and the overlays, and M5 the cursor, the tools and the HUD.
 Screens, saving and sound come in later milestones.
 
 ```sh
@@ -17,11 +17,10 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | L, R | The tool before or after |
 | B | Moves the view to the next kind of sprite. Hold it to follow. The tools' screen will take this button |
 | C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The cursor comes to the middle, as far as the map's edges let it |
-| X | Hides or shows the status lines |
+| X | Hides or shows the HUD |
 | P | Opens and closes the menu. The city holds while it is open |
 
-**The menu stands in for the game's own** (`docs/INTERFACE.md`), and so do
-the status lines. Up and Down choose a line, and Left and Right change it.
+**The menu stands in for the game's own** (`docs/INTERFACE.md`). Up and Down choose a line, and Left and Right change it.
 
 | Line | Does |
 | --- | --- |
@@ -29,6 +28,7 @@ the status lines. Up and Down choose a line, and Left and Right change it.
 | Speed | The original's five |
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
+| Figures | Three lines under the HUD, for the checks: the last evaluation's population, the average and longest time a frame took (the pictures drawn meanwhile included) and frames a second, and the slowest drawing of the last second |
 | Pause | |
 | Overlay | One of the original's special maps, on both views: power, traffic, pollution and so on. The first is none |
 | City map | A opens it: the whole city on one screen, 2 pixels a tile |
@@ -39,14 +39,16 @@ keeps that map as the views' overlay. C goes back to the view and the overlay
 as they were. The city holds.
 
 The cursor is a frame around the tiles the tool would use: 1, 3 by 3, 4 by 4 or
-6 by 6. It is yellow while A is down. The last status line is the tool in hand,
-with the original's name and price (without its dollar sign, which the 3DO's
-own font hasn't got). The park shows the $10 it costs, not the original's $20
-(BUG-003).
+6 by 6. It is yellow while A is down.
 
-The status lines give the date, funds, the last evaluation's population, the
-average and longest time a frame took (the pictures drawn meanwhile
-included), frames a second, and the slowest drawing of the last second.
+**The HUD** is the approved design's (`docs/INTERFACE.md`): the date, funds,
+city, tax rate and demand at the top, and the tool in hand with its price at the
+bottom. The names and prices are the original's, but the park shows the $10 it
+costs, not $20 (BUG-003). "Paused" stands between them. What the player must know
+comes in red in place of the tool, even with the HUD hidden: loading, a file that
+can't be read, or a lost scenario. While the HUD is there the view goes 20 pixels
+further past the map's top and 16 past its bottom, so that no tile stays behind
+it. A red text in the bottom bar does the same at the bottom.
 
 ## How it works
 
@@ -55,6 +57,7 @@ included), frames a second, and the slowest drawing of the last second.
 | `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
+| `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
 | `replay.c` | Button presses from a file, for the checks. |
 | `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
 | `host.c` | Files, memory and strings, from Portfolio. It writes nothing. |
@@ -111,7 +114,7 @@ and `platform/video/`.
   Medieval Isle), and when a city can't pay. Until M7 builds the screen, the
   disc answers Continue at once.
 - **A city's file is read whole and checked first.** If that fails, the
-  status line says so and the running city goes on.
+  HUD says so and the running city goes on.
 - **A second city** starts from where the last one left off, as in the
   original (`platform/preview/README.md`, "Switching cities"). No comparison
   covers that yet (`docs/STUB_SPEC.md`, section 5).
@@ -158,7 +161,7 @@ script and writes its state at that frame. Then:
 The 18 cases have a train, helicopter, plane, ship, monster, tornado and
 explosions, the menu's other disasters, pause and two of the speeds, a yearly
 budget, bolts, the four kinds of factory with and without power, and two
-corners of the map. Two show the status lines and the menu, whose text is
+corners of the map. Two show the figures and the menu, whose text is
 read from the picture. The original's own shaking isn't kept
 anywhere, so that picture takes it from the 3DO's log; the state hash covers
 the random numbers behind it.
@@ -173,7 +176,7 @@ Three cases are of the city map, with the box in two corners and at both
 sizes. The whole screen must be what `tools/ui/mockups.py` draws from the
 original's map.
 
-`zoomtest.c` checks the zoomed-out view on the PC too, since what it keeps from one
+`zoomtest.c` checks both views on the PC too, since what they keep from one
 picture to the next could be out of date. Over 6,000 pictures a random map
 changes, scrolls, animates and blinks, with many fires and factories. Every
 pixel must be what looking up each tile afresh gives.
@@ -290,10 +293,58 @@ only one that is late. The two blanks between pictures, 33 ms, pay for the
 rest. The cursor doesn't move alike in both, so the moving ones aren't exactly
 the same pictures.
 
+**The HUD**, against the status lines it replaced: the whole picture again, in
+Kobe, measured in the same way. "Hidden" is without either.
+
+| Kobe | Before: average, worst | With the HUD | Hidden |
+| --- | --- | --- | --- |
+| Normal view, still | 15.3, 20.7 ms | 16.4, 19.1 ms | |
+| Normal view, moving | 15.1, 20.6 | 16.3, 18.9 | 13.6, 13.8 ms |
+| Zoomed out, still | 17.4, 22.3 | 16.6, 19.8 | |
+| Zoomed out, moving | 15.8, 21.8 | 17.9, 21.4 | 14.5, 16.3 |
+| Pollution, moving | 16.9, 23.0 | 17.7, 20.2 | |
+| Pollution, zoomed out, moving | 19.7, 25.8 | 19.9, 21.9 | |
+
+So the HUD costs about 3 ms a picture, and the worst picture is faster than with
+the status lines, whose text took longest. The two blanks between pictures,
+33 ms, pay for it.
+
+The worst places, moving. Past the corner, the view shows the black beyond two
+edges, which is filled twice behind the bars:
+
+| | Before: average, worst | With the HUD |
+| --- | --- | --- |
+| Kobe, past the top left corner | 14.8, 20.2 ms | 17.8, 20.0 ms |
+| The same, zoomed out | 13.5, 19.1 | 14.8, 17.5 |
+| Corner, pollution | 16.6, 22.3 | 19.0, 21.2 |
+| Corner, pollution, zoomed out | 15.0, 21.2 | 16.8, 18.9 |
+| Tokyo, with a monster: 4 to 6 sprites | 14.5, 20.8 | 15.2, 18.4 |
+| The same, zoomed out | 15.3, 22.0 | 14.3, 18.5 |
+
+The most that 64 sprites could add is above, and was added up, not measured.
+
+**Late pictures, corrected.** The figures above this section say that no picture
+was late. The count was wrong. The display worked out from the time how many
+blanks had passed, and a picture that took close to one blank then waited one
+too many, unnoticed. In Kobe that was 22 to 31 of 500 pictures moving in the
+normal view, and 68 to 92 zoomed out. The display now counts the blanks
+themselves, and so does the count of late pictures: none, in all of the above.
+
 ## On the FZ-1
 
-M5's checklist, for the cursor and the tools (start with a new city: P, Left,
-A):
+The figures are in the menu now: turn on its Figures line for a photo of them.
+
+M5's checklist, for the HUD:
+
+1. **Reading it:** is all of it inside the picture, and easy to read, over a
+   dark city and a light one? Can you see the map through the bars?
+2. **The demand gauge** at the top right: are the three colours easy to tell
+   apart, and is it clear which way each bar goes?
+3. **Moving:** scroll in both views with the HUD, and again without it (X). Is
+   either less smooth?
+4. **The map's top and bottom rows:** can you build there comfortably?
+
+And for the cursor and the tools (start with a new city: P, Left, A):
 
 1. **The cursor:** is it easy to see on the CRT, in both views? Does it answer
    at once, and is its speed right, both a step at a time and held down?
@@ -316,7 +367,7 @@ M3's checklist (PORT_PLAN, "Milestones").
 4. **Pictures a second:** scroll with each of the menu's four choices. Which
    is the slowest that still looks good?
 5. **The controller:** do the view and the menu answer at once?
-6. **The figures:** photos of the status lines after a minute at Normal in
+6. **The figures:** photos of them after a minute at Normal in
    Deadwood, Kobe and Tokyo.
 
 M4's, for the zoomed-out view:
@@ -326,7 +377,7 @@ M4's, for the zoomed-out view:
    flicker on the dashed roads?
 2. **Zooming:** does C answer at once, both ways, and stay on the same spot?
 3. **Moving:** scroll zoomed out, holding the D-pad. Is it smooth?
-4. **The figures:** a photo of the status lines after a minute zoomed out in
+4. **The figures:** a photo of them after a minute zoomed out in
    Kobe.
 
 And for the city map (P, Up, A):
@@ -346,4 +397,4 @@ And for the overlays (the menu's Overlay line, or L and R on the city map):
 2. **The titles and the key** on the city map: is all of it inside the picture
    on your TV, and easy to read? The title is near the top edge.
 3. **Moving:** scroll zoomed out with pollution on. Is it smooth?
-4. **The figures:** a photo of the status lines after a minute like that.
+4. **The figures:** a photo of them after a minute like that.

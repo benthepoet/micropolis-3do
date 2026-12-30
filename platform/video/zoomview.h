@@ -29,7 +29,8 @@ Err zv_init(const struct Anim *a, const char **what);
    bolts on unpowered buildings if bolts isn't 0, and the overlay o (overlay.h),
    whose areas it reads itself, or NULL; and then the cels of more, a list
    whose last has CCB_LAST set, or NULL. sx and sy may be in ZV_MIN_SX..ZV_MAX_SX and
-   ZV_MIN_SY..ZV_MAX_SY; outside the map the screen is black. */
+   ZV_MIN_SY..ZV_MAX_SY, or as far past the map's top and bottom as the HUD's
+   bars reach (bars.h); outside the map the screen is black. */
 void zv_draw(Item bitmap, const unsigned short *map, const struct Anim *a,
              int frame, int bolts, struct Overlay *o, CCB *more, int sx,
              int sy);

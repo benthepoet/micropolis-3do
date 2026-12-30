@@ -23,7 +23,11 @@ The earthquake's shake is random steps that the original keeps nowhere, so
 the picture takes them from the 3DO's log. The state hash covers the random
 numbers they came from.
 
-Two cases also show the status lines and the menu. Outside their box the
+The HUD is compared with the approved design's drawing of it, too, over the
+city's own figures: both views, every overlay, past the map's corners, and with
+a sprite that a bar's edge crosses.
+
+Two cases also show the figures and the menu. Outside their box the
 picture must still be the same, and each character in it must be the right
 one. The font is the 3DO's, so it isn't known here: every character must look
 the same wherever it is, and unlike every other.
@@ -117,18 +121,32 @@ CASES = [
     ("tokyo-first-overlays", 5, 3, 200, 2, MONSTER, (-16, -16)),
     ("tokyo-last-overlays", 5, 3, 200, 2, MONSTER, (1616, 1376)),
     ("deadwood-out-power", "deadwood.cty", 1, 640, 3, [], (656, 211)),
+    # The HUD, further past the corners than without it. A view of three
+    # numbers has a sprite's middle at that row of the screen: a bar's edge.
+    ("kobe-hud", "kobe.cty", 7, 333, 6, [], (-16, -36)),
+    ("wetcity-hud", "wetcity.cty", 9, 500, 5, [], (1616, 1392)),
+    ("medisle-hud", "med_isle.cty", 3, 300, 4, [], (1200, 976)),
+    ("tokyo-hud-monster", 5, 3, 200, 2, MONSTER, (5, 160, 34)),
+    ("yokohama-hud-train", "yokohama.cty", 5, 900, 1, [], (1, 100, 210)),
+    ("tokyo-hud-overlays", 5, 3, 250, 3, MONSTER, (665, 587)),
+    ("kobe-out-hud", "kobe.cty", 7, 333, 6, [], (-16, -36)),
+    ("wetcity-out-hud", "wetcity.cty", 9, 500, 5, [], (656, 592)),
+    ("tokyo-out-hud", 5, 3, 200, 2, MONSTER, (5, 160, 210)),
+    ("happisle-out-hud-all", "happisle.cty", 4, 1700, 0, [], (405, 403)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
 # the run (main.c, wander).
 ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
         "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
         "boston-out-quake": 1, "tokyo-map-out": 1, "happisle-out-overlays": 2,
-        "deadwood-out-power": 2}
+        "deadwood-out-power": 2, "kobe-out-hud": 2, "wetcity-out-hud": 2,
+        "tokyo-out-hud": 1, "happisle-out-hud-all": 2}
 RULES = overlays.Rules(REF)
 KINDS = len(overlays.NAMES)
 OVERLAY = {"tokyo-overlays": KINDS, "happisle-out-overlays": KINDS,
            "kobe-map-overlays": KINDS, "tokyo-first-overlays": KINDS,
-           "tokyo-last-overlays": KINDS,
+           "tokyo-last-overlays": KINDS, "tokyo-hud-overlays": KINDS,
+           "happisle-out-hud-all": KINDS,
            "happisle-growth": overlays.NAMES.index("growth"),
            "deadwood-out-power": overlays.NAMES.index("power")}
 # What has nothing to show in a corner. The other corner has it.
@@ -141,9 +159,14 @@ FACTORIES = {
     "kobe-factories": {(643, 1), (652, 1), (679, 1), (688, 1)},
     "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
 }
-STATUS, MENU, MAP = 1, 2, 3
+STATUS, MENU, MAP, HUD = 1, 2, 3, 5
 OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
         "wetcity-map": MAP, "tokyo-map-out": MAP, "kobe-map-overlays": MAP}
+OVER.update((c[0], HUD) for c in CASES if "-hud" in c[0])
+# How much further the view goes past the map's top and bottom with the HUD.
+UP, DOWN = 20, 16
+TOOLS = mockups.Original(REF).tools
+DOZER = 7
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
@@ -339,8 +362,51 @@ def draw_cursor(rows, x, y, tool, lit, sx, sy, tile):
             mockups.YELLOW if lit else mockups.WHITE, 2)
 
 
+def titles():
+    return re.findall(r'\{ "([^"]*)", (?:"[^"]*"|NULL), \d',
+                      open("platform/play/live.c").read())
+
+
+def draw_hud(rows, d, name, tool):
+    """The design's, with the city's own figures."""
+    class Now:
+        year = d["CityTime"] // 48 + d["StartingYear"]
+        month = d["CityTime"] % 48 // 4
+        funds, tax = d["TotalFunds"], d["CityTax"]
+        valves = d["RValve"], d["CValve"], d["IValve"]
+
+    what, price = TOOLS[tool]
+    s = mockups.Screen()
+    s.px = rows
+    # The park costs $10. The original says $20 (BUG-003).
+    mockups.hud(s, Now, what, "$10" if what == "Park" else price, name=name)
+
+
+def bar_says(path, left, middle, right):
+    """What is wrong with a picture's bottom bar, or None. Each of the three is
+    a text and its colour. Nothing behind the bar can have these colours."""
+    data = open(path, "rb").read()
+    s = mockups.Screen()
+    s.text(mockups.SX0, 214, *left)
+    s.textc(mockups.CX, 214, *middle)
+    s.textr(mockups.SX1, 214, *right)
+    texts = {mockups.RED, mockups.WHITE, mockups.YELLOW}
+    for y in range(210, 240):
+        for x in range(320):
+            v, = struct.unpack_from(">H", data, 2 * (y * 320 + x))
+            if (v if v in texts else 0) != s.px[y][x]:
+                return "the bottom bar doesn't say %s: %s" % (
+                    [left[0], middle[0], right[0]], path)
+    return None
+
+
+NOTHING = "", mockups.WHITE
+TOOL = "Bulldozer", mockups.WHITE
+PRICE = "$1", mockups.YELLOW
+
+
 def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
-            cursor=None):
+            cursor=None, hud=None):
     values = displayed(d, tick)
     for i in range(len(values)):
         if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
@@ -358,6 +424,8 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
                             small)
     if cursor:
         draw_cursor(rows, *cursor, sx, sy, 8 if small else 16)
+    if hud:
+        draw_hud(rows, d, *hud)
     render.write_png(path + ".png", rows)
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
@@ -442,16 +510,26 @@ def case(c):
     zoom = ZOOM.get(name, 0)
     # The view's furthest place, and how much smaller its pixels are.
     right, bottom, by = (656, 576, 2) if zoom else (1616, 1376, 1)
+    top = -16
+    hud = None
+    if over == HUD:
+        top, bottom = top - UP, bottom + DOWN
+        hud = titles()[places().index(place)], DOZER
     shown = sprites(d)
-    if isinstance(view, int):
-        at = [s for s in shown if s[0] == view]
+    kind = view if isinstance(view, int) else view[0] if len(view) == 3 else 0
+    if kind:
+        at = [s for s in shown if s[0] == kind]
         if not at:
-            return "FAILED %s: no sprite of type %d (%s)" % (name, view, shown)
-        view = (clamp((at[0][2] + 24) // by - 160, -16, right),
-                clamp((at[0][3] + 24) // by - 120, -16, bottom))
+            return "FAILED %s: no sprite of type %d (%s)" % (name, kind, shown)
+        px, py = view[1:] if isinstance(view, tuple) else (160, 120)
+        view = ((at[0][2] + 24) // by - px, (at[0][3] + 24) // by - py)
+        if hud and view != (clamp(view[0], -16, right),
+                            clamp(view[1], top, bottom)):
+            return "FAILED %s: the sprite can't be there" % name
+        view = clamp(view[0], -16, right), clamp(view[1], top, bottom)
     sx, sy = view
     line = " ".join(str(v) for v in (
-        places().index(place), seed, frame, sx + 16, sy + 16, tick, over,
+        places().index(place), seed, frame, sx + 16, sy + 48, tick, over,
         zoom, OVERLAY.get(name, 0))
         + sum(((at,) + request(e) for at, e in events), ()))
     shot = "%s/%s.3do.rgb555" % (WORK, name)
@@ -481,12 +559,12 @@ def case(c):
             name, dx, dy, d["ShakeNow"])
     # Half of each step when zoomed out, rounded down.
     vx = clamp(sx - dx // by, -16, right)
-    vy = clamp(sy - dy // by, -16, bottom)
+    vy = clamp(sy - dy // by, top, bottom)
     for turn, kind in enumerate(kinds):
         path = "%s/%s.pc%s" % (WORK, name,
                                "." + overlays.NAMES[kind] if tour else "")
         pc = city_map(d, view, by, path, kind) if over == MAP else picture(
-            d, tick, vx, vy, path, True, zoom > 0, kind)
+            d, tick, vx, vy, path, True, zoom > 0, kind, hud=hud)
         png(turns[turn] if tour else shot)
         data = open(turns[turn] if tour else shot, "rb").read()
         wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
@@ -499,12 +577,13 @@ def case(c):
         if error:
             return "FAILED %s: %s" % (name, error)
     if over in (STATUS, MENU):
-        error = text_error(data, over, said, name, place, d)
+        error = text_error(data, over, said, d)
         if error:
             return "FAILED %s: %s" % (name, error)
     # What each case is for must be in its picture.
-    if isinstance(c[6], int) and pc == picture(
-            d, tick, vx, vy, "%s/%s.none" % (WORK, name), False, zoom > 0):
+    if (isinstance(c[6], int) or len(c[6]) == 3) and pc == picture(
+            d, tick, vx, vy, "%s/%s.none" % (WORK, name), False, zoom > 0,
+            hud=hud):
         return "FAILED %s: the sprite isn't in the picture" % name
     if name in FACTORIES:
         seen = set()
@@ -554,26 +633,21 @@ def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
     return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (5 if over == STATUS else 8)
+        16 <= y < 16 + 10 * (3 if over == STATUS else 9)
 
 
-def text_error(data, over, said, name, place, d):
+def text_error(data, over, said, d):
     """What is wrong with the text over the map, or None."""
     rows = re.findall(r"play: row (.*)", said)
-    title = re.findall(r'\{ "([^"]*)", (?:"[^"]*"|NULL), \d',
-                       open("platform/play/live.c").read())
     if over == STATUS:
-        want = ["%s, %s %d" % (title[places().index(place)],
-                               MONTHS[d["CityTime"] % 48 // 4],
-                               d["CityTime"] // 48 + d["StartingYear"]),
-                "Funds %d, people %d" % (d["TotalFunds"], d["CityPop"]),
+        want = ["People %d" % d["CityPop"],
                 r"Frame \d+ ms, worst \d+, \d+ a second",
-                r"Drawing \d+\.\d ms worst, 30/20", "Bulldozer, price 1"]
+                r"Drawing \d+\.\d ms worst, 30/20"]
     else:
         want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
-                "  Pictures: 30 a second, 20 still", "  Pause: no",
-                "  Overlay: Micropolis Overall Map", "  City map",
-                r"Left, right: change\. A: do\. P: back"]
+                "  Pictures: 30 a second, 20 still", "  Figures: no",
+                "  Pause: no", "  Overlay: Micropolis Overall Map",
+                "  City map", r"Left, right: change\. A: do\. P: back"]
     if len(rows) != len(want) or not all(
             re.fullmatch(w, r) for w, r in zip(want, rows)):
         return "the text is %s, not %s" % (rows, want)
@@ -607,7 +681,7 @@ def replayed(path):
     def change(d):
         presses.write(d + "/replay.txt")
 
-    line = "%d %s %s 16 16 0 0 0 0" % (places().index(place), head["seed"][0],
+    line = "%d %s %s 16 48 0 0 0 0" % (places().index(place), head["seed"][0],
                                        frame)
     code, text, said = opera("replay-" + name, disc("replay-" + name, line,
                                                     change),
@@ -637,10 +711,12 @@ SESSIONS = {
         ("c",), ("airport", (95, 40)), ("coal", (87, 40)),
         ("wire", (90, 41), (93, 41)), ("road", (86, 45), (92, 38)),
         ("res", (88, 48), (94, 48)), ("dozer", (95, 40)), ("p",), ("map",),
-        ("x",),                      # the menu showed the status lines again
+        ("x",),                      # no HUD
         ("road", (97, 41))]),
     # A stays down to the end: the cursor is yellow, 6 by 6, and 3 by 3.
     "holds": (400, [("airport", (62, 53), "stay")]),
+    # X with the view past the map's top, and then down: no tile stays dark.
+    "hides": (900, [("dozer", (60, 0)), ("x",), ("dozer", (60, 50))]),
     "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
 }
 ORDER = [int(v) for v in re.search(
@@ -704,7 +780,7 @@ def player(name):
         t += 8
     place, seed, tick = 0, 42, 3
     shot = "%s/%s.3do.rgb555" % (WORK, name)
-    line = "%d %d %d 16 16 %d 4 0 0" % (places().index(place), seed, frame,
+    line = "%d %d %d 16 48 %d 4 0 0" % (places().index(place), seed, frame,
                                         tick)
     code, text, said = opera(name, disc(name, line), presses + [
         "--frames", "20000", "--until", "play: held", "--tail", "4",
@@ -738,19 +814,20 @@ def player(name):
     for centre in {
             "builds": [w[0] for w in uses[:6] + uses[13:]],
             "builds-out": [(87, 40), (88, 48), (94, 48)],
-            "holds": [], "holds-out": []}[name]:
+            "holds": [], "holds-out": [], "hides": []}[name]:
         # Zones grow and stadiums play, so only that it is a zone's centre.
         # The park is no zone.
         if not raw(d, *centre) & 0x400 and centre != uses[5][0]:
             return "FAILED %s: nothing built at %s" % (name, centre)
-    x, y, now, sx, sy, zoom, core, lit = (int(v) for v in re.search(
+    x, y, now, sx, sy, zoom, core, lit, hud = (int(v) for v in re.search(
         r"play: cursor (\d+) (\d+) tool (\d+), view (-?\d+) (-?\d+) "
-        r"zoom (\d), core's tool (\d+), lit (\d)", said).groups())
-    if [x, y] != at or now != ORDER[tool] or core != now or lit != stays:
+        r"zoom (\d), core's tool (\d+), lit (\d), HUD (\d)", said).groups())
+    if [x, y] != at or now != ORDER[tool] or core != now or lit != stays or \
+            hud != (("x",) not in does):
         return "FAILED %s: the cursor is at %d %d with tool %d" % (name, x, y,
                                                                    now)
     pc = picture(d, tick, sx, sy, "%s/%s.pc" % (WORK, name), True, zoom > 0,
-                 0, (x, y, now, lit))
+                 0, (x, y, now, lit), hud and ("New city", now))
     png(shot)
     data = open(shot, "rb").read()
     wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2))
@@ -771,7 +848,7 @@ def restarted(_):
     for key in ("l", "l", "l", "right", "p", "left", "a"):
         presses += ["--press", "%d:4:%s" % (t, key)]
         t += 20
-    line = "%d 42 900 16 16 3 4 0 0" % places().index(0)
+    line = "%d 42 900 16 48 3 4 0 0" % places().index(0)
     code, text, said = opera("restarted", disc("restarted", line), presses + [
         "--frames", "20000", "--until", "play: held"])
     took = [int(k) for k in re.findall(r"play: tool 5 (\d+)", said)]
@@ -797,28 +874,45 @@ def lost(_):
     for key in ("p", "down", "right", "right", "p"):
         presses += ["--press", "%d:4:%s" % (t, key)]
         t += 20
-    shots = [WORK + "/lost-%s.rgb555" % n for n in ("before", "after", "moved")]
+    shots = [WORK + "/lost-%s.rgb555" % n
+             for n in ("before", "after", "moved", "hidden", "last")]
     code, text, said = opera("lost", disc("lost", None), presses + [
-        "--frames", "60000", "--until", "play: lost", "--tail", "500",
+        "--frames", "60000", "--until", "play: lost", "--tail", "720",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
         "--shot", "+300:" + shots[1], "--press", "+320:4:left",
-        "--shot", "+400:" + shots[2]])
+        "--shot", "+400:" + shots[2], "--press", "+410:4:x",
+        "--shot", "+450:" + shots[3], "--press", "+460:200:down",
+        "--shot", "+700:" + shots[4]])
     if code or "fatal" in said:
         return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
     for shot in shots:
         png(shot)
-    before, after, moved = (open(p, "rb").read() for p in shots)
+    before, after, moved, hidden, _ = (open(p, "rb").read()
+                                       for p in shots)
 
     def differ(a, b):
-        # Not the third and fourth status lines, which are times.
         return sum(a[2 * i:2 * i + 2] != b[2 * i:2 * i + 2]
-                   for i in range(320 * 240)
-                   if not (in_box(i, STATUS) and 36 <= i // 320 < 56))
+                   for i in range(320 * 240))
 
     if differ(before, after) or not differ(after, moved):
         return "FAILED lost: %d pixels changed, and %d for a move" % (
             differ(before, after), differ(after, moved))
+    # Without the HUD, only the bar that says so stays.
+    for shot in shots:
+        error = bar_says(shot, ("This scenario is lost", mockups.RED), NOTHING,
+                         NOTHING)
+        if error:
+            return "FAILED lost: " + error
+    top = 320 * 34 * 2
+    if sum(hidden[i:i + 2] != moved[i:i + 2] for i in range(0, top, 2)) < \
+            320 * 34 * 3 // 4:
+        return "FAILED lost: X doesn't hide the top bar"
+    # The map's last row comes out from behind that bar.
+    ends = re.findall(r"play: view (-?\d+ -?\d+)\nplay: cursor (\d+ \d+)", said)
+    if not ends or ends[-1][0].split()[1] != str(1376 + DOWN) or \
+            ends[-1][1].split()[1] != "99":
+        return "FAILED lost: the last view and cursor are %s" % ends[-1:]
     return "lost: a lost game takes no tools, and its cursor still moves"
 
 
@@ -834,6 +928,10 @@ def played(_):
         t += 20
     presses += ["--shot", "%d:%s/menu.rgb555" % (t + 20, WORK),
                 "--press", "%d:4:a" % (t + 40)]
+    # When it loads isn't known exactly, so there are pictures all through.
+    loads = ["%s/loading-%d.rgb555" % (WORK, i) for i in range(8)]
+    for i, shot in enumerate(loads):
+        presses += ["--shot", "%d:%s" % (t + 46 + 6 * i, shot)]
     t += 400
     for button in ("p", "down", "down", "a"):     # the monster is first
         presses += ["--press", "%d:4:%s" % (t, button)]
@@ -841,7 +939,7 @@ def played(_):
     presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
     # The city map, from a running city, for 3 seconds. Then it goes on.
     t += 620
-    for button in ("p", "down", "down", "down", "down", "a"):
+    for button in ("p", "down", "down", "down", "down", "down", "a"):
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 20
     presses += ["--press", "%d:4:c" % (t + 180)]
@@ -851,6 +949,9 @@ def played(_):
         return "FAILED played: oprun %d: %s" % (code, text)
     for shot in ("menu", "tokyo"):
         png("%s/%s.rgb555" % (WORK, shot))
+    if all(bar_says(shot, ("Loading", mockups.RED), NOTHING, NOTHING)
+           for shot in loads):
+        return "FAILED played: no picture says Loading"
     asked = re.findall(r"play: request (\d+) (\d+)", said)
     want = [("1", str(places().index(5))), ("4", "0")]
     if asked != want or "fatal" in said:
@@ -895,9 +996,9 @@ def buttons(_):
         items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
 
     # Up from the first line is the city map, then the overlay, Pause,
-    # Pictures, Disaster and Speed.
-    for key in ("p", "up", "up", "up", "a", "up", "left", "up", "up", "left",
-                "p"):
+    # Figures, Pictures, Disaster and Speed.
+    for key in ("p", "up", "up", "up", "a", "up", "up", "left", "up", "up",
+                "left", "p"):
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
     # is held for exactly one picture, and moves the cursor one tile. The
@@ -932,8 +1033,8 @@ def buttons(_):
             press(key)
     # Tokyo starts zoomed out, with the same middle.
     press("c")
-    for key in ("p", "up", "up", "up", "up", "up", "right", "down", "down",
-                "down", "right", "down", "down", "down"):
+    for key in ("p", "up", "up", "up", "up", "up", "up", "right", "down",
+                "down", "down", "down", "right", "down", "down", "down"):
         press(key)
     for _ in range(places()[::-1].index(5) + 1):
         press("left")
@@ -992,19 +1093,17 @@ def buttons(_):
         for p in said.split("play: city map made")[1:])]
     if draws != [(2, 9), (2, 6), (2, 4)]:
         return "FAILED buttons: the city map was drawn %s times" % draws
-    # The city is paused, so only the status lines differ.
+    # The city is paused, so only the HUD's bars differ, and most of them do.
     shown, hidden, again = (open(path % n, "rb").read()
                             for n in ("shown", "hidden", "again"))
-    for other in (hidden, again):
-        if any(shown[2 * i:2 * i + 2] != other[2 * i:2 * i + 2]
-               for i in range(320 * 240) if not in_box(i, STATUS)):
-            return "FAILED buttons: X changed more than the status lines"
-    # The text's white is rare in the map.
-    white = [sum(p[2 * i:2 * i + 2] == b"\x63\x18" for i in range(320 * 240)
-                 if in_box(i, STATUS)) for p in (shown, hidden, again)]
-    if white[1] * 4 > white[0] or white[1] * 4 > white[2]:
-        return "FAILED buttons: X didn't hide the status lines and show " \
-            "them again: %s" % white
+    other = [i // 320 for i in range(320 * 240)
+             if shown[2 * i:2 * i + 2] != hidden[2 * i:2 * i + 2]]
+    if shown != again or any(36 <= y < 208 for y in other) or \
+            len(other) < 320 * 68 * 3 // 4:
+        return "FAILED buttons: X doesn't hide the HUD and show it again"
+    error = bar_says(path % "shown", TOOL, ("Paused", mockups.YELLOW), PRICE)
+    if error:
+        return "FAILED buttons: " + error
     # Where the sprites are is up to chance, and they can crash. So this looks
     # at where the view was for each place a followed sprite was logged at.
     lines = [(int(k), int(x), int(y), int(sx), int(sy), 2 if z else 1)
@@ -1091,12 +1190,15 @@ def unreadable(_):
 
     presses, t = [], 2400
     back = places()[::-1]
+    shots = []
     for keys in (["p"] + ["left"] * (back.index(5) + 1) + ["a"],
                  ["p", "left", "a"]):
         for button in keys:
             presses += ["--press", "%d:4:%s" % (t, button)]
             t += 20
         t += 600
+        shots.append("%s/unreadable-%d.rgb555" % (WORK, len(shots)))
+        presses += ["--shot", "%d:%s" % (t - 100, shots[-1])]
     code, text, said = opera("unreadable", disc("unreadable", None, change),
                              presses + ["--frames", str(t)])
     parts = said.split("play: can't read place ")
@@ -1106,7 +1208,28 @@ def unreadable(_):
             or not all("frames in us" in p for p in parts):
         return "FAILED unreadable: oprun %d, %s, want %s: %s" % (
             code, asked, want, said[-300:])
+    for shot, city in zip(shots, ("Tokyo", "Bern")):
+        png(shot)
+        error = bar_says(shot, ("Can't read " + city, mockups.RED), NOTHING,
+                         NOTHING)
+        if error:
+            return "FAILED unreadable: " + error
     return "unreadable: two bad files refused, and the city goes on"
+
+
+def stopped(_):
+    """The first city's file is gone, so there is nothing to run."""
+    shot = WORK + "/stopped.rgb555"
+    code, text, said = opera("stopped", disc(
+        "stopped", None, lambda d: os.remove(
+            d + "/ref/micropolis-activity/cities/deadwood.cty")),
+        ["--frames", "2400", "--last-shot", shot])
+    png(shot)
+    error = bar_says(shot, ("Stopped: can't read the city", mockups.RED),
+                     NOTHING, NOTHING)
+    if code or error or "play: fatal: can't read the city" not in said:
+        return "FAILED stopped: oprun %d: %s %s" % (code, error, said[-300:])
+    return "stopped: without a city, the bottom bar says why"
 
 
 def main():
@@ -1132,8 +1255,12 @@ def main():
         jobs.append((chosen, None))
     if not only or "everywhere" in only:
         jobs.append((everywhere, None))
+    if not only or "stopped" in only:
+        jobs.append((stopped, None))
     if not only or "unreadable" in only:
         jobs.append((unreadable, None))
+    if len(jobs) < len(only) or not jobs:
+        sys.exit("playcheck.py: no such case in %s" % only)
     with concurrent.futures.ThreadPoolExecutor(
             min(8, os.cpu_count() or 4)) as pool:
         for f in [pool.submit(j, a) for j, a in jobs]:
