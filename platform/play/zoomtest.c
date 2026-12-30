@@ -2,7 +2,9 @@
 /* Checks platform/video/zoomview.c on the PC. It keeps tiles from one picture
  * to the next, so what it draws could be out of date. Here random maps
  * change, scroll, animate and blink, and every pixel of every picture must be
- * the one that looking up each tile afresh gives.
+ * the one that looking up each tile afresh gives. The overlay changes too,
+ * and so do the simulation's arrays under it: its tiles and palettes are what
+ * overlay.c says, which playcheck.py checks against the original.
  *
  * The drawing calls are stand-ins (pcstub/). Tiles are random patterns, so a
  * wrong tile shows. zoomview.c reads the map two tiles to a word, the first
@@ -12,18 +14,22 @@
 #include <string.h>
 #include "../video/zoomview.h"
 #include "../video/anim.h"
+#include "../video/overlay.h"
 #include "../../core/animtab.h"
 
 #define PICTURES 6000
-#define BLACK 16
+#define BLACK 0x8000                 /* no palette has it */
 #define CELLS (MV_WORLD_X * MV_WORLD_Y)
 
 static unsigned short city[CELLS];   /* the map, in order */
 static u32 swapped[CELLS / 2];       /* what zoomview.c gets */
 static u32 art[960 * 8];
-static u16 plut[16];
-static unsigned char screen[MV_SCREEN_H][MV_SCREEN_W];
+static u32 plut[8];
+static unsigned short screen[MV_SCREEN_H][MV_SCREEN_W];
 static Anim test_anim;
+static Overlay overlay;
+static unsigned char bytes[OV_W * OV_H];
+static short cells[15 * OV_CELL_H];
 
 static unsigned long state = 1;
 
@@ -55,7 +61,24 @@ static void
 plot(int x, int y, int v)
 {
     if (x >= 0 && x < MV_SCREEN_W && y >= 0 && y < MV_SCREEN_H)
-        screen[y][x] = (unsigned char)v;
+        screen[y][x] = (unsigned short)v;
+}
+
+static int most_cels;
+
+static int
+colour(const u32 *colours, int i)
+{
+    return (int)(colours[i / 2] >> (i % 2 ? 0 : 16) & 0xFFFF);
+}
+
+/* Two colours evenly mixed, a channel at a time. */
+static int
+mixed(int a, int b)
+{
+    return ((a >> 10) + (b >> 10)) / 2 << 10 |
+           ((a >> 5 & 31) + (b >> 5 & 31)) / 2 << 5 |
+           ((a & 31) + (b & 31)) / 2;
 }
 
 void
@@ -74,6 +97,9 @@ FillRect(Item bitmap, GrafCon *gc, const Rect *r)
 void
 DrawCels(Item bitmap, CCB *c)
 {
+    const u32 *colours = NULL;
+    int n = 0;
+
     (void)bitmap;
     for (;; c = c->ccb_NextPtr) {
         int stride = (int)(c->ccb_PRE1 >> 24) + 2;
@@ -82,10 +108,15 @@ DrawCels(Item bitmap, CCB *c)
         const u32 *row = (const u32 *)c->ccb_SourcePtr;
         int x, y;
 
+        if (c->ccb_Flags & CCB_LDPLUT)
+            colours = (const u32 *)c->ccb_PLUTPtr;
+        if (++n > most_cels)
+            most_cels = n;
         for (y = 0; y < h; y++, row += stride)
             for (x = 0; x < w; x++)
                 plot(c->ccb_XPos / 65536 + x, c->ccb_YPos / 65536 + y,
-                     (int)(row[x / 8] >> (28 - x % 8 * 4) & 15));
+                     colour(colours, (int)(row[x / 8] >> (28 - x % 8 * 4) &
+                                           15)));
         if (c->ccb_Flags & CCB_LAST)
             return;
     }
@@ -134,28 +165,76 @@ change(int x, int y)
         set(x, y, pick(960) | pick(4) << 14 | pick(2) << 11);
 }
 
+/* The tint at a tile, by overlay.h's description of the arrays. */
+static int
+tint(int kind, int tx, int ty)
+{
+    static const short up[4] = { 50, 100, 150, 200 };
+    int v, i;
+
+    if (kind == OV_GROWTH) {
+        v = cells[tx / 8 * OV_CELL_H + ty / 8];
+        return v > 100 ? 6 : v > 20 ? 5 : v < -100 ? 2 : v < -20 ? 3 : 0;
+    }
+    if (kind == OV_FIRE || kind == OV_POLICE)
+        v = cells[tx / 8 * OV_CELL_H + ty / 8];
+    else if (kind >= OV_DENSITY)
+        v = bytes[tx / 2 * OV_H + ty / 2] + (kind == OV_POLLUTION ? 10 : 0);
+    else
+        return 0;
+    for (i = 0; i < 4 && v >= up[i]; i++)
+        ;
+    return i;
+}
+
 static int
 expected(int x, int y, int frame, int bolts)
 {
-    int tx = x / 8, ty = y / 8, v, t;
+    int tx = x / 8, ty = y / 8, v, t, c;
 
     if (x < 0 || y < 0 || tx >= MV_WORLD_X || ty >= MV_WORLD_Y)
         return BLACK;
     v = city[tx * MV_WORLD_Y + ty];
-    if (bolts && (v & 0x400) && !(v & 0x8000))
+    if (overlay.filters && (t = ov_tile(&overlay, v)) >= 0) {
+        if (t >= OV_SOLID)
+            return ov_solids[t - OV_SOLID];
+    } else if (bolts && (v & 0x400) && !(v & 0x8000))
         t = 827;
     else
         t = ANIM_SHOWN(&anim, anim.frames[frame], city, v, tx, ty, frame) &
             1023;
-    return (int)(art[t * 8 + y % 8] >> (28 - x % 8 * 4) & 15);
+    c = colour(plut, (int)(art[t * 8 + y % 8] >> (28 - x % 8 * 4) & 15));
+    t = tint(overlay.kind, tx, ty);
+    return t ? mixed(c, ov_colours[t]) : c;
+}
+
+/* Values on every side of each limit are common. */
+static int
+value(void)
+{
+    static const short near[8] = { 40, 50, 90, 100, 140, 150, 190, 200 };
+
+    return pick(3) ? near[pick(8)] - pick(2) : pick(256);
 }
 
 int
 main(void)
 {
+    OvData data;
     const char *what;
     int i, n, x, y, sx = 100, sy = 100, frame = 0, bolts = 0;
 
+    /* 13 colours, and the three of ov_solids. */
+    for (i = 0; i < 8; i++)
+        plut[i] = (u32)pick(32768) << 16 | (u32)pick(32768);
+    for (i = 0; i < OV_SOLIDS; i++)
+        plut[i + 3] = (plut[i + 3] & 0xFFFF0000UL) | ov_solids[i];
+    for (i = 0; i < OV_W * OV_H; i++)
+        bytes[i] = (unsigned char)value();
+    data.density = data.traffic = data.pollution = data.crime = data.land =
+        bytes;
+    data.growth = data.fire = data.police = cells;
+    ov_set(&overlay, OV_ALL, &data);
     for (i = 0; i < 960 * 8; i++)
         art[i] = (u32)pick(65536) << 16 | (u32)pick(65536);
     for (i = 0; i < 12000; i++)
@@ -187,23 +266,29 @@ main(void)
         }
         sx = sx < ZV_MIN_SX ? ZV_MIN_SX : sx > ZV_MAX_SX ? ZV_MAX_SX : sx;
         sy = sy < ZV_MIN_SY ? ZV_MIN_SY : sy > ZV_MAX_SY ? ZV_MAX_SY : sy;
+        if (pick(40) == 0)
+            ov_set(&overlay, pick(OV_COUNT), &data);
+        for (i = pick(30); i > 0; i--)
+            bytes[pick(OV_W * OV_H)] = (unsigned char)value();
+        cells[pick(15 * OV_CELL_H)] = (short)(value() * (pick(2) ? 1 : -1));
         if (pick(3) == 0)
             frame = (frame + 1) % ANIM_FRAMES;
         if (pick(4) == 0)
             bolts = !bolts;
-        memset(screen, 99, sizeof screen);
+        memset(screen, 0xff, sizeof screen);
         zv_draw(0, (const unsigned short *)swapped, &test_anim, frame, bolts,
-                NULL, sx, sy);
+                overlay.kind == OV_ALL ? NULL : &overlay, NULL, sx, sy);
         for (y = 0; y < MV_SCREEN_H; y++)
             for (x = 0; x < MV_SCREEN_W; x++)
                 if (screen[y][x] != expected(sx + x, sy + y, frame, bolts)) {
                     printf("zoomtest: picture %d, view %d %d, frame %d, bolts "
-                           "%d: pixel %d %d is %d, not %d\n", n, sx, sy, frame,
-                           bolts, x, y, screen[y][x],
+                           "%d, overlay %d: pixel %d %d is %d, not %d\n", n, sx,
+                           sy, frame, bolts, overlay.kind, x, y, screen[y][x],
                            expected(sx + x, sy + y, frame, bolts));
                     return 1;
                 }
     }
-    printf("zoomtest: %d pictures the same\n", PICTURES);
+    printf("zoomtest: %d pictures the same, of up to %d cels\n", PICTURES,
+           most_cels);
     return 0;
 }

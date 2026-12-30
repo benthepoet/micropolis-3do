@@ -1,8 +1,8 @@
 # platform/play: the game on the 3DO
 
 The game's own program, begun in M3: a living city, with its animated tiles
-and moving sprites, at the original's pace. M4 adds the zoomed-out view
-and the city map.
+and moving sprites, at the original's pace. M4 adds the zoomed-out view,
+the city map and the overlays.
 Tools, screens, saving and sound come in later milestones.
 
 ```sh
@@ -28,10 +28,13 @@ the status lines. Up and Down choose a line, and Left and Right change it.
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Pause | |
+| Overlay | One of the original's special maps, on both views: power, traffic, pollution and so on. The first is none |
 | City map | A opens it: the whole city on one screen, 2 pixels a tile |
 
 On the city map the D-pad moves the yellow box, which is what the view shows.
-A goes there, and C goes back to where the view was. The city holds.
+L and R change the map to another of the special ones. A goes to the box, and
+keeps that map as the views' overlay. C goes back to the view and the overlay
+as they were. The city holds.
 
 The status lines give the date, funds, the last evaluation's population, the
 average and longest time a frame took (the pictures drawn meanwhile
@@ -68,7 +71,16 @@ and `platform/video/`.
   full-size ones (`tools/m1/mini.py`), as in the approved design
   (`docs/INTERFACE.md`, screen 17), and the text beside it is that design's.
   The picture is made once, when the map opens and the city is between two
-  frames. The design's L and R, for the other maps, come with the overlays.
+  frames, and again for another map.
+- **The overlays are the original's special maps** (`g_smmaps.c`, `g_map.c`,
+  `platform/video/overlay.c`), 14 of its 15, by the same rules on the city map
+  and both views. The first five after the overall one hide tiles, or show them
+  as plain colours (power). The others tint areas of 2x2 or 8x8 tiles, traffic
+  over the roads alone. A tint is an even mix, where the original has dots
+  (`docs/INTERFACE.md`), and is drawn with a palette already mixed. The views
+  show sprites, animation and bolts as always, but no bolts on the power map.
+  The areas are read for every picture, so they change as the simulation
+  finishes them.
 - **Zooming changes nothing in the city.** The core's editor view keeps the
   normal view's size. An earthquake's steps are halved on the screen only.
 - **The options are the city's own**, as in the original: a city's file says
@@ -117,9 +129,18 @@ picture to the next could be out of date. Over 6,000 pictures a random map
 changes, scrolls, animates and blinks, with many fires and factories. Every
 pixel must be what looking up each tile afresh gives.
 
-Four more runs use the disc as the player has it: one scrolls, opens the
+Five cases are of the overlays. Three show all 14 in turn, on each of the
+views and on the city map, and then none again, 15 pictures each. In the
+zoomed-out ones they change all through the run as well. The rules, limits and
+colours to compare with are read from the original's source
+(`tools/m1/overlays.py`). `overlaytest.c` compares every map value and every
+area value with them on the PC, since no city has them all.
+
+`zoomtest.c` changes the overlay and its areas too.
+
+Five more runs use the disc as the player has it: one scrolls, opens the
 menu, loads Tokyo and sends the monster; one tries the other buttons and menu
-lines; one loads all 14 places in turn; and one has two bad files.
+lines; one chooses overlays; one loads all 14 places in turn; and one has two bad files.
 `pacetest.c` checks the pace on the PC.
 
 ## Measured
@@ -166,6 +187,25 @@ screens, of up to 15.4 ms. After that nothing is drawn unless the box moves: 5.9
 picture, and one more when it stops. The menu's line shows the last opening's
 making, and the longest of each kind of picture, for the FZ-1.
 The city holds meanwhile, so none of this is taken from it.
+With the overlays, making it takes 80 ms, and 90 to 124 ms for a special map.
+
+**The overlays** (Opera, 2026-12-30, Kobe, map and sprites, 500 pictures at a
+time, average and worst):
+
+| Overlay | Normal view | Zoomed out |
+| --- | --- | --- |
+| None | 13.3, 13.5 ms | 15.4, 16.6 ms |
+| Power grid | 16.8, 17.0 | 12.7, 13.2 |
+| Population density | 14.7, 14.9 | 20.7, 21.7 |
+| Rate of growth | 15.0, 15.6 | 20.0, 21.0 |
+| Traffic density | 16.9, 17.2 | 15.2, 16.6 |
+| Pollution | 14.7, 14.9 | 19.5, 20.5 |
+| Pollution, scrolling fast | 14.7, 15.2 | 18.6, 21.5 |
+| No two areas side by side alike, scrolling fast (a changed copy: an upper limit, not seen in play) | 16.1, 16.4 | 25.5, 28.8 |
+
+Without one, both are as before, within 0.3 ms. The two blanks between
+pictures, 33 ms, pay for it. None was late, but for the upper limit: up to 8
+of 500.
 
 ## On the FZ-1
 
@@ -203,3 +243,13 @@ And for the city map (P, Up, A):
    normal view and from the zoomed-out one, and does C go back?
 3. **The figures:** move the box about, close the map, open the menu again and
    take a photo of its City map line.
+
+And for the overlays (the menu's Overlay line, or L and R on the city map):
+
+1. **The tints:** in Kobe, look at traffic, pollution and crime on the city map
+   and on both views. Any rainbows or shimmer? Can you tell the four colours
+   apart, and still see the city under them?
+2. **The titles and the key** on the city map: is all of it inside the picture
+   on your TV, and easy to read? The title is near the top edge.
+3. **Moving:** scroll zoomed out with pollution on, holding A. Is it smooth?
+4. **The figures:** a photo of the status lines after a minute like that.

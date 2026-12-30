@@ -2,8 +2,8 @@
  *
  * 3DO city map.
  *
- * The tile rule is the original's drawAll (g_smmaps.c): the map's own tile
- * numbers, without bolts or sprites. Its tiles are 2x2 averages of the
+ * The tile rule is the original's (g_smmaps.c): the map's own tile numbers,
+ * without bolts or sprites, and what the overlay makes of them. Its tiles are 2x2 averages of the
  * full-size ones (tools/m1/mini.py).
  *
  * The picture is 16-bit, in the frame buffer's form, where each word holds a
@@ -24,8 +24,8 @@
 
 #define LOMASK 1023
 #define TILE_COUNT 960
-#define PIC_X 16                     /* tools/ui/mockups.py, overlay_map */
-#define PIC_Y 20
+#define PIC_X 16                     /* tools/ui/mockups.py, MAP_X */
+#define PIC_Y 24
 #define PIC_W (MV_WORLD_X * 2)
 #define PIC_H (MV_WORLD_Y * 2)
 #define EDGE_W 2
@@ -36,7 +36,13 @@
 #define SIDE_X 264                   /* tools/ui/mapside.py */
 #define SIDE_Y 20
 #define SIDE_W 32
-#define SIDE_H 128
+#define SIDE_H 204
+#define SIDE_BYTES (SIDE_W * SIDE_H / 2)
+#define TITLE_X 16
+#define TITLE_Y 12
+#define TITLE_W 160
+#define TITLE_H 10
+#define TITLE_BYTES (TITLE_W / 8 * TITLE_H)
 
 /* mockups.py's PANEL, EDGE and YELLOW. */
 #define PANEL MakeRGB15(3, 4, 7)
@@ -53,7 +59,15 @@ static u32 *picture;                 /* PIC_W words for two rows */
 static u32 panel[2] = { PANEL << 16, 0 };
 static u32 edge[2] = { EDGE << 16, 0 };
 static u32 yellow[2] = { YELLOW << 16, 0 };
-static CCB panel_cel, side_cel, edge_cels[4], pic_cel, box_cels[4];
+static u32 title_colours[1] = { PANEL << 16 | YELLOW };
+static unsigned char *sides, *titles;
+static CCB panel_cel, side_cel, title_cel, edge_cels[4], pic_cel, box_cels[4];
+
+/* mockups.py's MAP_KEYS: which of the pictures beside the map goes with each
+ * kind of map. */
+static const unsigned char keys[OV_COUNT] = {
+    0, 0, 0, 0, 3, 0, 1, 2, 1, 1, 1, 1, 1, 1
+};
 
 static void place(CCB *c, void *source, int x, int y, int w, int h)
 {
@@ -79,18 +93,21 @@ static void frame(CCB *c, int x0, int y0, int x1, int y1, int thick);
 
 Err cm_init(const char **what)
 {
-    CCB *order[11];
+    CCB *order[12];
     s32 size;
     int i;
-    void *side;
 
     *what = "m1/tiles2.lr16";
     art = (const u32 *)LoadFile("m1/tiles2.lr16", &size, MEMTYPE_ANY);
     if (art == NULL || size != TILE_COUNT * 8)
         return -1;
     *what = "m1/mapside.4bpp";
-    side = LoadFile("m1/mapside.4bpp", &size, MEMTYPE_CEL);
-    if (side == NULL || size != SIDE_W * SIDE_H / 2)
+    sides = (unsigned char *)LoadFile("m1/mapside.4bpp", &size, MEMTYPE_CEL);
+    if (sides == NULL || size != 4 * SIDE_BYTES)
+        return -1;
+    *what = "m1/maptitle.1bpp";
+    titles = (unsigned char *)LoadFile("m1/maptitle.1bpp", &size, MEMTYPE_CEL);
+    if (titles == NULL || size != OV_COUNT * TITLE_BYTES)
         return -1;
     *what = "m1/mapside.plut";
     side_cel.ccb_PLUTPtr = LoadFile("m1/mapside.plut", &size, MEMTYPE_CEL);
@@ -111,7 +128,7 @@ Err cm_init(const char **what)
                         PRE1_WOFFSET10_SHIFT) |
                        ((PIC_W - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
 
-    place(&side_cel, side, SIDE_X, SIDE_Y, SIDE_W, SIDE_H);
+    place(&side_cel, sides, SIDE_X, SIDE_Y, SIDE_W, SIDE_H);
     side_cel.ccb_Flags = FLAGS | CCB_LDPLUT;
     side_cel.ccb_PRE0 = PRE0_BPP_4 |
                         ((SIDE_H - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
@@ -121,48 +138,82 @@ Err cm_init(const char **what)
                         ((SIDE_W - PRE1_TLHPCNT_PREFETCH) <<
                          PRE1_TLHPCNT_SHIFT);
 
+    place(&title_cel, titles, TITLE_X, TITLE_Y, TITLE_W, TITLE_H);
+    title_cel.ccb_Flags = FLAGS | CCB_LDPLUT;
+    title_cel.ccb_PLUTPtr = title_colours;
+    title_cel.ccb_PRE0 = PRE0_BPP_1 |
+                         ((TITLE_H - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
+    title_cel.ccb_PRE1 = PRE1_TLLSB_PDC0 |
+                         ((TITLE_W / 32 - PRE1_WOFFSET_PREFETCH) <<
+                          PRE1_WOFFSET8_SHIFT) |
+                         ((TITLE_W - PRE1_TLHPCNT_PREFETCH) <<
+                          PRE1_TLHPCNT_SHIFT);
+
     plain(&panel_cel, panel);
     panel_cel.ccb_HDX = (s32)MV_SCREEN_W << 20;
     panel_cel.ccb_VDY = (s32)MV_SCREEN_H << 16;
     order[0] = &panel_cel;
     order[1] = &side_cel;
-    order[6] = &pic_cel;
+    order[2] = &title_cel;
+    order[7] = &pic_cel;
     for (i = 0; i < 4; i++) {
         plain(&edge_cels[i], edge);
         plain(&box_cels[i], yellow);
-        order[2 + i] = &edge_cels[i];
-        order[7 + i] = &box_cels[i];
+        order[3 + i] = &edge_cels[i];
+        order[8 + i] = &box_cels[i];
     }
     frame(edge_cels, LEFT, TOP, RIGHT, BOTTOM, EDGE_W);
-    for (i = 0; i < 10; i++)
+    for (i = 0; i < 11; i++)
         order[i]->ccb_NextPtr = order[i + 1];
-    order[10]->ccb_Flags |= CCB_LAST;
+    order[11]->ccb_Flags |= CCB_LAST;
     return 0;
 }
 
-void cm_read(const unsigned short *map)
+/* A tile at to: map value v, with an area's colour c over it (two of it, or
+ * 0). */
+#define TILE(to, v, c) do { \
+    int t = (int)(v) & LOMASK, to_show; \
+    u32 left, right; \
+    if (o->filters && (to_show = ov_tile(o, (int)(v))) >= 0) \
+        t = to_show; \
+    else if (t >= TILE_COUNT) \
+        t -= TILE_COUNT; \
+    if (t >= OV_SOLID) \
+        left = right = OV_PAIR(ov_solids[t - OV_SOLID]); \
+    else { \
+        left = art[t * 2]; \
+        right = art[t * 2 + 1]; \
+    } \
+    if (c) { \
+        left = OV_MIX(left, c); \
+        right = OV_MIX(right, c); \
+    } \
+    (to)[0] = left; \
+    (to)[1] = right; \
+} while (0)
+
+void cm_read(const unsigned short *map, Overlay *o)
 {
     int x, y;
 
+    side_cel.ccb_SourcePtr = (CelData *)(sides + keys[o->kind] * SIDE_BYTES);
+    title_cel.ccb_SourcePtr = (CelData *)(titles + o->kind * TITLE_BYTES);
+    ov_look(o, 0, 0, MV_WORLD_X, MV_WORLD_Y);
     for (x = 0; x < MV_WORLD_X; x++) {
-        /* A word, two tiles, at a time: this ARM has no 16-bit load. */
+        /* A word, two tiles, at a time: this ARM has no 16-bit load. An area
+           is two tiles high as well. */
         const u32 *from = (const u32 *)(map + x * MV_WORLD_Y);
+        const unsigned char *tints = o->tints[x / 2];
         u32 *to = picture + x * 2;
 
         for (y = 0; y < MV_WORLD_Y; y += 2) {
-            u32 w = *from++;
-            int t = (int)(w >> 16) & LOMASK;
+            u32 w = *from++, c = *tints++;
 
-            if (t >= TILE_COUNT)
-                t -= TILE_COUNT;
-            to[0] = art[t * 2];
-            to[1] = art[t * 2 + 1];
+            if (c)
+                c = OV_PAIR(ov_colours[c]);
+            TILE(to, w >> 16, c);
             to += PIC_W;
-            t = (int)w & LOMASK;
-            if (t >= TILE_COUNT)
-                t -= TILE_COUNT;
-            to[0] = art[t * 2];
-            to[1] = art[t * 2 + 1];
+            TILE(to, w & 0xFFFF, c);
             to += PIC_W;
         }
     }

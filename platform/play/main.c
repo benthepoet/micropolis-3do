@@ -26,6 +26,7 @@
 #include "../video/mapview.h"
 #include "../video/zoomview.h"
 #include "../video/citymap.h"
+#include "../video/overlay.h"
 #include "../video/spriteview.h"
 #include "../video/anim.h"
 #include "../game/game.h"
@@ -66,13 +67,16 @@ static const struct {
  * status lines (over 1) or the menu (2), or the city map instead (3). zoom 1 shows the zoomed-out view,
  * whose pixels sx and sy then are. zoom 2 ends the same, but until then each
  * picture is of another part of the map, every third the normal view, and
- * the animation runs. */
+ * the animation and the overlays run too. map is the overlay (overlay.h), or
+ * OV_COUNT for each of them in turn, TOUR blanks each, from "held" on, and
+ * then the first again. */
+#define TOUR 120
 #define MOST_EVENTS 8
 static struct {
     int place;
     unsigned long seed;
     int frame;
-    int sx, sy, tick, over, zoom;
+    int sx, sy, tick, over, zoom, map;
     struct { int at, kind, arg; } events[MOST_EVENTS];  /* requests */
     int nevents;
 } check;
@@ -132,7 +136,7 @@ static unsigned long now_us(Item timer)
 #define SAFE_Y 16
 #define ROW_H 10
 #define ROWS 4                       /* of the status */
-#define MENU_ROWS 7
+#define MENU_ROWS 8
 #define ST_W (36 * 8)                /* the cel's width */
 #define ST_BW 320                    /* the bitmap's (docs/DRAWING.md) */
 #define ST_H (MENU_ROWS * ROW_H)
@@ -226,12 +230,34 @@ static void status_rows(char rows[MENU_ROWS][64], int place,
 #define M_DISASTER 2
 #define M_RATE 3
 #define M_PAUSE 4
-#define M_MAP 5
-#define M_ENTRIES 6
+#define M_OVERLAY 5
+#define M_MAP 6
+#define M_ENTRIES 7
 
 static struct {
     int entry, place, speed, disaster, rate;
 } menu = { 0, 0, 2, 0, 0 };
+
+/* The overlay on the views, and what the city map shows. The titles are the
+ * original's, spelling and all (micropolis.tcl, MapTitles). */
+static const char *const overlays[OV_COUNT] = {
+    "Micropolis Overall Map", "Residential Zone Map", "Commercial Zone Map",
+    "Industrial Zone Map", "Power Grid Map", "Transportation Map",
+    "Population Density Map", "Rate of Growth Map", "Traffic Density Map",
+    "Pollution Desity Map", "Crime Rate Map", "Land Value Map",
+    "Fire Coverage Map", "Police Coverage Map"
+};
+static Overlay overlay;
+
+static void choose(int kind)
+{
+    OvData areas;
+
+    live_areas(&areas);
+    ov_set(&overlay, kind, &areas);
+    if (!checking)
+        kprintf("play: overlay %d\n", kind);
+}
 
 /* The city map: asked for, once the city holds, and then on the screen. */
 #define MAP_ASKED 1
@@ -250,6 +276,7 @@ static void menu_rows(char rows[MENU_ROWS][64], int stopped)
     sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
     sprintf(rows[M_RATE], "  Pictures: %s", rates[menu.rate].name);
     sprintf(rows[M_PAUSE], "  Pause: %s", stopped ? "yes" : "no");
+    sprintf(rows[M_OVERLAY], "  Overlay: %s", overlays[overlay.kind]);
     strcpy(rows[M_MAP], "  City map");
     if (map_made != 0)
         sprintf(rows[M_MAP], "  City map: %lu ms, %lu.%lu, then %lu.%lu",
@@ -304,6 +331,10 @@ static void menu_keys(u32 pressed, int stopped)
     case M_PAUSE:
         if (by != 0 || (pressed & ControlA))
             ask(LIVE_PAUSE, !stopped);
+        break;
+    case M_OVERLAY:
+        if (by != 0)
+            choose(turn(overlay.kind, by, OV_COUNT));
         break;
     case M_MAP:
         if (pressed & ControlA)
@@ -418,10 +449,11 @@ static const SvSprite *centre_on(const LiveShown *now, int type, View *v)
     return NULL;
 }
 
-/* The map and its sprites. */
+/* The map, with the overlay, and its sprites. */
 static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
 {
     View v;
+    Overlay *o = overlay.kind != OV_ALL ? &overlay : NULL;
 
     /* An earthquake's steps are halved too. */
     v = *at;
@@ -429,13 +461,14 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
     v.sy -= in_view(now->shake_y, v.zoom);
     view_limit(&v);
     if (v.zoom) {
-        zv_draw(bm, live_map(), &anim, tick, now->bolts,
+        zv_draw(bm, live_map(), &anim, tick, now->bolts, o,
                 sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy),
                 v.sx, v.sy);
         return;
     }
     mv_animate(&anim, tick);
     mv_blink(now->bolts);
+    mv_overlay(o);
     mv_follow(sv_cels(now->sprites, now->nsprites, v.sx, v.sy));
     mv_draw(bm, live_map(), v.sx, v.sy);
 }
@@ -477,6 +510,9 @@ static int wander(View *v, LiveShown *now, int n, int after)
     v->zoom = check.zoom != 0;
     v->sx = check.sx;
     v->sy = check.sy;
+    if ((check.zoom != 2 || held) && check.map < OV_COUNT &&
+        overlay.kind != check.map)
+        choose(check.map);
     if (check.zoom == 2 && held && after < RUNS_ON) {
         if (after < RUNS_ON / 2)
             return n;
@@ -484,6 +520,7 @@ static int wander(View *v, LiveShown *now, int n, int after)
         return check.tick;
     }
     if (check.zoom == 2 && !held) {
+        choose(n / 2 % OV_COUNT);
         v->zoom = n % 3 != 0;
         v->sx = n * 52 % (ZV_MAX_SX - ZV_MIN_SX + 1) + ZV_MIN_SX;
         v->sy = n * 37 % (ZV_MAX_SY - ZV_MIN_SY + 1) + ZV_MIN_SY;
@@ -503,8 +540,10 @@ static void display(void)
     int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
     int type = 0, followed = 0, after = 0, said = 0, tests = 0;
     /* Of the two screens, how many the city map isn't right on, and how many
-     * have nothing of it yet. */
-    int stale = 0, whole = 0;
+     * have nothing of it yet. back: the overlay the views had. again: its
+     * picture has to be made again, for another overlay. */
+    int stale = 0, whole = 0, back = 0, again = 0;
+    unsigned long toured = 0;        /* us, when the tour began */
     static View view, box;           /* box: the city map's */
     u32 old = 0;
 
@@ -551,15 +590,27 @@ static void display(void)
             map_open = menu_open = 0;
         if (held && check.over == 3 && !map_open) {
             wander(&view, &now, 0, 0);
+            box = view;
             map_open = MAP_ASKED;
         }
-        if (map_open == MAP_ASKED && holding) {
+        /* Each overlay in turn, by the clock, for a test's pictures. */
+        if (said && check.map == OV_COUNT) {
+            int nth = (int)((now_us(timer) - toured) / 16667UL / TOUR);
+
+            if (nth % OV_COUNT != overlay.kind && nth <= OV_COUNT) {
+                choose(nth % OV_COUNT);
+                again = map_open == MAP_SHOWN;
+            }
+        } else if (held && check.map == OV_COUNT && overlay.kind != OV_ALL)
+            choose(OV_ALL);
+        /* Once it is open, the city still holds for another. */
+        if ((map_open == MAP_ASKED && holding) || again) {
+            again = 0;
             t = now_us(timer);
-            cm_read(live_map());
+            cm_read(live_map(), &overlay);
             map_made = now_us(timer) - t;
             kprintf("play: city map made in %lu us, frame %ld\n", map_made,
                     frames_run);
-            box = view;
             stale = whole = 2;
             map_open = MAP_SHOWN;
             pressed = 0;
@@ -568,12 +619,22 @@ static void display(void)
             int bx = box.sx, by = box.sy;
 
             if (pressed & (ControlA | ControlC)) {
+                /* C leaves the views' overlay as it was, too. */
                 if (pressed & ControlA)
                     view = box;
+                else if (overlay.kind != back)
+                    choose(back);
                 kprintf("play: city map left for %d %d", view.sx, view.sy);
                 kprintf(", frame %ld\n", frames_run);
                 map_open = menu_open = 0;
                 since = woke = now_us(timer);
+                continue;
+            }
+            step = (pressed & ControlRightShift) ? 1 :
+                   (pressed & ControlLeftShift) ? -1 : 0;
+            if (step != 0) {
+                choose(turn(overlay.kind, step, OV_COUNT));
+                again = 1;
                 continue;
             }
             map_keys(buttons, &box);
@@ -597,6 +658,7 @@ static void display(void)
                     whole--;
             } else if (checking && !said) {
                 said = 1;
+                toured = now_us(timer);
                 kprintf("play: held\n");
             }
             WaitVBL(vbl, rates[menu.rate].moving);
@@ -608,9 +670,13 @@ static void display(void)
             menu_open = !menu_open;
             show = 1;
             unread = NULL;
-        } else if (menu_open)
+        } else if (menu_open) {
             menu_keys(pressed, now.stopped);
-        else {
+            if (map_open) {
+                box = view;
+                back = overlay.kind;
+            }
+        } else {
             /* 4 pixels a blank, M1's speed, or 16 with A. */
             step = ((buttons & ControlA) ? 16 : 4) * rates[menu.rate].moving;
             if (buttons & ControlLeft)
@@ -698,6 +764,7 @@ static void display(void)
             int i;
 
             said = 1;
+            toured = now_us(timer);
 
             for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
                 kprintf("play: row %s\n", rows[i]);
@@ -829,7 +896,7 @@ static void read_check(void)
 {
     s32 size = 0;
     char *text = (char *)LoadFile("check.txt", &size, MEMTYPE_ANY);
-    unsigned long v[8 + 3 * MOST_EVENTS];
+    unsigned long v[9 + 3 * MOST_EVENTS];
     const int most = (int)(sizeof v / sizeof v[0]);
     int i = 0, digit = 0;
     s32 at;
@@ -856,8 +923,9 @@ static void read_check(void)
     check.tick = (int)v[5];
     check.over = (int)v[6];
     check.zoom = (int)v[7];
+    check.map = (int)v[8];
     here = check.place;
-    for (i = 8; i + 2 < most && v[i + 1] != 0; i += 3) {
+    for (i = 9; i + 2 < most && v[i + 1] != 0; i += 3) {
         check.events[check.nevents].at = (int)v[i];
         check.events[check.nevents].kind = (int)v[i + 1];
         check.events[check.nevents++].arg = (int)v[i + 2];

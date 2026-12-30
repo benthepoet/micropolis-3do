@@ -740,27 +740,52 @@ def save(s, o):
     keys(s, 212, (("C", "Back"),))
 
 
-def map_side(s, maps=True):
-    """Beside the city map. maps: with the buttons for the other maps."""
-    s.text(264, 24, "Map", YELLOW)
-    if maps:
-        keys(s, 44, (("L", ""),), 264)
-        keys(s, 44, (("R", ""),), 282)
-        s.text(264, 58, "Next", GREY)
-    keys(s, 84, (("A", ""),), 264)
-    s.text(264, 98, "Go", GREY)
-    keys(s, 124, (("C", ""),), 264)
-    s.text(264, 138, "Close", GREY)
+# The original's colours (w_x.c), and its keys to them: legendmm.xpm and
+# legendpm.xpm. The power map has none there.
+VALUES = tuple(rgb(c) for c in ("ff0000", "ff7f00", "ffff00", "bfbfbf"))
+CHANGES = tuple(rgb(c) for c in ("00e600", "007f00", "ff7f00", "ffff00"))
+GRID = tuple(rgb(c) for c in ("ff0000", "6666e6", "bfbfbf"))
+PLAIN_KEY, VALUE_KEY, CHANGE_KEY, POWER_KEY = range(4)
+MAP_KEYS = (PLAIN_KEY,) * 4 + (POWER_KEY, PLAIN_KEY, VALUE_KEY, CHANGE_KEY) + \
+    (VALUE_KEY,) * 6            # for each of the 14 maps
+MAP_X, MAP_Y = 16, 24           # the city map's picture, at 2 pixels a tile
+
+
+def map_side(s, key):
+    """Beside the city map: the buttons, and what the colours mean."""
+    keys(s, 26, (("L", ""),), 264)
+    keys(s, 26, (("R", ""),), 282)
+    s.text(264, 40, "Next", GREY)
+    keys(s, 64, (("A", ""),), 264)
+    s.text(264, 78, "Go", GREY)
+    keys(s, 102, (("C", ""),), 264)
+    s.text(264, 116, "Close", GREY)
+    if key == POWER_KEY:
+        for i, (c, what) in enumerate(zip(GRID, ("On", "Off", "Wire"))):
+            s.fill(264, 146 + 26 * i, 31, 10, c)
+            s.text(264, 158 + 26 * i, what, GREY)
+    elif key != PLAIN_KEY:
+        top, colours, bottom = (("Max", VALUES, "Min") if key == VALUE_KEY
+                                else ("More", CHANGES, "Less"))
+        s.text(264, 146, top, GREY)
+        for i, c in enumerate(colours):
+            s.fill(264, 158 + 13 * i, 31, 12, c)
+        s.text(264, 212, bottom, GREY)
+
+
+def map_title(s, o, kind):
+    s.text(MAP_X, 12, o.maptitles[kind], YELLOW)
 
 
 def overlay_map(s, o):
     c = o.city("cities/kamakura.cty")
     s.fill(0, 0, W, H, PANEL)
-    draw_mini(s, o, c, 16, 20, 2)
-    s.frame(14, 18, 244, 204, EDGE)
-    x, y = 16 + VIEW[0] // 8, 20 + VIEW[1] // 8
+    draw_mini(s, o, c, MAP_X, MAP_Y, 2)
+    s.frame(MAP_X - 2, MAP_Y - 2, 244, 204, EDGE)
+    x, y = MAP_X + VIEW[0] // 8, MAP_Y + VIEW[1] // 8
     s.frame(x - 1, y - 1, 42, 32, YELLOW, 1)
-    map_side(s)
+    map_title(s, o, 0)
+    map_side(s, MAP_KEYS[0])
 
 
 SCREENS = (("00-title", title), ("01-start", start),
