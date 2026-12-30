@@ -3,7 +3,7 @@
  * 2026. EA's additional terms apply: ref/micropolis-activity/README.
  *
  * Only this file calls the core while a city runs, and live_show, live_map,
- * live_areas and read_chalk only read it. What it does could be written as a test script
+ * live_areas and what is under them for the chalk only read it. What it does could be written as a test script
  * (docs/SCRIPT_FORMAT.md), and playcheck.py does that. */
 #include "string.h"
 #include "stdio.h"
@@ -156,10 +156,17 @@ use_tool(int kind, int arg)
         GameToolUp(x, y);
 }
 
-/* The chalk's lines for the display, which can interrupt this anywhere. So a
- * change is made in the one that isn't shown, and then that one is. */
-static Chalk chalk[2];
+/* The chalk's lines for the display, which can interrupt this anywhere. So
+ * what takes many stores is made in the one that isn't shown, and then that
+ * one is. */
+static Chalk *chalk;
 static const Chalk *volatile chalk_shown;
+
+void
+live_chalk_room(Chalk *two)
+{
+    chalk = two;
+}
 
 const Chalk *
 live_chalk(void)
@@ -167,92 +174,87 @@ live_chalk(void)
     return chalk_shown;
 }
 
-/* Lists the stroke that begins at a tile with a step of this kind, if one
- * does. */
-static void
-strokes(Chalk *c, int x, int y, int kind)
-{
-    static const signed char dx[5] = { 0, 1, 1, 0, -1 };
-    static const signed char dy[5] = { 0, 0, 1, 1, 1 };
-    int way = kind == CK_RIGHT ? 1 : kind == CK_RIGHT_DOWN ? 2 :
-              kind == CK_DOWN ? 3 : kind == CK_LEFT_DOWN ? 4 : 0;
-    int by = dx[way] * LIVE_TILES_Y + dy[way], n = 1;
-    const unsigned char *at = c->at + x * LIVE_TILES_Y + y;
-    ChalkStroke *s;
+static int inks;                     /* how many lines that is */
+static int points;                   /* of the line that is being drawn */
+/* It is a dot so far: 1 if that is the last stroke, 2 if it is another. */
+static int dot;
 
-    /* A step ends on the map, so what is after one always is. */
-    if (way != 0) {
-        int px = x - dx[way], py = y - dy[way];
-
-        if (px >= 0 && px < LIVE_TILES_X && py >= 0 && (at[-by] & kind))
-            return;                  /* it began before */
-        while (at[n * by] & kind)
-            n++;
-    }
-    if (c->nstrokes == CK_STROKES)
-        return;
-    s = &c->strokes[c->nstrokes++];
-    s->x = (unsigned char)x;
-    s->y = (unsigned char)y;
-    s->kind = (unsigned char)kind;
-    s->steps = (unsigned char)(way == 0 ? 0 : n);
-}
-
+/* All of them anew, which takes a few ms. */
 static void
 read_chalk(void)
 {
     Chalk *c = chalk_shown == &chalk[0] ? &chalk[1] : &chalk[0];
-    unsigned char *to = c->at;
-    int x, y, kind;
     const Ink *ink;
+    int x, y, kind;
 
+    inks = 0;
     if (sim->overlay == NULL) {
         chalk_shown = NULL;
         return;
     }
-    memset(to, 0, sizeof c->at);
-    c->nstrokes = 0;
+    chalk_clear(c);
     for (ink = sim->overlay; ink != NULL; ink = ink->next) {
         int px = ink->points[0].x, py = ink->points[0].y, i;
 
-        x = px >> 4;
-        y = py >> 4;
-
+        inks++;
         if (ink->length == 1)
-            to[x * LIVE_TILES_Y + y] |= CK_DOT;
+            c->at[(px >> 4) * LIVE_TILES_Y + (py >> 4)] |= CK_DOT;
         for (i = 1; i < ink->length; i++) {
-            int x0 = x, y0 = y;
+            int x0 = px >> 4, y0 = py >> 4;
 
             px += ink->points[i].x;
             py += ink->points[i].y;
-            x = px >> 4;
-            y = py >> 4;
-            /* From the upper end, or the left one. */
-            if (y == y0)
-                to[(x < x0 ? x : x0) * LIVE_TILES_Y + y] |= CK_RIGHT;
-            else if (x == x0)
-                to[x * LIVE_TILES_Y + (y < y0 ? y : y0)] |= CK_DOWN;
-            else if ((x > x0) == (y > y0))
-                to[(x < x0 ? x : x0) * LIVE_TILES_Y + (y < y0 ? y : y0)] |=
-                    CK_RIGHT_DOWN;
-            else
-                to[(x > x0 ? x : x0) * LIVE_TILES_Y + (y < y0 ? y : y0)] |=
-                    CK_LEFT_DOWN;
+            kind = chalk_step(x0, y0, px >> 4, py >> 4, &x, &y);
+            c->at[x * LIVE_TILES_Y + y] |= kind;
         }
     }
-    /* Most tiles have none, so 4 at a time. */
-    for (x = 0; x < LIVE_TILES_X; x++, to += LIVE_TILES_Y)
-        for (y = 0; y < LIVE_TILES_Y; y++) {
-            if (y % 4 == 0 && *(const unsigned long *)(to + y) == 0) {
-                y += 3;
-                continue;
-            }
-            for (kind = to[y] ? CK_RIGHT : CK_DOT + 1; kind <= CK_DOT;
-                 kind <<= 1)
-                if (to[y] & kind)
-                    strokes(c, x, y, kind);
-        }
+    chalk_list(c);
     chalk_shown = c;
+}
+
+/* After the chalk or the eraser was used. A step of the chalk is only added to
+ * what is shown. */
+static void
+follow_chalk(int kind)
+{
+    Chalk *c = chalk_shown == &chalk[1] ? &chalk[1] : &chalk[0];
+    const Ink *ink, *last = NULL;
+    int n = 0, x, y, added, x1, y1;
+
+    for (ink = sim->overlay; ink != NULL; ink = ink->next) {
+        last = ink;
+        n++;
+    }
+    if (editor_view->tool_state == eraserState) {
+        if (n != inks)
+            read_chalk();
+        return;
+    }
+    x1 = last->last_x >> 4;
+    y1 = last->last_y >> 4;
+    if (kind == LIVE_DOWN) {
+        inks = n;
+        points = 1;
+        if (chalk_shown == NULL)
+            chalk_clear(c);
+        else if (c->at[x1 * LIVE_TILES_Y + y1] & CK_DOT) {
+            dot = 0;                 /* another line's, which stays */
+            return;
+        }
+        added = chalk_add(c, x1, y1, CK_DOT, 0);
+        chalk_shown = c;
+        dot = added ? 1 : 2;
+        return;
+    }
+    if (last->length == points)
+        return;
+    points = last->length;
+    n = chalk_step((last->last_x - last->points[points - 1].x) >> 4,
+                   (last->last_y - last->points[points - 1].y) >> 4,
+                   x1, y1, &x, &y);
+    if (dot == 2 || !chalk_add(c, x, y, n, dot))
+        read_chalk();
+    dot = 0;
 }
 
 void
@@ -282,9 +284,8 @@ live_request(int kind, int arg)
         use_tool(kind, arg);
         if (editor_view->tool_state == chalkState ||
             editor_view->tool_state == eraserState)
-            read_chalk();
-    }
-    else if (kind == LIVE_OPTION)
+            follow_chalk(kind);
+    } else if (kind == LIVE_OPTION)
         set_option(arg / 2, arg % 2);
     else if (kind == LIVE_PAN)
         GamePan(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);

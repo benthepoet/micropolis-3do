@@ -242,7 +242,16 @@ void cm_chalk(const unsigned char *chalk)
         for (y = 0; y < MV_WORLD_Y; y++) {
             int c = *chalk++, px = x * 2, py = y * 2;
 
-            if (c == 0)
+            /* The original forgets to make a dot's place smaller (BUG-028,
+               DrawMapInk): 3 pixels a tile there, 2 here. */
+            if (c & CK_DOT) {
+                int far_x = (x * 16 + 7) * 2 / 3;
+                int far_y = (y * 16 + (y == 0 ? 10 : 7)) * 2 / 3;
+
+                if (far_x < PIC_W && far_y < PIC_H)
+                    dot(far_x, far_y);
+            }
+            if (!(c & ~CK_DOT))
                 continue;
             dot(px, py);
             if (c & CK_RIGHT) {

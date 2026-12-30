@@ -5,7 +5,7 @@ Version 1, for M0b. The plan has this table updated at every milestone.
 
 **Everything fits.** The game uses about 1,345 KB of the 1,472 KB of main
 memory a program gets, with every sound it needs loaded. That leaves
-127 KB spare, and about 353 KB of video memory besides.
+127 KB spare, and about 259 KB of video memory besides.
 
 ## What there is
 
@@ -56,7 +56,8 @@ drawn rarely, so they go here first:
 | Saving: the packer's memory, the city and the packed save (`docs/SAVE_SIZES.md`) | 71 |
 | Text and HUD bitmaps | 40 |
 | The city map's picture (`platform/video/citymap.c`), kept all the time | 94 |
-| **Spare** | **353** |
+| Chalk: its lines twice, and 800 cels (`platform/video/chalk.h`, `chalkview.c`), kept all the time | 94 |
+| **Spare** | **259** |
 
 ## Tiles and palettes
 

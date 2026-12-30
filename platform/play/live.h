@@ -87,6 +87,8 @@ long live_frame(void);
 const unsigned short *live_map(void);
 /* The chalk's lines, or NULL if there are none. Ask anew for each picture. */
 const Chalk *live_chalk(void);
+/* Before live_start: room for two of them. */
+void live_chalk_room(Chalk *two);
 /* The simulation's own arrays, for the overlays. They stay where they are. */
 void live_areas(OvData *to);
 void live_show(LiveShown *to);

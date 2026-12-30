@@ -13,6 +13,8 @@
 #include "bars.h"
 #include "mapview.h"
 
+#include "mem.h"
+
 /* Room for a screen full of slants both ways, but not zoomed out, where four
  * times as many fit. What is over isn't drawn. */
 #define MOST 800
@@ -29,12 +31,17 @@ static const int rows_of[2] = { 19, 10 }, wide[2] = { 22, 12 };
 
 static u32 white[2][2] = { { (u32)WHITE << 16, 0 } };
 static u32 inks[2][1];               /* see-through, and the white */
-static CCB cels[MOST];
+static CCB *cels;
 static int used;
 
-void ck_init(void)
+Err ck_init(void)
 {
     int zoom, i;
+
+    /* Main memory is short (docs/BUDGETS.md). */
+    cels = (CCB *)AllocMem((s32)(MOST * sizeof(CCB)), MEMTYPE_VRAM);
+    if (cels == NULL)
+        return -1;
 
     white[1][0] = BARS_DARK(white[0][0]) & 0xFFFF0000UL;
     inks[0][0] = white[0][0] >> 16;
@@ -47,6 +54,7 @@ void ck_init(void)
             slants[zoom][0][i * 2] = bits >> i;
             slants[zoom][1][i * 2] = bits >> (rows_of[zoom] - 1 - i);
         }
+    return 0;
 }
 
 static CCB *next_cel(void)
@@ -108,31 +116,40 @@ static void slant(int x, int y, int zoom, int left)
 
 CCB *ck_cels(CCB *list, const Chalk *chalk, int sx, int sy, int tile)
 {
-    const ChalkStroke *s = chalk->strokes, *end = s + chalk->nstrokes;
+    const volatile unsigned long *at = chalk->strokes;
+    const volatile unsigned long *end = at + chalk->nstrokes;
     int zoom = tile == 8, thick = zoom ? 2 : 3, shift = zoom ? 3 : 4;
     /* From a tile's corner to the first pixel of a line through its middle. */
     int in = zoom ? 3 : 7;
 
     used = 0;
-    for (; s < end; s++) {
-        int x = (s->x << shift) + in - sx, y = (s->y << shift) + in - sy;
-        int kind = s->kind, n = s->steps, first, last;
+    for (; at < end; at++) {
+        unsigned long s = *at;
+        int x = (CK_X(s) << shift) + in - sx, y = (CK_Y(s) << shift) + in - sy;
+        int kind = CK_KIND(s), n = CK_STEPS(s), first, last;
 
-        /* All of a stroke but its thickness is right of x and under y, or
-           left of x for CK_LEFT_DOWN. */
-        if (y >= MV_SCREEN_H || y + (n << shift) + 4 <= 0)
+        /* What is past its ends is at most 2 pixels before, and up to the
+           fifth after. */
+        if (y >= MV_SCREEN_H + 2 || y + (n << shift) + 5 <= 0)
             continue;
-        if (kind == CK_LEFT_DOWN ? x + 4 <= 0 || x - (n << shift) > MV_SCREEN_W
-                                 : x > MV_SCREEN_W || x + (n << shift) + 4 <= 0)
+        if (kind == CK_LEFT_DOWN ?
+            x + 5 <= 0 || x - (n << shift) >= MV_SCREEN_W + 2 :
+            x >= MV_SCREEN_W + 2 || x + (n << shift) + 5 <= 0)
             continue;
         if (kind == CK_RIGHT)
             box(x, y, (n << shift) + thick, thick);
         else if (kind == CK_DOWN)
             box(x, y, thick, (n << shift) + thick);
         else if (kind == CK_DOT) {
-            /* 6 pixels wide and round, or 4. */
-            box(x - 1, y, zoom ? 4 : 6, zoom ? 2 : 4);
-            box(x, y - 1, zoom ? 2 : 4, zoom ? 4 : 6);
+            /* 6 pixels wide and round, from 3 before the middle as the
+               original's, or 4. */
+            if (zoom) {
+                box(x - 1, y, 4, 2);
+                box(x, y - 1, 2, 4);
+            } else {
+                box(x - 2, y - 1, 6, 4);
+                box(x - 1, y - 2, 4, 6);
+            }
         } else {
             /* Only the steps in the screen's rows. */
             first = y + tile + 4 <= 0 ? -(y + 4) >> shift : 0;
@@ -141,11 +158,11 @@ CCB *ck_cels(CCB *list, const Chalk *chalk, int sx, int sy, int tile)
                 last = n - 1;
             for (; first <= last; first++) {
                 int down = first << shift;
-                int at = kind == CK_RIGHT_DOWN ? x - 1 + down :
+                int left = kind == CK_RIGHT_DOWN ? x - 1 + down :
                          x - tile - 1 - down;
 
-                if (at < MV_SCREEN_W && at + wide[zoom] > 0)
-                    slant(at, y + down, zoom, kind == CK_LEFT_DOWN);
+                if (left < MV_SCREEN_W && left + wide[zoom] > 0)
+                    slant(left, y + down, zoom, kind == CK_LEFT_DOWN);
             }
         }
     }

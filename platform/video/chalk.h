@@ -17,17 +17,39 @@
 #define CK_LEFT_DOWN 8
 #define CK_DOT 16
 
-typedef struct ChalkStroke {
-    unsigned char x, y, kind, steps; /* from its upper end, or its left one */
-} ChalkStroke;
+/* Steps that go on straight, in one word, so that one store changes it: the
+ * tile at its upper end, or its left one, the kind, and how many steps. */
+#define CK_STROKE(x, y, kind, steps) \
+    ((unsigned long)(x) << 24 | (unsigned long)(y) << 16 | \
+     (unsigned long)(kind) << 8 | (unsigned long)(steps))
+#define CK_X(s) ((int)((s) >> 24))
+#define CK_Y(s) ((int)((s) >> 16 & 255))
+#define CK_KIND(s) ((int)((s) >> 8 & 255))
+#define CK_STEPS(s) ((int)((s) & 255))
 
 /* More strokes than this aren't in the views, only on the city map. */
 #define CK_STROKES 2048
 
+/* The display can interrupt the city anywhere, so a stroke is written before
+ * it is counted. */
 typedef struct Chalk {
-    int nstrokes;                    /* first, so that at begins a word */
+    volatile int nstrokes;           /* first, so that at begins a word */
     unsigned char at[120 * 100];     /* in the map's order */
-    ChalkStroke strokes[CK_STROKES];
+    volatile unsigned long strokes[CK_STROKES];
 } Chalk;
+
+void chalk_clear(Chalk *c);
+
+/* What goes from one tile to one beside it: the kind, and in *x and *y the
+ * tile that has it. */
+int chalk_step(int x0, int y0, int x1, int y1, int *x, int *y);
+
+/* Lists the strokes of what at has. */
+void chalk_list(Chalk *c);
+
+/* Adds a step or a dot, to the last stroke if that goes on. 0: the list is
+ * full, and only at has it. over isn't 0: the last stroke is a dot that this
+ * step takes the place of. */
+int chalk_add(Chalk *c, int x, int y, int kind, int over);
 
 #endif

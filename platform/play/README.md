@@ -61,6 +61,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
 | `../video/chalkview.c` | The chalk's lines. `live.c` lists them (`../video/chalk.h`). |
 | `../video/toolview.c`, `../video/text.c` | The tools' screen, and text in the interface's font. |
+| `chalktest.c` | The chalk's lines, pixel by pixel, on the PC. |
 | `replay.c` | Button presses from a file, for the checks. |
 | `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
 | `host.c` | Files, memory and strings, from Portfolio. It writes nothing. |
@@ -87,6 +88,8 @@ and `platform/video/`.
 - **The chalk's lines** go over the map and its sprites, in both views, and on
   the city map. They are the original's 3 pixels wide, or 2 zoomed out. The
   eraser takes a whole line, as the original's does.
+  A dot isn't where it should be on the city map, or not there at all, as in the
+  original (BUG-028).
 - **Not there yet** (M7): the query answers nothing, and no message says why a
   tool wouldn't work.
 - **The display only reads the core.** The bolts on unpowered buildings
@@ -336,12 +339,20 @@ With 64 sprites spread over the screen, the bars included (a changed copy; the
 original has no more than a few), the worst picture takes 27.4 ms, zoomed out in
 Kobe with pollution and the HUD. None was late.
 
-**The chalk** costs nothing while there is none. A grid of lines 4 tiles apart
-over the whole map takes up to 3.3 ms a picture, and 4.7 zoomed out, where the
-worst picture is Kobe's corner with pollution, 27.2 ms. A step at a slant is a cel of
-its own, so slants cost more: a screen with every step there can be, both ways,
-takes 50 ms more, and 70 zoomed out, where it doesn't all fit. Pictures are late
-then. The city is right all the same.
+**The chalk** costs a picture nothing while there is none. A grid of lines 4
+tiles apart over the whole map takes 3.4 to 3.7 ms a picture, and 4.2 to 4.8
+zoomed out, where the worst picture, Kobe's corner with pollution, took 26 ms.
+That comes out of the 33 ms that a picture has, and so out of the city's time.
+
+A step at a slant is a cel of its own, so slants cost more: a screen with every
+step there can be, both ways, takes 40 to 70 ms more. Nothing pays for that:
+pictures are late, and the city runs slower, until the lines are erased or out of
+the screen. It takes over a thousand steps of the cursor to draw, so it was
+left. There is room for 800 cels a picture, and for 2,048 strokes on the map.
+Lines past that are kept, but aren't drawn in the views.
+
+The city adds each step of a line in 0.15 ms, and 1 ms when it is the first line.
+When the eraser takes a line, the rest are listed anew: 10 ms, once.
 
 **The tools' screen** takes 27 ms to open, on each of the two screens, and 12 ms
 for each choice after that. A choice draws the whole panel again, though little

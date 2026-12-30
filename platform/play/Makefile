@@ -33,7 +33,7 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalkview.c bars.c text.c hud.c toolview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c anim.c) \
         $(UP)/platform/input/cursor.c \
         $(addprefix $(HERE)/,main.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
@@ -116,7 +116,7 @@ $(OUT)/pacetest: $(HERE)/pacetest.c $(HERE)/pace.c $(HERE)/pace.h $(HERE)/live.c
 # button presses (inputcheck.py).
 INPUT_SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
   $(UP)/platform/runner/statehash.c $(UP)/platform/runner/host.c \
-  $(UP)/platform/input/cursor.c $(addprefix $(HERE)/,live.c replay.c inputtest.c)
+  $(UP)/platform/video/chalk.c $(UP)/platform/input/cursor.c $(addprefix $(HERE)/,live.c replay.c inputtest.c)
 INPUT_OBJS := $(patsubst $(UP)/%.c,$(OUT)/pc/%.o,$(INPUT_SRCS))
 $(OUT)/pc/core/rand.o: PCEXTRA := -Dstatic= -Dnext=ref_rand_next
 $(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
@@ -130,6 +130,12 @@ $(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/vid
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c -o $@
 
+# The chalk's lines, pixel by pixel.
+CHALK_SRCS := $(HERE)/chalktest.c $(addprefix $(UP)/platform/video/,chalkview.c chalk.c bars.c)
+$(OUT)/chalktest: $(CHALK_SRCS) $(HERE)/pcstub/graphics.h $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(CHALK_SRCS) -o $@
+
 # The controller with a city that can't always take a request.
 $(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
 	@mkdir -p $(@D)
@@ -140,10 +146,11 @@ $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/p
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
 	$(OUT)/pacetest
 	$(OUT)/cursortest
 	$(OUT)/zoomtest
+	$(OUT)/chalktest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt
 	python3 $(TOOLS)/overlays.py $(REF) < $(OUT)/overlays.txt
 	$(MAKE) -s -C $(UP)/tools/emu

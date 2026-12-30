@@ -1272,6 +1272,7 @@ int main(int argc, char **argv)
 {
     static Pace pace;
     const char *what;
+    Chalk *lines;
     Item thread;
     int done = 0;
 
@@ -1288,7 +1289,12 @@ int main(int argc, char **argv)
     }
     cv_init();
     hud_init();
-    ck_init();
+    lines = (Chalk *)AllocMem((s32)(2 * sizeof(Chalk)), MEMTYPE_VRAM);
+    if (lines == NULL || ck_init() < 0) {
+        kprintf("play: no memory for the chalk\n");
+        return 1;
+    }
+    live_chalk_room(lines);
     read_check();
     read_replay();
     loading = 1;

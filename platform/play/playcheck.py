@@ -406,14 +406,17 @@ def chalk_pixels(lines, tile):
     for line in lines:
         if len(line) == 1 and tile > 2:
             # A round dot of 6 pixels, or 4.
-            # Around the middle of a line's width, as near as it can be.
-            r = 3 if tile == 16 else 2
-            cx, cy = (v * tile + tile // 2 - (tile == 8) for v in line[0])
-            out |= {(cx + x, cy + y) for x in range(1 - r, r + 1)
-                    for y in range(1 - r, r + 1)
-                    if not (x in (1 - r, r) and y in (1 - r, r))}
+            # As the original's circle, from 3 pixels before the middle.
+            r = tile // 8 + 1
+            cx, cy = (v * tile + tile // 2 for v in line[0])
+            out |= {(cx + x, cy + y) for x in range(-r, r)
+                    for y in range(-r, r)
+                    if not (x in (-r, r - 1) and y in (-r, r - 1))}
         elif len(line) == 1:
-            out.add((line[0][0] * 2, line[0][1] * 2))
+            # The original forgets to make its place smaller (BUG-028).
+            x, y = ((v * 16 + 7) * 2 // 3 for v in line[0])
+            if x < 240 and y < 200:
+                out.add((x, y))
         for a, b in zip(line, line[1:]):
             (x0, y0), (x1, y1) = sorted((a, b), key=lambda p: p[::-1])
             dx, dy = x1 - x0, y1 - y0
@@ -1050,23 +1053,72 @@ def chalk_map(_):
             at = [at[0] + dx, at[1] + dy]
             line.append(tuple(at))
     t += 400
-    city_map_shot()
+    t = city_map_shot()
+    # Another kind of map, and back.
+    press("r", after=40)
+    press("l", after=40)
+    shots.append(WORK + "/chalk-map-again.rgb555")
+    presses.extend(["--shot", "%d:%s" % (t, shots[-1])])
+    t += 20
+    press("c")
+    # The eraser on the line's end takes the only line.
+    press("r")
+    press("a")
+    t = city_map_shot()
+    press("c")
+    # A dot, which the original doesn't show here, a line, and another city.
+    press("l")
+    press("a")
+    press("left")
+    press("left")
+    presses.extend(["--press", "%d:80:a" % t])
+    t += 10
+    press("left")
+    press("left", after=80)
+    t = city_map_shot()
+    press("c")
+    for key in ("p", "down", "right", "a"):
+        press(key)
+    t += 500
+    for key in ("p", "up", "a"):
+        press(key)
+    shots.append(WORK + "/chalk-map-city.rgb555")
+    presses.extend(["--shot", "%d:%s" % (t + 60, shots[-1])])
     code, text, said = opera("chalk-map", disc("chalk-map", None),
                              presses + ["--frames", str(t + 200)])
     if code or "fatal" in said:
         return "FAILED chalk-map: oprun %d: %s %s" % (code, text, said[-300:])
-    before, after = (struct.unpack(">76800H", open(s, "rb").read())
-                     for s in shots)
+    before, after, again, wiped, more, city = (
+        struct.unpack(">76800H", open(s, "rb").read()) for s in shots)
     for shot in shots:
         png(shot)
-    x0, y0 = (int(v) for v in re.findall(r"play: cursor (\d+) (\d+)", said)[-1])
+    # The line ended 4 steps to the right of the cursor's last place here. After
+    # that it is in the other city.
+    x0, y0 = (int(v) for v in re.findall(r"play: cursor (\d+) (\d+)", said)[-2])
+    x0 += 4
     line = [(x0 + x - at[0], y0 + y - at[1]) for x, y in line]
-    want = {(24 + y) * 320 + 16 + x for x, y in chalk_pixels([line], 2)}
+    def spots(*lines):
+        return {(24 + y) * 320 + 16 + x for x, y in chalk_pixels(lines, 2)}
+
+    def whites(shot):
+        return {i for i in range(76800) if shot[i] & 0x7fff == mockups.WHITE
+                and i // 320 < 226 and i % 320 < 258}
+
+    want = spots(line)
     # But for the view's box, which moved with the cursor.
     got = {i for i in range(76800) if before[i] != after[i] and
            mockups.YELLOW not in (before[i] & 0x7fff, after[i] & 0x7fff)}
     if got != want or {after[i] & 0x7fff for i in want} != {mockups.WHITE}:
         return "FAILED chalk-map: %d pixels, not %d" % (len(got), len(want))
+    if again != after:
+        return "FAILED chalk-map: not the same after another map"
+    x, y = line[-1]
+    short = [(x - i, y) for i in (2, 3, 4)]
+    clean = whites(before)
+    if whites(wiped) != clean or whites(more) != clean | spots(short) or \
+            whites(city) & spots(short, line) or city == more:
+        return "FAILED chalk-map: %d, %d and %d white pixels" % (
+            len(whites(wiped)), len(whites(more)), len(whites(city)))
     return "chalk-map: a line of %d steps on the city map" % (len(line) - 1)
 
 

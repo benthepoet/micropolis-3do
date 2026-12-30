@@ -9,7 +9,8 @@
 #include "graphics.h"
 #include "chalk.h"
 
-void ck_init(void);
+/* Returns 0, or -1 without the memory for it. */
+Err ck_init(void);
 
 /* The lines for a view at (sx, sy), of tiles of 16 or 8 pixels, joined to
  * list, which they cover. */
