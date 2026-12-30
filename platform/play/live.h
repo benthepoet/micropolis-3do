@@ -5,6 +5,7 @@
 #ifndef LIVE_H
 #define LIVE_H
 
+#include "../video/overlay.h"
 #include "../video/sprite.h"
 
 typedef struct LivePlace {
@@ -59,6 +60,8 @@ int live_stopped(void);
  * -1 if nothing is left to run. Not while live_stopped. */
 long live_frame(void);
 const unsigned short *live_map(void);
+/* The simulation's own arrays, for the overlays. They stay where they are. */
+void live_areas(OvData *to);
 void live_show(LiveShown *to);
 
 #endif

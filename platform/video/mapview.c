@@ -29,9 +29,17 @@
  * (g_bigmap.c:131-136). That filter is on only after the editor's
  * DynamicFilter command sets it (w_editor.c:716-729); weditor.tcl starts
  * it at 0 (line 76). tools/m1/render.py draws the same view on the PC.
+ *
+ * An overlay (overlay.h) hides tiles and tints others. A tinted tile is drawn
+ * with a palette that is already mixed: mixing with the screen is too slow on
+ * the FZ-1 (docs/INTERFACE.md). Only the game has them (MV_OVERLAYS), so the
+ * other discs with this view stay as they were.
  */
 #include "mapview.h"
 #include "anim.h"
+#ifdef MV_OVERLAYS
+#include "overlay.h"
+#endif
 
 #include "blockfile.h"
 #include "graphics.h"
@@ -56,6 +64,11 @@
 
 static unsigned char *tiles;
 static u16 *plut;
+#ifdef MV_OVERLAYS
+static u32 mixed[OV_TINTS][8];       /* the palette, tinted. The first isn't */
+static u32 solids[OV_SOLIDS][TILE_BYTES / 4];
+static Overlay *overlay;
+#endif
 static CCB cels[COLS * ROWS];
 static CCB *follow;
 static const Anim *anim_now;
@@ -78,6 +91,19 @@ void mv_follow(CCB *more)
     follow = more;
 }
 
+#ifdef MV_OVERLAYS
+void mv_overlay(Overlay *o)
+{
+    int i;
+
+    if (o == NULL && overlay != NULL)
+        for (i = 0; i < COLS * ROWS; i++)
+            cels[i].ccb_PLUTPtr = plut;
+    overlay = o;
+}
+
+#endif
+
 Err mv_init(const char **what)
 {
     s32 size;
@@ -91,6 +117,11 @@ Err mv_init(const char **what)
     plut = (u16 *)LoadFile("m1/tiles.plut", &size, MEMTYPE_CEL);
     if (plut == NULL || size != 32)
         return -1;
+#ifdef MV_OVERLAYS
+    if (!ov_solid_tiles((u32 *)plut, solids[0], TILE_BYTES / 4))
+        return -1;
+    ov_palettes((u32 *)plut, mixed);
+#endif
     *what = "";
 
     for (i = 0; i < COLS * ROWS; i++) {
@@ -130,6 +161,40 @@ static void mv_black(Item bitmap, int x0, int y0, int x1, int y1)
     SetFGPen(&gc, MakeRGB15(0, 0, 0));
     FillRect(bitmap, &gc, &rect);
 }
+
+#ifdef MV_OVERLAYS
+/* Puts the overlay on the cels of a picture whose first tile is (tx0, ty0).
+ * It is a pass of its own because one more test in mv_draw's loop cost 1.2 ms
+ * a picture in Opera, without any overlay. */
+static void lay_over(const unsigned short *map, int tx0, int ty0)
+{
+    Overlay *o = overlay;
+    int r, c, t;
+
+    ov_look(o, tx0, ty0, tx0 + COLS, ty0 + ROWS);
+    for (c = 0; c < COLS; c++) {
+        int mx = tx0 + c;
+        const unsigned char *tints;
+        CCB *cel = &cels[c];
+
+        if ((unsigned)mx >= MV_WORLD_X)
+            continue;
+        tints = o->tints[mx / 2];
+        for (r = 0; r < ROWS; r++, cel += COLS) {
+            int my = ty0 + r;
+
+            if ((unsigned)my >= MV_WORLD_Y)
+                continue;
+            cel->ccb_PLUTPtr = mixed[tints[my / 2]];
+            if (o->filters &&
+                (t = ov_tile(o, map[mx * MV_WORLD_Y + my])) >= 0)
+                cel->ccb_SourcePtr = (CelData *)(
+                    t >= OV_SOLID ? (unsigned char *)solids[t - OV_SOLID] :
+                    tiles + t * TILE_BYTES);
+        }
+    }
+}
+#endif
 
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
 {
@@ -191,6 +256,10 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
             cel->ccb_YPos = (Coord)y;
         }
     }
+#ifdef MV_OVERLAYS
+    if (overlay != NULL)
+        lay_over(map, tx0, ty0);
+#endif
     cel = &cels[COLS * ROWS - 1];
     if (follow != NULL) {
         cel->ccb_Flags &= ~CCB_LAST;

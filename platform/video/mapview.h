@@ -10,6 +10,7 @@
 #include "graphics.h"
 
 struct Anim;
+struct Overlay;
 
 #define MV_WORLD_X 120
 #define MV_WORLD_Y 100
@@ -35,6 +36,11 @@ void mv_animate(const struct Anim *a, int frame);
 /* From now on mv_draw shows a lightning bolt on every building without
    power (on not 0), as the original does half of the time, or doesn't. */
 void mv_blink(int on);
+
+/* From now on mv_draw shows the map as o says (overlay.h), and reads its areas
+   itself. NULL, as at the start: as it is. Only with MV_OVERLAYS defined
+   (mapview.c). */
+void mv_overlay(struct Overlay *o);
 
 /* From now on mv_draw draws these cels after the map, in the same list:
    the first of a list whose last has CCB_LAST set. NULL, as at the start:

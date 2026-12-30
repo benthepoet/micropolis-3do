@@ -2,8 +2,8 @@
 /* Part of a modified version of Micropolis: a port to the 3DO, begun in
  * 2026. EA's additional terms apply: ref/micropolis-activity/README.
  *
- * Only this file calls the core while a city runs, and live_show and
- * live_map only read it. What it does could be written as a test script
+ * Only this file calls the core while a city runs, and live_show, live_map
+ * and live_areas only read it. What it does could be written as a test script
  * (docs/SCRIPT_FORMAT.md), and playcheck.py does that. */
 #include "string.h"
 #include "stdio.h"
@@ -157,6 +157,19 @@ const unsigned short *
 live_map(void)
 {
     return (const unsigned short *)Map[0];
+}
+
+void
+live_areas(OvData *to)
+{
+    to->density = PopDensity[0];
+    to->traffic = TrfDensity[0];
+    to->pollution = PollutionMem[0];
+    to->crime = CrimeMem[0];
+    to->land = LandValueMem[0];
+    to->growth = RateOGMem[0];
+    to->fire = FireRate[0];
+    to->police = PoliceMapEffect[0];
 }
 
 void

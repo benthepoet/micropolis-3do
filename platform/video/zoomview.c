@@ -13,6 +13,11 @@
  * The screen then needs up to 4 cels, one for each part the wrap cuts it
  * into.
  *
+ * An overlay (overlay.h) changes which tiles are in the picture, and tints
+ * areas of it. Each run of areas of one tint is then a cel of its own, with a
+ * palette that is already mixed: mixing with the screen is too slow on the
+ * FZ-1 (docs/INTERFACE.md).
+ *
  * The map has to start on a word, as the core's does.
  *
  * The tiles are the original's at half their size (tools/m1/small.py), with
@@ -21,6 +26,7 @@
  */
 #include "zoomview.h"
 #include "anim.h"
+#include "overlay.h"
 
 #include "blockfile.h"
 #include "graphics.h"
@@ -42,7 +48,9 @@
                     CCB_BGND | CCB_NOBLK)
 
 static const u32 *tiles;             /* 8 words each */
-static u16 *plut;
+static u32 *plut;                    /* 16 colours */
+static u32 mixed[OV_TINTS][8];       /* it, tinted. The first isn't */
+static u32 solids[OV_SOLIDS][8];
 static u32 *picture;                 /* ROWS * ROW_WORDS */
 /* What is at each place in it, for two tiles, one above the other. */
 typedef struct Pair {
@@ -51,7 +59,11 @@ typedef struct Pair {
     int tile[2];                     /* the tiles they show */
 } Pair;
 static Pair pairs[COLS][ROWS / 2];
-static CCB parts[4];
+/* 4 without tints. With them: 41 by 31 tiles are up to 21 by 16 areas, and
+ * the wrap can cut a run of each row in two. */
+#define PARTS (22 * 16)
+static CCB parts[PARTS];
+static int overlaid;                 /* the kind of overlay in the picture */
 
 /* What each tile number needs. Most tiles of a built-up city have the map's
  * animation bit, but few of them have more than one picture. */
@@ -71,9 +83,10 @@ Err zv_init(const Anim *a, const char **what)
     if (tiles == NULL || size != TILE_COUNT * 32)
         return -1;
     *what = "m1/tiles.plut";
-    plut = (u16 *)LoadFile("m1/tiles.plut", &size, MEMTYPE_CEL);
-    if (plut == NULL || size != 32)
+    plut = (u32 *)LoadFile("m1/tiles.plut", &size, MEMTYPE_CEL);
+    if (plut == NULL || size != 32 || !ov_solid_tiles(plut, solids[0], 8))
         return -1;
+    ov_palettes(plut, mixed);
     *what = "memory for the zoomed-out view";
     picture = (u32 *)AllocMem((s32)ROWS * ROW_WORDS * 4, MEMTYPE_CEL);
     if (picture == NULL)
@@ -92,10 +105,9 @@ Err zv_init(const Anim *a, const char **what)
     for (i = 0; i < COLS; i++)
         for (j = 0; j < ROWS; j++)
             pairs[i][j / 2].tile[j % 2] = pairs[i][j / 2].when = NEVER;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < PARTS; i++) {
         CCB *c = &parts[i];
 
-        c->ccb_PLUTPtr = plut;
         c->ccb_HDX = 1 << 20;
         c->ccb_HDY = 0;
         c->ccb_VDX = 0;
@@ -143,9 +155,10 @@ static int shown(const unsigned short *map, const Anim *a, int frame,
 }
 
 /* PLACE puts tile n into the picture at to. SHOWN is shown(), with the
- * commonest kinds of tile, and fire, done here: this runs up to 1,300 times a picture. */
+ * commonest kinds of tile, and fire, done here: this runs up to 1,300 times a
+ * picture. The overlay comes first. */
 #define PLACE(to, n) do { \
-    const u32 *s = tiles + (n) * 8; \
+    const u32 *s = (n) < OV_SOLID ? tiles + (n) * 8 : solids[(n) - OV_SOLID]; \
     (to)[0] = s[0]; \
     (to)[COLS] = s[1]; \
     (to)[2 * COLS] = s[2]; \
@@ -156,6 +169,10 @@ static int shown(const unsigned short *map, const Anim *a, int frame,
     (to)[7 * COLS] = s[7]; \
 } while (0)
 #define SHOWN(t, when, v, y) do { \
+    if (o != NULL && (t = ov_tile(o, (int)(v))) >= 0) { \
+        when = 0; \
+        break; \
+    } \
     t = (v) & LOMASK; \
     if (kinds[t] == ODD || ((v) & (ZONEBIT | PWRBIT)) == ZONEBIT) \
         t = shown(map, a, frame, bolts, now, (int)(v), x, y, &when); \
@@ -176,7 +193,8 @@ static int shown(const unsigned short *map, const Anim *a, int frame,
  * A pair that has the same map values as the last time, and that nothing
  * else can have changed since, costs two compares. Most are like that. */
 static void update(const unsigned short *map, const Anim *a, int frame,
-                   int bolts, int x0, int y0, int x1, int y1)
+                   int bolts, const Overlay *o, int x0, int y0, int x1,
+                   int y1)
 {
     const unsigned short *table = a->frames[frame];
     int now = 1 + frame * 2 + (bolts != 0);
@@ -215,8 +233,28 @@ static void update(const unsigned short *map, const Anim *a, int frame,
     }
 }
 
+/* Part n of the picture: nx by ny tiles from its (px, py), to (x, y) on the
+ * screen. */
+static void part(int n, int px, int py, int nx, int ny, int x, int y)
+{
+    CCB *c = &parts[n];
+
+    c->ccb_SourcePtr = (CelData *)(picture + py * ROW_WORDS + px);
+    c->ccb_XPos = (Coord)(x * 65536L);
+    c->ccb_YPos = (Coord)(y * 65536L);
+    c->ccb_PRE0 = PRE0_BPP_4 |
+                  ((ny * 8 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
+    c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
+                  ((COLS - PRE1_WOFFSET_PREFETCH) << PRE1_WOFFSET8_SHIFT) |
+                  ((nx * 8 - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
+    c->ccb_Width = nx * 8;
+    c->ccb_Height = ny * 8;
+    if (n > 0)
+        parts[n - 1].ccb_NextPtr = c;
+}
+
 void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
-             int frame, int bolts, CCB *more, int sx, int sy)
+             int frame, int bolts, Overlay *o, CCB *more, int sx, int sy)
 {
     /* The tiles in view that are on the map. sx and sy are at least -16, so
        these divide non-negative values. */
@@ -240,36 +278,61 @@ void zv_draw(Item bitmap, const unsigned short *map, const Anim *a,
     if (sy > MV_WORLD_Y * 8 - MV_SCREEN_H)
         zv_black(bitmap, 0, MV_WORLD_Y * 8 - sy - 1, MV_SCREEN_W, MV_SCREEN_H);
 
-    update(map, a, frame & (ANIM_FRAMES - 1), bolts, x0, y0, x1, y1);
+    /* Another overlay can change any tile. */
+    if ((o != NULL ? o->kind : OV_ALL) != overlaid) {
+        overlaid = o != NULL ? o->kind : OV_ALL;
+        for (x = 0; x < COLS; x++)
+            for (y = 0; y < ROWS / 2; y++)
+                pairs[x][y].when = NEVER;
+    }
+    update(map, a, frame & (ANIM_FRAMES - 1), bolts,
+           o != NULL && o->filters ? o : NULL, x0, y0, x1, y1);
 
-    for (y = y0; y < y1; y += ny) {
-        ny = ROWS - y % ROWS;
-        if (ny > y1 - y)
-            ny = y1 - y;
-        for (x = x0; x < x1; x += nx) {
-            CCB *c = &parts[n];
+    if (o == NULL || !o->colours) {
+        for (y = y0; y < y1; y += ny) {
+            ny = ROWS - y % ROWS;
+            if (ny > y1 - y)
+                ny = y1 - y;
+            for (x = x0; x < x1; x += nx) {
+                nx = COLS - x % COLS;
+                if (nx > x1 - x)
+                    nx = x1 - x;
+                part(n, x % COLS, y % ROWS, nx, ny, x * 8 - sx, y * 8 - sy);
+                /* The first loads the palette for all (docs/DRAWING.md). */
+                parts[n].ccb_Flags = PART_FLAGS | (n == 0 ? CCB_LDPLUT : 0);
+                parts[n].ccb_PLUTPtr = plut;
+                n++;
+            }
+        }
+    } else {
+        int last = -1;
 
-            nx = COLS - x % COLS;
-            if (nx > x1 - x)
-                nx = x1 - x;
-            /* The first loads the palette for all (docs/DRAWING.md). */
-            c->ccb_Flags = PART_FLAGS | (n == 0 ? CCB_LDPLUT : 0);
-            c->ccb_SourcePtr = (CelData *)(picture + y % ROWS * ROW_WORDS +
-                                           x % COLS);
-            c->ccb_XPos = (Coord)((x * 8 - sx) * 65536L);
-            c->ccb_YPos = (Coord)((y * 8 - sy) * 65536L);
-            c->ccb_PRE0 = PRE0_BPP_4 |
-                          ((ny * 8 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
-            c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
-                          ((COLS - PRE1_WOFFSET_PREFETCH) <<
-                           PRE1_WOFFSET8_SHIFT) |
-                          ((nx * 8 - PRE1_TLHPCNT_PREFETCH) <<
-                           PRE1_TLHPCNT_SHIFT);
-            c->ccb_Width = nx * 8;
-            c->ccb_Height = ny * 8;
-            if (n > 0)
-                parts[n - 1].ccb_NextPtr = c;
-            n++;
+        /* A cel for each run of areas of one tint. A run ends where the
+           picture wraps, too. */
+        ov_look(o, x0, y0, x1, y1);
+        for (y = y0; y < y1; y += ny) {
+            int px = x0 % COLS;
+
+            ny = (y & 1) || y + 1 == y1 ? 1 : 2;
+            for (x = x0; x < x1; x += nx) {
+                int tint = o->tints[x / 2][y / 2];
+                int most = COLS - px < x1 - x ? COLS - px : x1 - x;
+
+                nx = 2 - (x & 1);
+                while (nx < most && o->tints[(x + nx) / 2][y / 2] == tint)
+                    nx += 2;
+                if (nx > most)
+                    nx = most;
+                part(n, px, y % ROWS, nx, ny, x * 8 - sx, y * 8 - sy);
+                parts[n].ccb_Flags = PART_FLAGS |
+                                     (tint != last ? CCB_LDPLUT : 0);
+                parts[n].ccb_PLUTPtr = mixed[tint];
+                last = tint;
+                px += nx;
+                if (px == COLS)
+                    px = 0;
+                n++;
+            }
         }
     }
     parts[n - 1].ccb_NextPtr = more;

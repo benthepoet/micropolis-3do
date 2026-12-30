@@ -91,6 +91,11 @@ missed their vertical blank.
   missed every frame. Opera showed no difference. Draw what's behind
   with a darkened palette instead: 1.2 to 1.5 ms, text included
   (`docs/INTERFACE.md`, PR #27).
+  The overlays are drawn this way as well, with six tinted palettes.
+- **Keep a rare case out of a tile loop.** One more test for each of the normal
+  view's 336 tiles, for an overlay that wasn't on, cost 1.2 ms a picture in
+  Opera: the compiler ran out of registers. A second pass, only when there is an
+  overlay, costs nothing without one (`platform/video/mapview.c`, `lay_over`).
 - **Load a shared palette once a row, not once a cel.** Leaving
   `CCB_LDPLUT` off the tiles that reuse the palette before them saved
   about 0.3 ms a frame on the FZ-1. Opera doesn't show it (PR #27).

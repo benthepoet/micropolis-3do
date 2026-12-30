@@ -15,6 +15,10 @@ state at that frame. Then:
 The city map is compared with the approved design's own drawing of it
 (tools/ui/mockups.py).
 
+The overlays are in turn on both views and on the city map, 15 pictures from
+one run: the last is without one again. Their rules and colours come from the original's source
+(tools/m1/overlays.py).
+
 The earthquake's shake is random steps that the original keeps nowhere, so
 the picture takes them from the 3DO's log. The state hash covers the random
 numbers they came from.
@@ -46,6 +50,7 @@ import sys
 
 sys.path[:0] = ["tools/m1", "tools/ui"]
 import mockups  # noqa: E402
+import overlays  # noqa: E402
 import render  # noqa: E402
 
 REF = "ref/micropolis-activity"
@@ -102,12 +107,33 @@ CASES = [
     ("kobe-map", "kobe.cty", 7, 333, 6, [], (-16, -16)),
     ("wetcity-map", "wetcity.cty", 9, 500, 5, [], (1616, 1376)),
     ("tokyo-map-out", 5, 3, 250, 3, MONSTER, (321, 322)),
+    # Every overlay in turn (OVERLAY), and one that stays from the start.
+    ("tokyo-overlays", 5, 3, 250, 3, MONSTER, (665, 587)),
+    ("happisle-out-overlays", "happisle.cty", 4, 1700, 0, [], (405, 403)),
+    ("kobe-map-overlays", "kobe.cty", 7, 333, 6, [], (400, 500)),
+    ("happisle-growth", "happisle.cty", 4, 1700, 0, [], (1245, 421)),
+    # Past two corners of the map (EDGES).
+    ("tokyo-first-overlays", 5, 3, 200, 2, MONSTER, (-16, -16)),
+    ("tokyo-last-overlays", 5, 3, 200, 2, MONSTER, (1616, 1376)),
+    ("deadwood-out-power", "deadwood.cty", 1, 640, 3, [], (656, 211)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
 # the run (main.c, wander).
 ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
         "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
-        "boston-out-quake": 1, "tokyo-map-out": 1}
+        "boston-out-quake": 1, "tokyo-map-out": 1, "happisle-out-overlays": 2,
+        "deadwood-out-power": 2}
+RULES = overlays.Rules(REF)
+KINDS = len(overlays.NAMES)
+OVERLAY = {"tokyo-overlays": KINDS, "happisle-out-overlays": KINDS,
+           "kobe-map-overlays": KINDS, "tokyo-first-overlays": KINDS,
+           "tokyo-last-overlays": KINDS,
+           "happisle-growth": overlays.NAMES.index("growth"),
+           "deadwood-out-power": overlays.NAMES.index("power")}
+# What has nothing to show in a corner. The other corner has it.
+EDGES = {"tokyo-first-overlays": ["land"],
+         "tokyo-last-overlays": ["growth", "fire", "police"]}
+TOUR = 120                          # main.c's: blanks for each in turn
 
 # Centre tiles, and whether each has power, that must be in the picture.
 FACTORIES = {
@@ -116,7 +142,7 @@ FACTORIES = {
 }
 STATUS, MENU, MAP = 1, 2, 3
 OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
-        "wetcity-map": MAP, "tokyo-map-out": MAP}
+        "wetcity-map": MAP, "tokyo-map-out": MAP, "kobe-map-overlays": MAP}
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
@@ -275,12 +301,41 @@ def displayed(d, tick):
     return out
 
 
-def picture(d, tick, sx, sy, path, with_sprites=True, small=False):
+def raw(d, x, y):
+    return d["Map[%d][%d]" % (x, y)] & 0xffff
+
+
+def overlay_on(rows, d, kind, sx, sy, tile):
+    """Puts the overlay's colours on a picture of the map's tiles. Hidden
+    tiles aren't in it any more."""
+    seen = {}
+    for py, row in enumerate(rows):
+        for px in range(len(row)):
+            x, y = (sx + px) // tile, (sy + py) // tile
+            if not (0 <= x < 120 and 0 <= y < 100):
+                continue
+            if (x, y) not in seen:
+                shown = RULES.tile(kind, raw(d, x, y))
+                seen[x, y] = (shown[1] if isinstance(shown, tuple) else None,
+                              RULES.tint_at(kind, d, x, y))
+            solid, tint = seen[x, y]
+            if solid is not None:
+                row[px] = solid
+            if tint is not None:
+                row[px] = overlays.mix(row[px], tint)
+
+
+def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0):
     values = displayed(d, tick)
+    for i in range(len(values)):
+        if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
+            values[i] = 0
     city = path + ".cty"
     open(city, "wb").write(bytes(3120) + struct.pack(">12000H", *values))
     rows = (render.render_small if small else render.render)(
         OUT + "/gen", city, sx, sy)
+    if kind:
+        overlay_on(rows, d, kind, sx, sy, 8 if small else 16)
     if with_sprites:
         open(path + ".sprites", "w").write(
             "".join("%d %d %d %d\n" % s for s in sprites(d)))
@@ -290,24 +345,33 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False):
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
 
-def city_map(d, view, by, path):
+def city_map(d, view, by, path, kind=0):
     """The city map, as the design draws it (mockups.py, overlay_map). by: 1,
     or 2 for the zoomed-out view."""
     class Now:
         @staticmethod
         def tile(x, y):
-            return render.tile_number(d["Map[%d][%d]" % (x, y)] & 0xffff)
+            if RULES.tile(kind, raw(d, x, y)) == 0:
+                return 0
+            return render.tile_number(raw(d, x, y))
 
     s = mockups.Screen()
     s.fill(0, 0, 320, 240, mockups.PANEL)
-    mockups.draw_mini(s, mockups.Original(REF), Now, 16, 20, 2)
-    s.frame(14, 18, 244, 204, mockups.EDGE)
-    mockups.map_side(s, False)
+    o = mockups.Original(REF)
+    mockups.draw_mini(s, o, Now, 16, 24, 2)
+    if kind:
+        city = [r[16:256] for r in s.px[24:224]]
+        overlay_on(city, d, kind, 0, 0, 2)
+        for y, r in enumerate(city):
+            s.px[24 + y][16:256] = r
+    s.frame(14, 22, 244, 204, mockups.EDGE)
+    mockups.map_title(s, o, kind)
+    mockups.map_side(s, mockups.MAP_KEYS[kind])
     # The box is a pixel outside what the view shows, but stays on the edge.
-    x, y = (16 + view[0] * by // 8, 20 + view[1] * by // 8)
-    x0, y0 = max(x - 1, 14), max(y - 1, 18)
+    x, y = (16 + view[0] * by // 8, 24 + view[1] * by // 8)
+    x0, y0 = max(x - 1, 14), max(y - 1, 22)
     s.frame(x0, y0, min(x + 40 * by + 1, 258) - x0,
-            min(y + 30 * by + 1, 222) - y0, mockups.YELLOW, 1)
+            min(y + 30 * by + 1, 226) - y0, mockups.YELLOW, 1)
     render.write_png(path + ".png", s.px)
     return b"".join(struct.pack(">320H", *r) for r in s.px)
 
@@ -371,15 +435,22 @@ def case(c):
     sx, sy = view
     line = " ".join(str(v) for v in (
         places().index(place), seed, frame, sx + 16, sy + 16, tick, over,
-        zoom)
+        zoom, OVERLAY.get(name, 0))
         + sum(((at,) + request(e) for at, e in events), ()))
     shot = "%s/%s.3do.rgb555" % (WORK, name)
+    # "held" is seen up to 60 frames late, so each picture is 45 to 105
+    # blanks after its overlay's turn began.
+    tour = OVERLAY.get(name) == KINDS
+    kinds = list(range(KINDS)) + [0] if tour else [OVERLAY.get(name, 0)]
+    turns = ["%s/%s.3do.%s.rgb555" % (WORK, name, n)
+             for n in overlays.NAMES + ["again"]]
+    shots = sum((["--shot", "+%d:%s" % (45 + TOUR * k, turns[k])]
+                 for k in range(len(turns))), []) if tour else ["--last-shot", shot]
     code, text, said = opera(name, disc(name, line), [
-        "--frames", "20000", "--until", "play: held", "--tail", "4",
-        "--last-shot", shot])
+        "--frames", "20000", "--until", "play: held", "--tail",
+        str(TOUR * len(turns) if tour else 4)] + shots)
     if code:
         return "FAILED %s: oprun %d: %s %s" % (name, code, text, said[-300:])
-    png(shot)
     m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
     got = "%8s %8s %s" % m.groups()
     want = "%s %s %d" % (state, calls, frame)
@@ -394,14 +465,22 @@ def case(c):
     # Half of each step when zoomed out, rounded down.
     vx = clamp(sx - dx // by, -16, right)
     vy = clamp(sy - dy // by, -16, bottom)
-    pc = city_map(d, view, by, "%s/%s.pc" % (WORK, name)) if over == MAP \
-        else picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name), True, zoom > 0)
-    data = open(shot, "rb").read()
-    wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
-                if not in_box(i // 2, over))
-    if wrong or len(data) != len(pc):
-        return "FAILED %s: %d pixels differ (%s/%s.*.png)" % (
-            name, wrong, WORK, name)
+    for turn, kind in enumerate(kinds):
+        path = "%s/%s.pc%s" % (WORK, name,
+                               "." + overlays.NAMES[kind] if tour else "")
+        pc = city_map(d, view, by, path, kind) if over == MAP else picture(
+            d, tick, vx, vy, path, True, zoom > 0, kind)
+        png(turns[turn] if tour else shot)
+        data = open(turns[turn] if tour else shot, "rb").read()
+        wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
+                    if not in_box(i // 2, over))
+        if wrong or len(data) != len(pc):
+            return "FAILED %s: %s, number %d: %d pixels differ (%s/%s.*.png)" % (
+                name, overlays.NAMES[kind], turn, wrong, WORK, name)
+    if OVERLAY.get(name):
+        error = overlay_error(name, d, over, vx, vy, 8 if zoom else 16)
+        if error:
+            return "FAILED %s: %s" % (name, error)
     if over in (STATUS, MENU):
         error = text_error(data, over, said, name, place, d)
         if error:
@@ -428,11 +507,37 @@ def case(c):
         "shake %d %d)" % (name, frame, state, calls, len(shown), dx, dy)
 
 
+def overlay_error(name, d, over, vx, vy, tile):
+    """What the case's pictures don't have of their overlays, or None. A
+    picture without them would only show that nothing else is wrong."""
+    places = [(x, y) for x in range(120) for y in range(100)
+              if over == MAP or (vx <= x * tile <= vx + 320 - tile and
+                                 vy <= y * tile <= vy + 240 - tile)]
+    seen, plain = set(), []
+    for kind in (range(1, KINDS) if OVERLAY[name] == KINDS else
+                 [OVERLAY[name]]):
+        shown = [RULES.tile(kind, raw(d, *p)) for p in places]
+        tints = {RULES.tint_at(kind, d, *p) for p in places} - {None}
+        if shown.count(None) == len(shown) and not tints:
+            plain.append(overlays.NAMES[kind])
+        elif kind == overlays.NAMES.index("power") and len(
+                {s for s in shown if isinstance(s, tuple)}) < 2:
+            return "the power map has only one colour here"
+        seen |= tints
+    if plain != EDGES.get(name, []):
+        return "nothing changes here with: %s" % ", ".join(plain)
+    # The four values' tints, or three of either in a corner or of the changes'.
+    if len(seen) < {KINDS: 3 if name in EDGES else 4, overlays.NAMES.index("growth"): 3}.get(
+            OVERLAY[name], 0):
+        return "only %d tints" % len(seen)
+    return None
+
+
 def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
     return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (4 if over == STATUS else 7)
+        16 <= y < 16 + 10 * (4 if over == STATUS else 8)
 
 
 def text_error(data, over, said, name, place, d):
@@ -449,7 +554,8 @@ def text_error(data, over, said, name, place, d):
                 r"Drawing \d+\.\d ms worst, 30/20"]
     else:
         want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
-                "  Pictures: 30 a second, 20 still", "  Pause: no", "  City map",
+                "  Pictures: 30 a second, 20 still", "  Pause: no",
+                "  Overlay: Micropolis Overall Map", "  City map",
                 r"Left, right: change\. A: do\. P: back"]
     if len(rows) != len(want) or not all(
             re.fullmatch(w, r) for w, r in zip(want, rows)):
@@ -490,7 +596,7 @@ def played(_):
     presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
     # The city map, from a running city, for 3 seconds. Then it goes on.
     t += 620
-    for button in ("p", "down", "down", "down", "a"):
+    for button in ("p", "down", "down", "down", "down", "a"):
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 20
     presses += ["--press", "%d:4:c" % (t + 180)]
@@ -541,9 +647,10 @@ def buttons(_):
     def shot(name):
         items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
 
-    # Up from the first line is the city map, then Pause, Pictures, Disaster
-    # and Speed.
-    for key in ("p", "up", "up", "a", "up", "left", "up", "up", "left", "p"):
+    # Up from the first line is the city map, then the overlay, Pause,
+    # Pictures, Disaster and Speed.
+    for key in ("p", "up", "up", "up", "a", "up", "left", "up", "up", "left",
+                "p"):
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
     # is held for exactly one picture. 16 pixels a blank with A, 4 without.
@@ -577,8 +684,8 @@ def buttons(_):
             press(key)
     # Tokyo starts zoomed out, with the same middle.
     press("c")
-    for key in ("p", "up", "up", "up", "up", "right", "down", "down", "down",
-                "right", "down", "down"):
+    for key in ("p", "up", "up", "up", "up", "up", "right", "down", "down",
+                "down", "right", "down", "down", "down"):
         press(key)
     for _ in range(places()[::-1].index(5) + 1):
         press("left")
@@ -668,6 +775,38 @@ def buttons(_):
         "and %d, %d places" % (types[0], types[1], len(lines))
 
 
+def chosen(_):
+    """Choosing overlays, on the city map and in the menu."""
+    # Up from the first line is the city map, and the overlay is above it.
+    keys = ["p", "up", "a", "r", "r", "l", "l", "l", "c",
+            "p", "a", "l", "a", "p", "up", "right", "right", "p"]
+    presses, t = [], 2400
+    for key in keys:
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 40
+    code, text, said = opera("chosen", disc("chosen", None),
+                             presses + ["--frames", str(t + 600)])
+    if code or "fatal" in said:
+        return "FAILED chosen: oprun %d: %s %s" % (code, text, said[-300:])
+    kinds = [int(k) for k in re.findall(r"play: overlay (\d+)", said)]
+    # C takes the views' overlay back, and A keeps the map's.
+    want = [1, 2, 1, 0, 13, 0, 13, 0, 1]
+    if kinds != want:
+        return "FAILED chosen: overlays %s, want %s" % (kinds, want)
+    visits = said.split("play: city map left")
+    for i, made in enumerate((6, 2)):
+        frames = set(re.findall(r"city map made .*, frame (\d+)", visits[i]))
+        draws = re.findall(r"city map drawn in \d+ us(, everything)?",
+                           visits[i])
+        if len(frames) != 1 or visits[i].count("city map made") != made or \
+                draws != [", everything"] * (2 * made):
+            return "FAILED chosen: visit %d to the city map: %s" % (
+                i, visits[i][-600:])
+    if len(visits) != 3 or "frames in us" not in visits[2]:
+        return "FAILED chosen: the city didn't go on"
+    return "chosen: L, R, C and A on the city map, and the menu's overlay"
+
+
 def everywhere(_):
     """Every place in the menu loads and runs, one after another."""
     presses, t, n = [], 2400, len(places())
@@ -729,6 +868,8 @@ def main():
         jobs.append((played, None))
     if not only or "buttons" in only:
         jobs.append((buttons, None))
+    if not only or "chosen" in only:
+        jobs.append((chosen, None))
     if not only or "everywhere" in only:
         jobs.append((everywhere, None))
     if not only or "unreadable" in only:

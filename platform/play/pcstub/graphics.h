@@ -8,8 +8,8 @@
 #include <stddef.h>
 
 typedef unsigned short u16;
-typedef unsigned int u32;
-typedef int s32;
+typedef unsigned long u32;           /* 32 bits, with -m32 */
+typedef long s32;
 typedef int Err;
 typedef int Item;
 typedef int Coord;

@@ -58,7 +58,21 @@ the drawing time.
 | 13, 14 | Notices: a disaster, and winning |
 | 15 | Query |
 | 16 | Save, when there is not enough space |
-| 17 | City map |
+| 17 | City map, or any of the original's special maps |
+
+**The special maps** are the original's, 14 of its 15, with its titles
+(spelling included). Left out is the last, the dynamic filter, which needs a
+panel of sliders and which the original's own menu leaves out too
+(`res/wmap.tcl`). On the city map L and R change the map. A goes to the box
+and keeps the map as an overlay on both views, and C changes nothing. The
+picture is 4 pixels lower than in the approved design, to make room for the
+title, and the key to the colours is beside it. The original has a key too,
+but none for the power map.
+
+**Coloured areas are a flat, even mix** of the map and the colour (owner,
+2026-12-30). The original puts a dot of colour on every other pixel, and such
+dots come out as rainbows over composite video. Areas, limits and colours are
+the original's.
 
 The funding requests, evaluation figures, save sizes and free space in
 the pictures are invented samples. The date, funds, tax rate, demand,

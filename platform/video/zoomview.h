@@ -11,6 +11,7 @@
 #include "mapview.h"
 
 struct Anim;
+struct Overlay;
 
 /* As mapview.h's, in this view's pixels: 960 by 800 for the map. */
 #define ZV_MIN_SX (-MV_MARGIN)
@@ -25,10 +26,12 @@ Err zv_init(const struct Anim *a, const char **what);
 
 /* Draws the view of map (as mv_draw's) whose top left corner is this
    view's map pixel (sx, sy) into bitmap: tiles as a says at this frame, with
-   bolts on unpowered buildings if bolts isn't 0; and then the cels of more, a list whose last has CCB_LAST set,
-   or NULL. sx and sy may be in ZV_MIN_SX..ZV_MAX_SX and
+   bolts on unpowered buildings if bolts isn't 0, and the overlay o (overlay.h),
+   whose areas it reads itself, or NULL; and then the cels of more, a list
+   whose last has CCB_LAST set, or NULL. sx and sy may be in ZV_MIN_SX..ZV_MAX_SX and
    ZV_MIN_SY..ZV_MAX_SY; outside the map the screen is black. */
 void zv_draw(Item bitmap, const unsigned short *map, const struct Anim *a,
-             int frame, int bolts, CCB *more, int sx, int sy);
+             int frame, int bolts, struct Overlay *o, CCB *more, int sx,
+             int sy);
 
 #endif
