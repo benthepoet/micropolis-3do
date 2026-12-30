@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
  * The game on the 3DO (README.md): a living city, with its animated tiles
- * and its moving sprites. Tools, screens and sound come later.
+ * its moving sprites, and the tools. Screens and sound come later.
  *
  * As docs/TIMESLICE.md: this task runs the city (live.c), and a second task
  * of higher priority owns the screens and the controller. That one draws
@@ -28,11 +28,14 @@
 #include "../video/citymap.h"
 #include "../video/overlay.h"
 #include "../video/spriteview.h"
+#include "../video/cursorview.h"
+#include "../input/cursor.h"
 #include "../video/anim.h"
 #include "../game/game.h"
 #include "host.h"
 #include "live.h"
 #include "pace.h"
+#include "replay.h"
 
 #define CITY_BYTES 27120L
 
@@ -69,7 +72,15 @@ static const struct {
  * picture is of another part of the map, every third the normal view, and
  * the animation and the overlays run too. map is the overlay (overlay.h), or
  * OV_COUNT for each of them in turn, TOUR blanks each, from "held" on, and
- * then the first again. */
+ * then the first again.
+ *
+ * Over 4 is a player's test: the buttons work and the cursor shows, but the
+ * seed and the options are a script's. Each request for a tool is logged with
+ * its frame. sx, sy and zoom mean nothing then.
+ *
+ * replay.txt, if it is there, has button presses that the city's task makes
+ * itself (replay.h). */
+#define PLAYER 4
 #define TOUR 120
 #define MOST_EVENTS 8
 static struct {
@@ -80,7 +91,8 @@ static struct {
     struct { int at, kind, arg; } events[MOST_EVENTS];  /* requests */
     int nevents;
 } check;
-static int checking;
+static int checking, playing;        /* playing: a player's test */
+static int replaying;
 
 static Item main_task;
 static u32 ready;
@@ -97,12 +109,13 @@ static unsigned long frame_us, frame_worst;
 static int frames_a_second;
 static volatile int loading, held;
 static volatile int here;            /* the place that is running */
+static volatile int games;           /* how many started after the first */
 static const char *volatile broken;
 static const char *volatile unread;  /* the place that couldn't be loaded */
 
 /* The display's task adds requests at asked, and the city's takes them at
  * taken. */
-#define QUEUE 16
+#define QUEUE 64
 static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
 static volatile int menu_open;       /* the city holds */
@@ -135,7 +148,7 @@ static unsigned long now_us(Item timer)
 #define SAFE_X 16
 #define SAFE_Y 16
 #define ROW_H 10
-#define ROWS 4                       /* of the status */
+#define ROWS 5                       /* of the status */
 #define MENU_ROWS 8
 #define ST_W (36 * 8)                /* the cel's width */
 #define ST_BW 320                    /* the bitmap's (docs/DRAWING.md) */
@@ -197,6 +210,17 @@ static void st_redraw(char rows[MENU_ROWS][64], int nrows, int most)
     }
 }
 
+/* The original's names and prices (micropolis.tcl, ToolInfo). The park's is
+ * wrong there: it costs $10 (BUG-003). The 3DO's font has no dollar sign. */
+static const char *const tools[CU_TOOLS] = {
+    "Residential Zone, price 100", "Commercial Zone, price 100", "Industrial Zone, price 100",
+    "Fire Station, price 500", "Query, free", "Police Station, price 500", "Wire, price 5",
+    "Bulldozer, price 1", "Rail, price 20", "Road, price 10", "Chalk, free", "Eraser, free",
+    "Stadium, price 5,000", "Park, price 20", "Seaport, price 3,000", "Coal Power Plant, price 3,000",
+    "Nuclear Power Plant, price 5,000", "Airport, price 10,000"
+};
+static Cursor cursor;                /* the display's */
+
 static void status_rows(char rows[MENU_ROWS][64], int place,
                         const LiveShown *now, unsigned long draw_us, int rate)
 {
@@ -220,6 +244,7 @@ static void status_rows(char rows[MENU_ROWS][64], int place,
     sprintf(rows[3], "Drawing %lu.%lu ms worst, %d/%d",
             draw_us / 1000UL, draw_us % 1000UL / 100UL,
             60 / rates[rate].moving, 60 / rates[rate].still);
+    strcpy(rows[4], tools[cursor.tool]);
 }
 
 /* ---- the menu ------------------------------------------------------------ */
@@ -354,8 +379,8 @@ static int clamp(int v, int lo, int hi)
 typedef struct View {
     int zoom;                        /* 1: zoomed out */
     int sx, sy;
-    /* What zoom_out left, and the view it made of it. */
-    int was_sx, was_sy, made_sx, made_sy;
+    /* What the last zoom left, and the view and cursor it made of it. */
+    int was_sx, was_sy, made_sx, made_sy, made_x, made_y;
 } View;
 
 static void view_limit(View *v)
@@ -366,35 +391,74 @@ static void view_limit(View *v)
                   v->zoom ? ZV_MAX_SY : MV_MAX_SY);
 }
 
-/* The middle of the picture stays in the middle, as far as the map's edges
- * let it. */
-static void zoom_out(View *v)
+/* The cursor's tile in the middle, as far as the map's edges let it. */
+static void view_centre(View *v)
 {
-    v->was_sx = v->sx;
-    v->was_sy = v->sy;
-    v->zoom = 1;
-    v->sx = (v->sx + MV_SCREEN_W / 2) / 2 - MV_SCREEN_W / 2;
-    v->sy = (v->sy + MV_SCREEN_H / 2) / 2 - MV_SCREEN_H / 2;
+    int tile = v->zoom ? 8 : 16;
+
+    v->sx = cursor.x * tile + tile / 2 - MV_SCREEN_W / 2;
+    v->sy = cursor.y * tile + tile / 2 - MV_SCREEN_H / 2;
     view_limit(v);
-    v->made_sx = v->sx;
-    v->made_sy = v->sy;
 }
 
-/* Back to exactly the same place if the view hasn't moved since. */
-static void zoom_in(View *v)
+/* The other zoom, around the cursor. Back to exactly the same place if
+ * neither the view nor the cursor has moved since. */
+static void change_zoom(View *v)
 {
-    v->zoom = 0;
-    if (v->sx == v->made_sx && v->sy == v->made_sy) {
+    int sx = v->sx, sy = v->sy;
+    int back = sx == v->made_sx && sy == v->made_sy &&
+               cursor.x == v->made_x && cursor.y == v->made_y;
+
+    v->zoom = !v->zoom;
+    if (back) {
         v->sx = v->was_sx;
         v->sy = v->was_sy;
-        return;
-    }
-    v->sx = (v->sx + MV_SCREEN_W / 2) * 2 - MV_SCREEN_W / 2;
-    v->sy = (v->sy + MV_SCREEN_H / 2) * 2 - MV_SCREEN_H / 2;
+    } else
+        view_centre(v);
+    v->was_sx = sx;
+    v->was_sy = sy;
+    v->made_sx = v->sx;
+    v->made_sy = v->sy;
+    v->made_x = cursor.x;
+    v->made_y = cursor.y;
+}
+
+/* The cursor on the tile in the middle of the view. */
+static void cursor_centre(const View *v)
+{
+    int tile = v->zoom ? 8 : 16;
+
+    cursor.x = clamp((v->sx + MV_SCREEN_W / 2) / tile, 0, MV_WORLD_X - 1);
+    cursor.y = clamp((v->sy + MV_SCREEN_H / 2) / tile, 0, MV_WORLD_Y - 1);
+}
+
+/* How far to scroll, one way, for the cursor's tile to be MARGIN pixels
+ * inside the screen: at its speed for the next tile, and faster if it is
+ * further ahead. */
+#define MARGIN 56
+static int scroll(int at, int from, int size, int tile, int blanks)
+{
+    int by = 0, most;
+
+    if (at - from < MARGIN)
+        by = at - from - MARGIN;
+    else if (at + tile - from > size - MARGIN)
+        by = at + tile - from - (size - MARGIN);
+    most = by < 0 ? -by : by;
+    most = tile / 4 * blanks * (most <= tile ? 1 : most <= 2 * tile ? 2 : 4);
+    return clamp(by, -most, most);
+}
+
+static void view_follow(View *v, int blanks)
+{
+    int tile = v->zoom ? 8 : 16;
+
+    v->sx += scroll(cursor.x * tile, v->sx, MV_SCREEN_W, tile, blanks);
+    v->sy += scroll(cursor.y * tile, v->sy, MV_SCREEN_H, tile, blanks);
     view_limit(v);
 }
 
-/* To where a place starts, zoomed as it is. */
+/* To where a place starts, zoomed as it is, with the cursor in the middle. */
 static void view_place(View *v, int place)
 {
     int zoom = v->zoom;
@@ -402,8 +466,12 @@ static void view_place(View *v, int place)
     v->zoom = 0;
     v->sx = live_places[place].sx;
     v->sy = live_places[place].sy;
+    cu_start(&cursor, 0, 0);
+    cursor_centre(v);
+    v->zoom = zoom;
     if (zoom)
-        zoom_out(v);
+        view_centre(v);
+    v->made_x = -1;
 }
 
 /* The next type of sprite there is, by number, or the same if there is no
@@ -449,10 +517,22 @@ static const SvSprite *centre_on(const LiveShown *now, int type, View *v)
     return NULL;
 }
 
-/* The map, with the overlay, and its sprites. */
+/* The tiles that the tool would use, in the view. */
+static CCB *cursor_cels(CCB *list, const View *v)
+{
+    int tile = v->zoom ? 8 : 16, size = live_tool_size(cursor.tool);
+    int back = size > 1;
+
+    return cv_cels(list, (cursor.x - back) * tile - v->sx,
+                   (cursor.y - back) * tile - v->sy, size * tile,
+                   cursor.building);
+}
+
+/* The map, with the overlay, its sprites and the cursor. */
 static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
 {
     View v;
+    CCB *more;
     Overlay *o = overlay.kind != OV_ALL ? &overlay : NULL;
 
     /* An earthquake's steps are halved too. */
@@ -460,16 +540,18 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
     v.sx -= in_view(now->shake_x, v.zoom);
     v.sy -= in_view(now->shake_y, v.zoom);
     view_limit(&v);
+    more = v.zoom ? sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy) :
+           sv_cels(now->sprites, now->nsprites, v.sx, v.sy);
+    if (!checking || playing)
+        more = cursor_cels(more, &v);
     if (v.zoom) {
-        zv_draw(bm, live_map(), &anim, tick, now->bolts, o,
-                sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy),
-                v.sx, v.sy);
+        zv_draw(bm, live_map(), &anim, tick, now->bolts, o, more, v.sx, v.sy);
         return;
     }
     mv_animate(&anim, tick);
     mv_blink(now->bolts);
     mv_overlay(o);
-    mv_follow(sv_cels(now->sprites, now->nsprites, v.sx, v.sy));
+    mv_follow(more);
     mv_draw(bm, live_map(), v.sx, v.sy);
 }
 
@@ -499,6 +581,17 @@ static void map_keys(u32 buttons, View *v)
     if (buttons & ControlDown)
         v->sy += step;
     view_limit(v);
+}
+
+static unsigned cursor_keys(u32 buttons)
+{
+    return ((buttons & ControlLeft) ? CU_LEFT : 0) |
+           ((buttons & ControlRight) ? CU_RIGHT : 0) |
+           ((buttons & ControlUp) ? CU_UP : 0) |
+           ((buttons & ControlDown) ? CU_DOWN : 0) |
+           ((buttons & ControlA) ? CU_USE : 0) |
+           ((buttons & ControlLeftShift) ? CU_PREV : 0) |
+           ((buttons & ControlRightShift) ? CU_NEXT : 0);
 }
 
 /* A test's view (zoom 2, above), at its nth picture, after pictures after the
@@ -537,7 +630,9 @@ static void display(void)
     unsigned long t, worst = 0, shown_worst = 0, since, woke;
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
-    int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
+    int cur = 0, place = 0, seen = 0, show = 1, count = ST_EVERY, blanks = 0;
+    int since_keys = 2;              /* blanks */
+    int menu_due = 0;                /* P was pressed, but it had to wait */
     int type = 0, followed = 0, after = 0, said = 0, tests = 0;
     /* Of the two screens, how many the city map isn't right on, and how many
      * have nothing of it yet. back: the overlay the views had. again: its
@@ -549,7 +644,7 @@ static void display(void)
 
     if (checking) {
         place = check.place;
-        show = check.over;
+        show = !playing && check.over;
     }
     view_place(&view, place);
     /* A task can draw only on screens it made itself. */
@@ -573,17 +668,20 @@ static void display(void)
         const SvSprite *on = NULL;
 
         if (DoControlPad(1, &buttons, ControlUp | ControlDown | ControlLeft |
-                         ControlRight | ControlA | ControlB) < 0 || checking)
+                         ControlRight | ControlA | ControlB) < 0 ||
+            (checking && !playing) || held)
             buttons = 0;
         pressed = buttons & ~old;
         old = buttons;
         if (!writing)
             now = shown;
-        if (here != place) {
+        /* The same place again is a new game too, with the bulldozer in hand. */
+        if (games != seen) {
+            seen = games;
             place = here;
             view_place(&view, place);
         }
-        if (held && check.over >= 2)
+        if (held && !playing && check.over >= 2)
             menu_open = 1;
         /* Nothing holds a city that broke down, and its status says why. */
         if (broken != NULL && map_open != MAP_SHOWN)
@@ -615,14 +713,23 @@ static void display(void)
             map_open = MAP_SHOWN;
             pressed = 0;
         }
+        /* What is down when the map comes back was pressed for something
+         * else. */
+        if (menu_open || map_open || loading) {
+            cursor.old = cursor_keys(buttons);
+            cursor.held = 0;
+        }
         if (map_open == MAP_SHOWN) {
             int bx = box.sx, by = box.sy;
 
             if (pressed & (ControlA | ControlC)) {
                 /* C leaves the views' overlay as it was, too. */
-                if (pressed & ControlA)
-                    view = box;
-                else if (overlay.kind != back)
+                if (pressed & ControlA) {
+                    if (box.sx != view.sx || box.sy != view.sy) {
+                        view = box;
+                        cursor_centre(&view);
+                    }
+                } else if (overlay.kind != back)
                     choose(back);
                 kprintf("play: city map left for %d %d", view.sx, view.sy);
                 kprintf(", frame %ld\n", frames_run);
@@ -656,7 +763,7 @@ static void display(void)
                 stale--;
                 if (whole > 0)
                     whole--;
-            } else if (checking && !said) {
+            } else if (checking && !playing && !said) {
                 said = 1;
                 toured = now_us(timer);
                 kprintf("play: held\n");
@@ -666,10 +773,16 @@ static void display(void)
         }
         if (map_open)
             ;                        /* the menu stays until then */
-        else if ((pressed & ControlStart) && !loading && broken == NULL) {
-            menu_open = !menu_open;
-            show = 1;
-            unread = NULL;
+        else if (loading || broken != NULL || held)
+            ;                        /* the city can't be asked for anything */
+        else if ((pressed & ControlStart) || menu_due) {
+            /* The city must hear first that the tool's button is up. */
+            menu_due = !cu_release(&cursor, ask);
+            if (!menu_due) {
+                menu_open = !menu_open;
+                show = 1;
+                unread = NULL;
+            }
         } else if (menu_open) {
             menu_keys(pressed, now.stopped);
             if (map_open) {
@@ -677,25 +790,20 @@ static void display(void)
                 back = overlay.kind;
             }
         } else {
-            /* 4 pixels a blank, M1's speed, or 16 with A. */
-            step = ((buttons & ControlA) ? 16 : 4) * rates[menu.rate].moving;
-            if (buttons & ControlLeft)
-                view.sx -= step;
-            if (buttons & ControlRight)
-                view.sx += step;
-            if (buttons & ControlUp)
-                view.sy -= step;
-            if (buttons & ControlDown)
-                view.sy += step;
+            cu_buttons(&cursor, cursor_keys(buttons), since_keys, ask);
+            view_follow(&view, since_keys);
             if (pressed & ControlX)
                 show = !show;
             if (pressed & ControlB) {
                 type = next_type(&now, type);
                 followed = 0;
             }
-            if (buttons & ControlB)
+            if ((buttons & ControlB) && !cursor.building)
                 on = centre_on(&now, type, &view);
-            view_limit(&view);
+            if (on != NULL) {
+                view_limit(&view);
+                cursor_centre(&view);
+            }
             /* For the check, twice a second or so. */
             if (on != NULL && followed++ % 8 == 0) {
                 /* kprintf gets more values than these wrong. */
@@ -703,14 +811,12 @@ static void display(void)
                 kprintf(", view %d %d%s\n", view.sx, view.sy,
                         view.zoom ? " zoomed out" : "");
             }
-            if (pressed & ControlC) {
-                if (view.zoom)
-                    zoom_in(&view);
-                else
-                    zoom_out(&view);
-            }
+            if (pressed & ControlC)
+                change_zoom(&view);
         }
-        if (checking)
+        if (playing)
+            tick = held ? check.tick : tick;
+        else if (checking)
             tick = wander(&view, &now, tests++, after);
 
         t = now_us(timer);
@@ -765,15 +871,22 @@ static void display(void)
 
             said = 1;
             toured = now_us(timer);
-
+            if (playing) {
+                kprintf("play: cursor %d %d tool %d", cursor.x, cursor.y,
+                        cursor.tool);
+                kprintf(", view %d %d zoom %d\n", view.sx, view.sy, view.zoom);
+            }
             for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
                 kprintf("play: row %s\n", rows[i]);
             kprintf("play: held\n");
         }
-        if (moving && view.sx == ox && view.sy == oy && !checking)
+        if (moving && view.sx == ox && view.sy == oy && cursor.held == 0 &&
+            !checking) {
             kprintf("play: view %d %d%s\n", view.sx, view.sy,
                     view.zoom ? " zoomed out" : "");
-        moving = view.sx != ox || view.sy != oy;
+            kprintf("play: cursor %d %d\n", cursor.x, cursor.y);
+        }
+        moving = view.sx != ox || view.sy != oy || cursor.held > 0;
         wait = moving ? rates[menu.rate].moving : rates[menu.rate].still;
         if (!now.stopped && !menu_open)
             blanks = (blanks + wait) % (ANIM_BLANKS * ANIM_FRAMES);
@@ -786,6 +899,7 @@ static void display(void)
         }
         WaitVBL(vbl, wait - (int)t);
         woke = now_us(timer);
+        since_keys = wait;
     }
 }
 
@@ -831,6 +945,8 @@ static int ready_place(int place)
 {
     char path[LIVE_PATH];
 
+    if (live_places[place].file == NULL && live_places[place].scenario == 0)
+        return 1;                    /* a new city */
     live_file(place, path);
     return host_ready(path, CITY_BYTES);
 }
@@ -848,9 +964,14 @@ static int requests(void)
             unread = live_places[arg].name;
         } else {
             live_request(kind, arg);
-            kprintf("play: request %d %d\n", kind, arg);
+            /* Not the tools in play: a drag has many, and this takes time. */
+            if (kind < LIVE_TOOL)
+                kprintf("play: request %d %d\n", kind, arg);
+            else if (playing)
+                kprintf("play: tool %d %d frame %ld\n", kind, arg, frames_run);
             if (kind == LIVE_PLACE) {
                 here = arg;
+                games++;
                 unread = NULL;
             }
         }
@@ -915,6 +1036,7 @@ static void read_check(void)
     }
     UnloadFile(text);
     checking = 1;
+    playing = v[6] == PLAYER;
     check.place = (int)v[0];
     check.seed = v[1];
     check.frame = (int)v[2];
@@ -930,6 +1052,17 @@ static void read_check(void)
         check.events[check.nevents].kind = (int)v[i + 1];
         check.events[check.nevents++].arg = (int)v[i + 2];
     }
+}
+
+static void read_replay(void)
+{
+    s32 size = 0;
+    char *text = (char *)LoadFile("replay.txt", &size, MEMTYPE_ANY);
+
+    if (text == NULL)
+        return;
+    replaying = 1;
+    replay_read(text, (long)size);
 }
 
 int main(int argc, char **argv)
@@ -949,7 +1082,9 @@ int main(int argc, char **argv)
         kprintf("play: can't load %s\n", what);
         return 1;
     }
+    cv_init();
     read_check();
+    read_replay();
     loading = 1;
     main_task = KernelBase->kb_CurrentTask->t.n_Item;
     ready = AllocSignal(0);
@@ -964,9 +1099,9 @@ int main(int argc, char **argv)
         GameFatal("can't read the city");
     editor_w = MV_SCREEN_W;
     editor_h = MV_SCREEN_H;
-    live_start(here);
+    live_start(here, replaying ? replay_level : 0);
     if (checking)
-        live_header();
+        live_header(replaying ? replay_options : NULL);
     publish();
     loading = 0;
     elapsed();
@@ -980,6 +1115,11 @@ int main(int argc, char **argv)
             for (i = 0; i < check.nevents; i++)
                 if (check.events[i].at == done)
                     live_request(check.events[i].kind, check.events[i].arg);
+            if (replaying)
+                replay_frame(done);
+            /* A script's last frame is before what is asked for after it. */
+            if (playing && done < check.frame)
+                requests();
             publish();
             if (done == check.frame) {
                 kprintf("play: state %lx calls %lx frame %d\n", state_hash(),
@@ -1009,7 +1149,7 @@ int main(int argc, char **argv)
         /* The clock is read once a frame: a reading takes a while. */
         work = elapsed();
         waited = 0;
-        for (wait = pace_wait(&pace, work); wait && !checking;
+        for (wait = pace_wait(&pace, work); wait && (!checking || playing);
              wait = pace_wait(&pace, us)) {
             WaitVBL(city_vbl, 1);
             us = elapsed();

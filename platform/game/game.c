@@ -216,17 +216,16 @@ UIDidntLoadCity(const char *msg)
     Kick();
 }
 
-/* UIPlayNewCity, UIGenerateNewCity, DoNewCity. The city's level is the last
- * one UISetGameLevel reported. The four levels of the terrain are set to
+/* UIGenerateNewCity, DoNewCity. The city's level is the last one
+ * UISetGameLevel reported. The four levels of the terrain are set to
  * what they are. setCityName may write into the name, and CityName goes on
  * pointing at it. */
-void
-UIPlayNewCity(void)
+static void
+new_city(void)
 {
     static char name[8];
     int level, seed;
 
-    CallLog("UIPlayNewCity");
     if (game_level == -1)
         game_level = 0;
     level = game_level;
@@ -240,6 +239,14 @@ UIPlayNewCity(void)
     setCityName(name);
     SetGameLevelFunds((short)level);
     play_game();
+}
+
+/* UIPlayNewCity */
+void
+UIPlayNewCity(void)
+{
+    CallLog("UIPlayNewCity");
+    new_city();
 }
 
 /* UIDidGenerateNewCity */
@@ -391,6 +398,16 @@ GameLoadScenario(int scenario)
     budget_open = 0;
     LoadScenario((short)scenario);
     play_game();
+}
+
+/* UIPlayNewCity, as the player asks for it. */
+void
+GameNewCity(int level)
+{
+    game_lost = 0;
+    budget_open = 0;
+    game_level = level;
+    new_city();
 }
 
 /* EditorSetTool */
