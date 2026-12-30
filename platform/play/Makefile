@@ -121,10 +121,10 @@ $(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
 $(OUT)/inputtest: $(INPUT_OBJS)
 	gcc -m32 $^ -o $@
 
-# The zoomed-out view against looking up every tile afresh.
-$(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c $(HDRS)
+# Both views against looking up every tile afresh.
+$(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c $(HDRS)
 	@mkdir -p $(@D)
-	gcc $(PCFLAGS) -O2 -DMV_BARS -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c -o $@
+	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c -o $@
 
 # The controller with a city that can't always take a request.
 $(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)

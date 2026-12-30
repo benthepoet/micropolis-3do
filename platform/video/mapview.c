@@ -218,8 +218,13 @@ static CCB *behind_bars(int oy)
         for (c = 0; c < COLS; c++, cel++, half++) {
             u32 *light = (u32 *)plut, *darker = mixed[1][0];
 
-            if (cel->ccb_Flags & CCB_SKIP)
+            /* Off the map, it is put back as it was at first. It can come
+             * onto the map again when there are no bars. */
+            if (cel->ccb_Flags & CCB_SKIP) {
+                cel->ccb_PLUTPtr = plut;
+                cel->ccb_PRE0 = TILE_PRE0;
                 continue;
+            }
             if (overlay != NULL) {
                 light = (u32 *)cel->ccb_PLUTPtr;
                 darker = light + OV_TINTS * 8;

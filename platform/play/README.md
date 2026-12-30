@@ -48,7 +48,7 @@ costs, not $20 (BUG-003). "Paused" stands between them. What the player must kno
 comes in red in place of the tool, even with the HUD hidden: loading, a file that
 can't be read, or a lost scenario. While the HUD is there the view goes 20 pixels
 further past the map's top and 16 past its bottom, so that no tile stays behind
-it.
+it. A red text in the bottom bar does the same at the bottom.
 
 ## How it works
 
@@ -176,7 +176,7 @@ Three cases are of the city map, with the box in two corners and at both
 sizes. The whole screen must be what `tools/ui/mockups.py` draws from the
 original's map.
 
-`zoomtest.c` checks the zoomed-out view on the PC too, since what it keeps from one
+`zoomtest.c` checks both views on the PC too, since what they keep from one
 picture to the next could be out of date. Over 6,000 pictures a random map
 changes, scrolls, animates and blinks, with many fires and factories. Every
 pixel must be what looking up each tile afresh gives.
@@ -308,6 +308,20 @@ Kobe, measured in the same way. "Hidden" is without either.
 So the HUD costs about 3 ms a picture, and the worst picture is faster than with
 the status lines, whose text took longest. The two blanks between pictures,
 33 ms, pay for it.
+
+The worst places, moving. Past the corner, the view shows the black beyond two
+edges, which is filled twice behind the bars:
+
+| | Before: average, worst | With the HUD |
+| --- | --- | --- |
+| Kobe, past the top left corner | 14.8, 20.2 ms | 17.8, 20.0 ms |
+| The same, zoomed out | 13.5, 19.1 | 14.8, 17.5 |
+| Corner, pollution | 16.6, 22.3 | 19.0, 21.2 |
+| Corner, pollution, zoomed out | 15.0, 21.2 | 16.8, 18.9 |
+| Tokyo, with a monster: 4 to 6 sprites | 14.5, 20.8 | 15.2, 18.4 |
+| The same, zoomed out | 15.3, 22.0 | 14.3, 18.5 |
+
+The most that 64 sprites could add is above, and was added up, not measured.
 
 **Late pictures, corrected.** The figures above this section say that no picture
 was late. The count was wrong. The display worked out from the time how many

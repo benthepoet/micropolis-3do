@@ -715,6 +715,8 @@ SESSIONS = {
         ("road", (97, 41))]),
     # A stays down to the end: the cursor is yellow, 6 by 6, and 3 by 3.
     "holds": (400, [("airport", (62, 53), "stay")]),
+    # X with the view past the map's top, and then down: no tile stays dark.
+    "hides": (900, [("dozer", (60, 0)), ("x",), ("dozer", (60, 50))]),
     "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
 }
 ORDER = [int(v) for v in re.search(
@@ -812,7 +814,7 @@ def player(name):
     for centre in {
             "builds": [w[0] for w in uses[:6] + uses[13:]],
             "builds-out": [(87, 40), (88, 48), (94, 48)],
-            "holds": [], "holds-out": []}[name]:
+            "holds": [], "holds-out": [], "hides": []}[name]:
         # Zones grow and stadiums play, so only that it is a zone's centre.
         # The park is no zone.
         if not raw(d, *centre) & 0x400 and centre != uses[5][0]:
@@ -873,19 +875,21 @@ def lost(_):
         presses += ["--press", "%d:4:%s" % (t, key)]
         t += 20
     shots = [WORK + "/lost-%s.rgb555" % n
-             for n in ("before", "after", "moved", "hidden")]
+             for n in ("before", "after", "moved", "hidden", "last")]
     code, text, said = opera("lost", disc("lost", None), presses + [
-        "--frames", "60000", "--until", "play: lost", "--tail", "500",
+        "--frames", "60000", "--until", "play: lost", "--tail", "720",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
         "--shot", "+300:" + shots[1], "--press", "+320:4:left",
         "--shot", "+400:" + shots[2], "--press", "+410:4:x",
-        "--shot", "+450:" + shots[3]])
+        "--shot", "+450:" + shots[3], "--press", "+460:200:down",
+        "--shot", "+700:" + shots[4]])
     if code or "fatal" in said:
         return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
     for shot in shots:
         png(shot)
-    before, after, moved, hidden = (open(p, "rb").read() for p in shots)
+    before, after, moved, hidden, _ = (open(p, "rb").read()
+                                       for p in shots)
 
     def differ(a, b):
         return sum(a[2 * i:2 * i + 2] != b[2 * i:2 * i + 2]
@@ -904,6 +908,11 @@ def lost(_):
     if sum(hidden[i:i + 2] != moved[i:i + 2] for i in range(0, top, 2)) < \
             320 * 34 * 3 // 4:
         return "FAILED lost: X doesn't hide the top bar"
+    # The map's last row comes out from behind that bar.
+    ends = re.findall(r"play: view (-?\d+ -?\d+)\nplay: cursor (\d+ \d+)", said)
+    if not ends or ends[-1][0].split()[1] != str(1376 + DOWN) or \
+            ends[-1][1].split()[1] != "99":
+        return "FAILED lost: the last view and cursor are %s" % ends[-1:]
     return "lost: a lost game takes no tools, and its cursor still moves"
 
 
@@ -919,6 +928,10 @@ def played(_):
         t += 20
     presses += ["--shot", "%d:%s/menu.rgb555" % (t + 20, WORK),
                 "--press", "%d:4:a" % (t + 40)]
+    # When it loads isn't known exactly, so there are pictures all through.
+    loads = ["%s/loading-%d.rgb555" % (WORK, i) for i in range(8)]
+    for i, shot in enumerate(loads):
+        presses += ["--shot", "%d:%s" % (t + 46 + 6 * i, shot)]
     t += 400
     for button in ("p", "down", "down", "a"):     # the monster is first
         presses += ["--press", "%d:4:%s" % (t, button)]
@@ -936,6 +949,9 @@ def played(_):
         return "FAILED played: oprun %d: %s" % (code, text)
     for shot in ("menu", "tokyo"):
         png("%s/%s.rgb555" % (WORK, shot))
+    if all(bar_says(shot, ("Loading", mockups.RED), NOTHING, NOTHING)
+           for shot in loads):
+        return "FAILED played: no picture says Loading"
     asked = re.findall(r"play: request (\d+) (\d+)", said)
     want = [("1", str(places().index(5))), ("4", "0")]
     if asked != want or "fatal" in said:
@@ -1201,6 +1217,21 @@ def unreadable(_):
     return "unreadable: two bad files refused, and the city goes on"
 
 
+def stopped(_):
+    """The first city's file is gone, so there is nothing to run."""
+    shot = WORK + "/stopped.rgb555"
+    code, text, said = opera("stopped", disc(
+        "stopped", None, lambda d: os.remove(
+            d + "/ref/micropolis-activity/cities/deadwood.cty")),
+        ["--frames", "2400", "--last-shot", shot])
+    png(shot)
+    error = bar_says(shot, ("Stopped: can't read the city", mockups.RED),
+                     NOTHING, NOTHING)
+    if code or error or "play: fatal: can't read the city" not in said:
+        return "FAILED stopped: oprun %d: %s %s" % (code, error, said[-300:])
+    return "stopped: without a city, the bottom bar says why"
+
+
 def main():
     global CORE
     CORE = sys.argv[1]
@@ -1224,6 +1255,8 @@ def main():
         jobs.append((chosen, None))
     if not only or "everywhere" in only:
         jobs.append((everywhere, None))
+    if not only or "stopped" in only:
+        jobs.append((stopped, None))
     if not only or "unreadable" in only:
         jobs.append((unreadable, None))
     if len(jobs) < len(only) or not jobs:

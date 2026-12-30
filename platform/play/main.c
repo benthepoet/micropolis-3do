@@ -44,10 +44,6 @@
 /* platform/runner/statehash.h, whose <stdio.h> isn't the 3DO's. */
 extern unsigned long state_hash(void);
 
-static const char *const months[12] = {
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-};
 static const char *const speeds[5] = {
     "Super Slow", "Slow", "Normal", "Fast", "Super Fast"
 };
@@ -427,6 +423,7 @@ static int clamp(int v, int lo, int hi)
 }
 
 static int show_hud = 1;             /* X */
+static int alarmed;                  /* the bottom bar is there without it */
 
 /* The view: its top left corner, in the pixels of the map at its zoom. */
 typedef struct View {
@@ -440,7 +437,7 @@ typedef struct View {
 static void view_limit(View *v)
 {
     int up = show_hud ? BARS_PAST_TOP - MV_MARGIN : 0;
-    int down = show_hud ? BARS_PAST_BOTTOM - MV_MARGIN : 0;
+    int down = show_hud || alarmed ? BARS_PAST_BOTTOM - MV_MARGIN : 0;
 
     v->sx = clamp(v->sx, v->zoom ? ZV_MIN_SX : MV_MIN_SX,
                   v->zoom ? ZV_MAX_SX : MV_MAX_SX);
@@ -893,6 +890,7 @@ static void display(void)
             tick = wander(&view, &now, tests++, after);
 
         hud_set(&hud, place, &now, show_hud);
+        alarmed = hud.alarm && (!checking || playing);
         /* The menu takes its place, and a test's picture may have none. */
         if (menu_open || (checking && !show_hud && !playing))
             bars_top = bars_bottom = 0;
