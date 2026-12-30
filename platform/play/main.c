@@ -339,6 +339,13 @@ static const char *const kinds[SPRITE_TYPES + 1] = {
 };
 static int following;                /* the kind the view stays with, or 0 */
 
+static void stop_following(const char *why)
+{
+    if (following != 0)
+        kprintf("play: follow ends: %s\n", why);
+    following = 0;
+}
+
 /* The tools' screen: asked for, and once the city holds, on the screen. */
 #define TOOLS_ASKED 1
 #define TOOLS_SHOWN 2
@@ -435,6 +442,7 @@ static void menu_keys(u32 pressed, const LiveShown *now)
         menu.follow = next_type(now, menu.follow, by);
         if ((pressed & ControlA) && menu.follow != 0) {
             following = menu.follow;
+            kprintf("play: follow %d\n", following);
             menu_open = 0;
         }
         break;
@@ -771,7 +779,7 @@ static void display(void)
             seen = games;
             place = here;
             view_place(&view, place);
-            following = 0;
+            stop_following("another city");
         }
         if (held && (check.over == 2 || check.over == 3)) {
             menu_open = 1;
@@ -826,6 +834,8 @@ static void display(void)
                     if (box.sx != view.sx || box.sy != view.sy) {
                         view = box;
                         cursor_centre(&view);
+                        /* As the original's PanView (micropolis.tcl). */
+                        stop_following("moved by the map");
                     }
                 } else if (overlay.kind != back)
                     choose(back);
@@ -870,6 +880,9 @@ static void display(void)
             WaitVBL(vbl, rates[menu.rate].moving);
             continue;
         }
+        /* The frame that was running may have lost the game. */
+        if (tools_open == TOOLS_ASKED && now.lost)
+            tools_open = 0;
         if (tools_open == TOOLS_ASKED && holding) {
             tools_open = TOOLS_SHOWN;
             pick = held ? check.pick : cursor.tool;
@@ -963,11 +976,11 @@ static void display(void)
              * moves or builds. */
             if ((buttons & (ControlLeft | ControlRight | ControlUp |
                             ControlDown)) || (pressed & ControlA))
-                following = 0;
+                stop_following("moved or built");
             if (following != 0) {
                 on = centre_on(&now, following, &view);
                 if (on == NULL)
-                    following = 0;
+                    stop_following("gone");
             }
             if (on != NULL) {
                 view_limit(&view);

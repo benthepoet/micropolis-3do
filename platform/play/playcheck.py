@@ -980,7 +980,7 @@ def picked(_):
 
 
 def lost(_):
-    """Hamburg, left alone until it is lost. Then L, R and A change nothing:
+    """Hamburg, left alone until it is lost. Then L, R, A and B change nothing:
     the cursor shows the tool that the city has, and isn't lit."""
     presses, t = [], 2400
     for key in ["p"] + ["right"] * places().index(3) + ["a"]:
@@ -997,6 +997,7 @@ def lost(_):
         "--frames", "60000", "--until", "play: lost", "--tail", "720",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
+        "--press", "+285:4:b",
         "--shot", "+300:" + shots[1], "--press", "+320:4:left",
         "--shot", "+400:" + shots[2], "--press", "+410:4:x",
         "--shot", "+450:" + shots[3], "--press", "+460:200:down",
@@ -1031,6 +1032,57 @@ def lost(_):
             ends[-1][1].split()[1] != "99":
         return "FAILED lost: the last view and cursor are %s" % ends[-1:]
     return "lost: a lost game takes no tools, and its cursor still moves"
+
+
+def follows(_):
+    """What ends the menu's Follow: the city map's A, A, and the sprite going.
+    The D-pad is in buttons."""
+    items, t = [], 2400
+
+    def press(keys, length=4, after=16):
+        nonlocal t
+        items.extend(["--press", "%d:%d:%s" % (t, length, keys)])
+        t += length + after
+
+    def menu(line, was):
+        press("p")
+        for _ in range(abs(line - was)):
+            press("down" if line > was else "up")
+
+    menu(3, 0)                       # Follow
+    press("a", after=150)
+    menu(8, 3)                       # City map: the box to the other corner
+    press("a", after=40)
+    press("left,up", 60)
+    press("a", after=200)
+    menu(3, 8)
+    press("a", after=150)
+    press("a", after=200)            # the bulldozer
+    menu(2, 3)                       # a tornado, which lasts 200 frames
+    press("right")
+    press("a", after=60)
+    menu(3, 2)
+    press("left")                    # the last kind: it, or an explosion
+    press("a", after=1500)
+    code, text, said = opera("follows", disc("follows", None),
+                             items + ["--frames", str(t)])
+    if code or "fatal" in said:
+        return "FAILED follows: oprun %d: %s %s" % (code, text, said[-300:])
+    parts = re.split(r"play: follow (\d)\n", said)
+    ends = re.findall(r"play: follow ends: (.*)", said)
+    if ends != ["moved by the map", "moved or built", "gone"] or \
+            len(parts) != 7 or int(parts[5]) < 6:
+        return "FAILED follows: %s, kinds %s" % (ends, parts[1::2])
+    for kind, part in zip(parts[1::2], parts[2::2]):
+        before, after = part.split("play: follow ends")
+        if "following type %s" % kind not in before or "following" in after:
+            return "FAILED follows: kind %s: %s" % (kind, part[-300:])
+    place = re.search(r"play: city map left for (\S+ \S+),", parts[2]).group(1)
+    views = re.findall(r"play: view (\S+ \S+)", parts[2].split(
+        "play: follow ends")[1])
+    if any(v != place for v in views):
+        return "FAILED follows: the view left %s for %s" % (place, views)
+    return "follows: ended by the city map, by A, and by the sprite going"
 
 
 def played(_):
@@ -1373,6 +1425,8 @@ def main():
         jobs.append((restarted, None))
     if not only or "picked" in only:
         jobs.append((picked, None))
+    if not only or "follows" in only:
+        jobs.append((follows, None))
     if not only or "lost" in only:
         jobs.append((lost, None))
     if not only or "played" in only:

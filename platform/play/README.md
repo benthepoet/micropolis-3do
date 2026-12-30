@@ -27,7 +27,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | City | A loads one of seven cities or the 8 scenarios, or starts a new city: a random map with $20,000 |
 | Speed | The original's five |
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
-| Follow | Left and Right choose one of the kinds of sprite there are now, and A keeps the view on it: until it is gone, or you move or build |
+| Follow | Left and Right choose one of the kinds of sprite there are now, and A keeps the view on it: until it is gone, or you move, go somewhere with the city map, or build |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Figures | Three lines under the HUD, for the checks: the last evaluation's population, the average and longest time a frame took (the pictures drawn meanwhile included) and frames a second, and the slowest drawing of the last second |
 | Pause | |
@@ -328,7 +328,11 @@ original has no more than a few), the worst picture takes 27.4 ms, zoomed out in
 Kobe with pollution and the HUD. None was late.
 
 **The tools' screen** takes 27 ms to open, on each of the two screens, and 12 ms
-for each choice after that. Nothing else happens meanwhile: the city holds.
+for each choice after that. A choice draws the whole panel again, though little
+of it changes. Drawing only that would need to know what each of the two screens
+shows, and to mend the icons that the old frame touched, and nobody would see a
+difference: the city holds, nothing moves, and either way the choice shows with
+the next picture.
 
 **Late pictures, corrected.** The figures above this section say that no picture
 was late. The count was wrong. The display worked out from the time how many
