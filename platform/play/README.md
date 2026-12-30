@@ -2,7 +2,7 @@
 
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
-the city map and the overlays, and M5 the cursor, the tools and the HUD.
+the city map and the overlays, and M5 the cursor, the tools with their screen, and the HUD.
 Screens, saving and sound come in later milestones.
 
 ```sh
@@ -15,7 +15,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | D-pad | Moves the cursor a tile. Held, it repeats, and faster after a second. The map scrolls when the cursor nears the edge |
 | A | Uses the tool. Hold it and move to drag: roads, rails, wires, or a row of zones |
 | L, R | The tool before or after |
-| B | Moves the view to the next kind of sprite. Hold it to follow. The tools' screen will take this button |
+| B | Opens the tools' screen. The city holds. There the D-pad, L and R choose a tool, A takes it and B closes |
 | C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The cursor comes to the middle, as far as the map's edges let it |
 | X | Hides or shows the HUD |
 | P | Opens and closes the menu. The city holds while it is open |
@@ -27,6 +27,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 | City | A loads one of seven cities or the 8 scenarios, or starts a new city: a random map with $20,000 |
 | Speed | The original's five |
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
+| Follow | Left and Right choose one of the kinds of sprite there are now, and A keeps the view on it: until it is gone, or you move, go somewhere with the city map, or build |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Figures | Three lines under the HUD, for the checks: the last evaluation's population, the average and longest time a frame took (the pictures drawn meanwhile included) and frames a second, and the slowest drawing of the last second |
 | Pause | |
@@ -58,6 +59,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
+| `../video/toolview.c`, `../video/text.c` | The tools' screen, and text in the interface's font. |
 | `replay.c` | Button presses from a file, for the checks. |
 | `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
 | `host.c` | Files, memory and strings, from Portfolio. It writes nothing. |
@@ -321,7 +323,16 @@ edges, which is filled twice behind the bars:
 | Tokyo, with a monster: 4 to 6 sprites | 14.5, 20.8 | 15.2, 18.4 |
 | The same, zoomed out | 15.3, 22.0 | 14.3, 18.5 |
 
-The most that 64 sprites could add is above, and was added up, not measured.
+With 64 sprites spread over the screen, the bars included (a changed copy; the
+original has no more than a few), the worst picture takes 27.4 ms, zoomed out in
+Kobe with pollution and the HUD. None was late.
+
+**The tools' screen** takes 27 ms to open, on each of the two screens, and 12 ms
+for each choice after that. A choice draws the whole panel again, though little
+of it changes. Drawing only that would need to know what each of the two screens
+shows, and to mend the icons that the old frame touched, and nobody would see a
+difference: the city holds, nothing moves, and either way the choice shows with
+the next picture.
 
 **Late pictures, corrected.** The figures above this section say that no picture
 was late. The count was wrong. The display worked out from the time how many
@@ -344,6 +355,13 @@ M5's checklist, for the HUD:
    either less smooth?
 4. **The map's top and bottom rows:** can you build there comfortably?
 
+For the tools' screen (B):
+
+1. **The icons:** are they sharp, with no rainbows, and easy to tell apart? Is
+   the chosen one clear?
+2. **Choosing:** does the D-pad go where you expect? Does the screen open and
+   close at once, in Kobe too?
+
 And for the cursor and the tools (start with a new city: P, Left, A):
 
 1. **The cursor:** is it easy to see on the CRT, in both views? Does it answer
@@ -360,9 +378,9 @@ M3's checklist (PORT_PLAN, "Milestones").
    from the menu?
 2. **The picture:** is everything inside the safe area, and are the colours
    right? Any flicker or tearing while it scrolls, or while it stands still?
-3. **Moving things:** in Tokyo, send the monster from the menu, then hold B
-   to follow it. Press B again for the others: train, helicopter, ship,
-   plane. In Bern, send a tornado. In Boston, an earthquake: the picture
+3. **Moving things:** in Tokyo, send the monster from the menu, then follow it
+   with the menu's Follow line. The same for the others: train, helicopter,
+   ship, plane. In Bern, send a tornado. In Boston, an earthquake: the picture
    shakes for about 3 seconds.
 4. **Pictures a second:** scroll with each of the menu's four choices. Which
    is the slowest that still looks good?

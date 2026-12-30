@@ -21,9 +21,8 @@ typedef struct HudShown {
     int alarm;
 } HudShown;
 
-/* Loads the font. Returns 0, or a negative error with *what naming the file
-   that failed. */
-Err hud_init(const char **what);
+/* After text_init (text.h). */
+void hud_init(void);
 
 /* Puts the cels of the bars there are (bars_top, bars_bottom) after list, as
    bars_join does, and returns the whole list. Only what changed since the last

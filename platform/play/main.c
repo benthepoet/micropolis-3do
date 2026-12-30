@@ -30,7 +30,9 @@
 #include "../video/spriteview.h"
 #include "../video/cursorview.h"
 #include "../video/bars.h"
+#include "../video/text.h"
 #include "../video/hud.h"
+#include "../video/toolview.h"
 #include "../input/cursor.h"
 #include "../video/anim.h"
 #include "../game/game.h"
@@ -65,7 +67,8 @@ static const struct {
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
  * order. The city runs to a frame and stops there. The screen shows the map
  * from sx, sy, with the animation held at tick, and over it nothing, the
- * figures (over 1) or the menu (2), the city map instead (3), or the HUD (5). zoom 1 shows the zoomed-out view,
+ * figures (over 1) or the menu (2), the city map instead (3), the HUD (5), or
+ * the tools (6), with map as the tool that is chosen. zoom 1 shows the zoomed-out view,
  * whose pixels sx and sy then are. zoom 2 ends the same, but until then each
  * picture is of another part of the map, every third the normal view, and
  * the animation and the overlays run too. map is the overlay (overlay.h), or
@@ -80,13 +83,14 @@ static const struct {
  * itself (replay.h). */
 #define PLAYER 4
 #define WITH_HUD 5
+#define WITH_TOOLS 6
 #define TOUR 120
 #define MOST_EVENTS 8
 static struct {
     int place;
     unsigned long seed;
     int frame;
-    int sx, sy, tick, over, zoom, map;
+    int sx, sy, tick, over, zoom, map, pick;
     struct { int at, kind, arg; } events[MOST_EVENTS];  /* requests */
     int nevents;
 } check;
@@ -118,6 +122,7 @@ static const char *volatile unread;  /* the place that couldn't be loaded */
 static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
 static volatile int menu_open;       /* the city holds */
+static volatile int tools_open;      /* and for this */
 static volatile int holding;         /* and is between two frames */
 static volatile long frames_run;
 
@@ -157,7 +162,7 @@ static unsigned long blanks_now(Item vbl)
 #define SAFE_Y 16
 #define ROW_H 10
 #define ROWS 3                       /* of the figures */
-#define MENU_ROWS 9
+#define MENU_ROWS 10
 #define UNDER_HUD 40                 /* where they go then */
 #define ST_W (36 * 8)                /* the cel's width */
 #define ST_BW 320                    /* the bitmap's (docs/DRAWING.md) */
@@ -294,16 +299,17 @@ static void hud_set(HudShown *h, int place, const LiveShown *now, int show)
 #define M_PLACE 0
 #define M_SPEED 1
 #define M_DISASTER 2
-#define M_RATE 3
-#define M_FIGURES 4
-#define M_PAUSE 5
-#define M_OVERLAY 6
-#define M_MAP 7
-#define M_ENTRIES 8
+#define M_FOLLOW 3
+#define M_RATE 4
+#define M_FIGURES 5
+#define M_PAUSE 6
+#define M_OVERLAY 7
+#define M_MAP 8
+#define M_ENTRIES 9
 
 static struct {
-    int entry, place, speed, disaster, rate, figures;
-} menu = { 0, 0, 2, 0, 0, 0 };
+    int entry, place, speed, disaster, follow, rate, figures;
+} menu = { 0, 0, 2, 0, 0, 0, 0 };
 
 /* The overlay on the views, and what the city map shows. The titles are the
  * original's, spelling and all (micropolis.tcl, MapTitles). */
@@ -326,6 +332,24 @@ static void choose(int kind)
         kprintf("play: overlay %d\n", kind);
 }
 
+/* The kinds of sprite, by the original's numbers (sim.h, TRA and on). */
+static const char *const kinds[SPRITE_TYPES + 1] = {
+    "nothing is moving", "train", "helicopter", "airplane", "ship", "monster",
+    "tornado", "explosion", "bus"
+};
+static int following;                /* the kind the view stays with, or 0 */
+
+static void stop_following(const char *why)
+{
+    if (following != 0)
+        kprintf("play: follow ends: %s\n", why);
+    following = 0;
+}
+
+/* The tools' screen: asked for, and once the city holds, on the screen. */
+#define TOOLS_ASKED 1
+#define TOOLS_SHOWN 2
+
 /* The city map: asked for, once the city holds, and then on the screen. */
 #define MAP_ASKED 1
 #define MAP_SHOWN 2
@@ -341,6 +365,7 @@ static void menu_rows(char rows[MENU_ROWS][64], int stopped)
     sprintf(rows[M_PLACE], "  City: %s", live_places[menu.place].name);
     sprintf(rows[M_SPEED], "  Speed: %s", speeds[menu.speed]);
     sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
+    sprintf(rows[M_FOLLOW], "  Follow: %s", kinds[menu.follow]);
     sprintf(rows[M_RATE], "  Pictures: %s", rates[menu.rate].name);
     sprintf(rows[M_FIGURES], "  Figures: %s", menu.figures ? "yes" : "no");
     sprintf(rows[M_PAUSE], "  Pause: %s", stopped ? "yes" : "no");
@@ -362,7 +387,27 @@ static int turn(int v, int by, int n)
     return (v + by + n) % n;
 }
 
-static void menu_keys(u32 pressed, int stopped)
+/* The kind of sprite after this one (by 1) or before it (-1) of those there
+ * are, by number: the same if there is no other, and 0 if there are none.
+ * by 0: this one, or the one after. */
+static int next_type(const LiveShown *now, int type, int by)
+{
+    int n, i;
+
+    if (type == 0)
+        type = 1;
+    for (n = 0; n < SPRITE_TYPES + 1; n++) {
+        int t = turn(type - 1, by == 0 ? n : by * (n + 1),
+                     SPRITE_TYPES * (SPRITE_TYPES + 1)) % SPRITE_TYPES + 1;
+
+        for (i = 0; i < now->nsprites; i++)
+            if (now->sprites[i].type == t)
+                return t;
+    }
+    return 0;
+}
+
+static void menu_keys(u32 pressed, const LiveShown *now)
 {
     int by = (pressed & ControlRight) ? 1 : (pressed & ControlLeft) ? -1 : 0;
 
@@ -393,6 +438,14 @@ static void menu_keys(u32 pressed, int stopped)
             menu_open = 0;
         }
         break;
+    case M_FOLLOW:
+        menu.follow = next_type(now, menu.follow, by);
+        if ((pressed & ControlA) && menu.follow != 0) {
+            following = menu.follow;
+            kprintf("play: follow %d\n", following);
+            menu_open = 0;
+        }
+        break;
     case M_RATE:
         menu.rate = turn(menu.rate, by, NRATES);
         break;
@@ -402,7 +455,7 @@ static void menu_keys(u32 pressed, int stopped)
         break;
     case M_PAUSE:
         if (by != 0 || (pressed & ControlA))
-            ask(LIVE_PAUSE, !stopped);
+            ask(LIVE_PAUSE, !now->stopped);
         break;
     case M_OVERLAY:
         if (by != 0)
@@ -528,26 +581,6 @@ static void view_place(View *v, int place)
     v->made_x = -1;
 }
 
-/* The next type of sprite there is, by number, or the same if there is no
- * other, or 0 if there are none. By type, since the list changes: new sprites go in at its front, and
- * explosions are in it more than once. */
-static int next_type(const LiveShown *now, int type)
-{
-    int i, best = 0, best_by = SPRITE_TYPES + 1;
-
-    for (i = 0; i < now->nsprites; i++) {
-        int by = now->sprites[i].type - type;
-
-        if (by <= 0)
-            by += SPRITE_TYPES;
-        if (by < best_by) {
-            best_by = by;
-            best = now->sprites[i].type;
-        }
-    }
-    return best;
-}
-
 /* A distance in the map's pixels as one in the view's, rounded down. */
 static int in_view(int v, int zoom)
 {
@@ -584,7 +617,7 @@ static CCB *cursor_cels(CCB *list, const View *v)
 
 /* The map, with the overlay, its sprites, the cursor and the HUD. */
 static void draw_view(Item bm, const View *at, const LiveShown *now, int tick,
-                      const HudShown *h)
+                      const HudShown *h, int with_cursor)
 {
     View v;
     CCB *more;
@@ -597,7 +630,7 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick,
     view_limit(&v);
     more = v.zoom ? sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy) :
            sv_cels(now->sprites, now->nsprites, v.sx, v.sy);
-    if (!checking || playing)
+    if (with_cursor)
         more = cursor_cels(more, &v);
     more = hud_cels(more, h);
     if (v.zoom) {
@@ -691,8 +724,9 @@ static void display(void)
     int lost = 0;                    /* what the log says */
     int cur = 0, place = 0, seen = 0, count = ST_EVERY, blanks = 0;
     int since_keys = 2;              /* blanks */
-    int menu_due = 0;                /* P was pressed, but it had to wait */
-    int type = 0, followed = 0, after = 0, said = 0, tests = 0;
+    int menu_due = 0, tools_due = 0; /* P or B was pressed, but had to wait */
+    int pick = 0;                    /* chosen on the tools' screen */
+    int followed = 0, after = 0, said = 0, tests = 0;
     /* Of the two screens, how many the city map isn't right on, and how many
      * have nothing of it yet. back: the overlay the views had. again: its
      * picture has to be made again, for another overlay. */
@@ -745,12 +779,19 @@ static void display(void)
             seen = games;
             place = here;
             view_place(&view, place);
+            stop_following("another city");
         }
-        if (held && (check.over == 2 || check.over == 3))
+        if (held && (check.over == 2 || check.over == 3)) {
             menu_open = 1;
+            menu.follow = next_type(&now, menu.follow, 0);
+        }
         /* Nothing holds a city that broke down, and its status says why. */
         if (broken != NULL && map_open != MAP_SHOWN)
-            map_open = menu_open = 0;
+            map_open = menu_open = tools_open = 0;
+        if (held && check.over == WITH_TOOLS && !tools_open) {
+            wander(&view, &now, 0, 0);
+            tools_open = TOOLS_ASKED;
+        }
         if (held && check.over == 3 && !map_open) {
             wander(&view, &now, 0, 0);
             box = view;
@@ -780,7 +821,7 @@ static void display(void)
         }
         /* What is down when the map comes back was pressed for something
          * else. */
-        if (menu_open || map_open || loading) {
+        if (menu_open || map_open || tools_open || loading) {
             cursor.old = cursor_keys(buttons);
             cursor.held = 0;
         }
@@ -793,6 +834,8 @@ static void display(void)
                     if (box.sx != view.sx || box.sy != view.sy) {
                         view = box;
                         cursor_centre(&view);
+                        /* As the original's PanView (micropolis.tcl). */
+                        stop_following("moved by the map");
                     }
                 } else if (overlay.kind != back)
                     choose(back);
@@ -837,8 +880,67 @@ static void display(void)
             WaitVBL(vbl, rates[menu.rate].moving);
             continue;
         }
-        if (map_open)
-            ;                        /* the menu stays until then */
+        /* The frame that was running may have lost the game. */
+        if (tools_open == TOOLS_ASKED && now.lost)
+            tools_open = 0;
+        if (tools_open == TOOLS_ASKED && holding) {
+            tools_open = TOOLS_SHOWN;
+            pick = held ? check.pick : cursor.tool;
+            stale = whole = 2;
+            pressed = 0;
+            if (!checking)
+                kprintf("play: tools open, frame %ld\n", frames_run);
+        }
+        if (tools_open == TOOLS_SHOWN) {
+            int chose = pick;
+
+            /* The city takes requests while it holds, so there is room. */
+            if ((pressed & ControlB) ||
+                ((pressed & ControlA) && cu_take(&cursor, pick, ask))) {
+                tools_open = 0;
+                if (!checking)
+                    kprintf("play: tools left, frame %ld\n", frames_run);
+                since = now_us(timer);
+                began = blanks_now(vbl);
+                continue;
+            }
+            if (pressed & (ControlLeft | ControlLeftShift))
+                pick = cu_next(pick, -1);
+            else if (pressed & (ControlRight | ControlRightShift))
+                pick = cu_next(pick, 1);
+            else if (pressed & ControlUp)
+                pick = tv_beside(pick, -1);
+            else if (pressed & ControlDown)
+                pick = tv_beside(pick, 1);
+            if (pick != chose)
+                stale = 2;
+            if (stale > 0) {
+                t = now_us(timer);
+                if (whole > 0) {
+                    bars_top = bars_bottom = 0;
+                    draw_view(bm, &view, &now, held ? check.tick : tick, &hud,
+                              0);
+                }
+                tv_draw(bm, whole > 0, pick, tools[pick].name,
+                        tools[pick].price);
+                t = now_us(timer) - t;
+                DisplayScreen(sc.sc_Screens[cur], 0);
+                cur = !cur;
+                if (!checking)
+                    kprintf("play: tools drawn in %lu us%s\n", t,
+                            whole ? ", everything" : "");
+                stale--;
+                if (whole > 0)
+                    whole--;
+            } else if (checking && !playing && !said) {
+                said = 1;
+                kprintf("play: held\n");
+            }
+            WaitVBL(vbl, rates[menu.rate].moving);
+            continue;
+        }
+        if (map_open || tools_open)
+            ;                        /* the view stays until then */
         else if (loading || broken != NULL || held)
             ;                        /* the city can't be asked for anything */
         else if ((pressed & ControlStart) || menu_due) {
@@ -846,10 +948,16 @@ static void display(void)
             menu_due = !cu_release(&cursor, ask);
             if (!menu_due) {
                 menu_open = !menu_open;
+                menu.follow = next_type(&now, menu.follow, 0);
                 unread = NULL;
             }
+        } else if (!menu_open && !now.lost &&
+                   ((pressed & ControlB) || tools_due)) {
+            tools_due = !cu_release(&cursor, ask);
+            if (!tools_due)
+                tools_open = TOOLS_ASKED;
         } else if (menu_open) {
-            menu_keys(pressed, now.stopped);
+            menu_keys(pressed, &now);
             if (map_open) {
                 box = view;
                 back = overlay.kind;
@@ -864,12 +972,16 @@ static void display(void)
                 show_hud = !show_hud;
                 view_limit(&view);
             }
-            if (pressed & ControlB) {
-                type = next_type(&now, type);
-                followed = 0;
+            /* The view stays with a sprite until it is gone, or the player
+             * moves or builds. */
+            if ((buttons & (ControlLeft | ControlRight | ControlUp |
+                            ControlDown)) || (pressed & ControlA))
+                stop_following("moved or built");
+            if (following != 0) {
+                on = centre_on(&now, following, &view);
+                if (on == NULL)
+                    stop_following("gone");
             }
-            if ((buttons & ControlB) && !cursor.building)
-                on = centre_on(&now, type, &view);
             if (on != NULL) {
                 view_limit(&view);
                 cursor_centre(&view);
@@ -877,7 +989,7 @@ static void display(void)
             /* For the check, twice a second or so. */
             if (on != NULL && followed++ % 8 == 0) {
                 /* kprintf gets more values than these wrong. */
-                kprintf("play: following type %d at %d %d", type, on->x, on->y);
+                kprintf("play: following type %d at %d %d", on->type, on->x, on->y);
                 kprintf(", view %d %d%s\n", view.sx, view.sy,
                         view.zoom ? " zoomed out" : "");
             }
@@ -895,7 +1007,7 @@ static void display(void)
         if (menu_open || (checking && !show_hud && !playing))
             bars_top = bars_bottom = 0;
         t = now_us(timer);
-        draw_view(bm, &view, &now, tick, &hud);
+        draw_view(bm, &view, &now, tick, &hud, !checking || playing);
         if (!menu_open) {
             unsigned long d = now_us(timer) - t;
 
@@ -1127,6 +1239,10 @@ static void read_check(void)
     check.over = (int)v[6];
     check.zoom = (int)v[7];
     check.map = (int)v[8];
+    if (check.over == WITH_TOOLS) {
+        check.pick = check.map;
+        check.map = 0;
+    }
     here = check.place;
     for (i = 9; i + 2 < most && v[i + 1] != 0; i += 3) {
         check.events[check.nevents].at = (int)v[i];
@@ -1160,11 +1276,12 @@ int main(int argc, char **argv)
     anim_init();
     if (mv_init(&what) < 0 || sv_init(&what) < 0 || zv_init(&anim, &what) < 0 ||
         sv_init_small(&what) < 0 || cm_init(&what) < 0 ||
-        hud_init(&what) < 0) {
+        text_init(&what) < 0 || tv_init(&what) < 0) {
         kprintf("play: can't load %s\n", what);
         return 1;
     }
     cv_init();
+    hud_init();
     read_check();
     read_replay();
     loading = 1;
@@ -1215,7 +1332,7 @@ int main(int argc, char **argv)
         } else if (requests())
             elapsed();               /* loading a city isn't lateness */
         /* Holding (docs/STUB_SPEC.md, section 2). */
-        if (menu_open || live_stopped()) {
+        if (menu_open || tools_open || live_stopped()) {
             holding = 1;
             WaitVBL(city_vbl, 1);
             holding = 0;

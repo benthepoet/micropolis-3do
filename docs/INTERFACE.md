@@ -112,6 +112,11 @@ for the owner to see):
 - With the HUD, the map scrolls 20 pixels further at the top and 16 at the
   bottom. Otherwise its first and last rows would always be behind the bars.
 
+**The tools' screen**, as built: the D-pad goes along the rows and on to the next
+one, and up or down to the nearest icon. L and R do what Left and Right do. The
+frame around the chosen icon is whole. In the row of small icons the next one
+would cover its side.
+
 ## Cost of the see-through HUD
 
 `spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under

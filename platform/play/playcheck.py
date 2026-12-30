@@ -27,6 +27,9 @@ The HUD is compared with the approved design's drawing of it, too, over the
 city's own figures: both views, every overlay, past the map's corners, and with
 a sprite that a bar's edge crosses.
 
+The tools' screen is compared with the design's in the same way, and with each
+of the 18 tools chosen.
+
 Two cases also show the figures and the menu. Outside their box the
 picture must still be the same, and each character in it must be the right
 one. The font is the 3DO's, so it isn't known here: every character must look
@@ -133,6 +136,9 @@ CASES = [
     ("wetcity-out-hud", "wetcity.cty", 9, 500, 5, [], (656, 592)),
     ("tokyo-out-hud", 5, 3, 200, 2, MONSTER, (5, 160, 210)),
     ("happisle-out-hud-all", "happisle.cty", 4, 1700, 0, [], (405, 403)),
+    # The tools' screen (PICK), with the map around it.
+    ("kobe-tools", "kobe.cty", 7, 333, 6, [], (700, 900)),
+    ("tokyo-out-tools", 5, 3, 250, 3, MONSTER, (321, 322)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
 # the run (main.c, wander).
@@ -140,7 +146,7 @@ ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
         "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
         "boston-out-quake": 1, "tokyo-map-out": 1, "happisle-out-overlays": 2,
         "deadwood-out-power": 2, "kobe-out-hud": 2, "wetcity-out-hud": 2,
-        "tokyo-out-hud": 1, "happisle-out-hud-all": 2}
+        "tokyo-out-hud": 1, "tokyo-out-tools": 1, "happisle-out-hud-all": 2}
 RULES = overlays.Rules(REF)
 KINDS = len(overlays.NAMES)
 OVERLAY = {"tokyo-overlays": KINDS, "happisle-out-overlays": KINDS,
@@ -159,13 +165,19 @@ FACTORIES = {
     "kobe-factories": {(643, 1), (652, 1), (679, 1), (688, 1)},
     "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
 }
-STATUS, MENU, MAP, HUD = 1, 2, 3, 5
+STATUS, MENU, MAP, HUD, PICKING = 1, 2, 3, 5, 6
+PICK = {"kobe-tools": 3, "tokyo-out-tools": 16}
 OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
         "wetcity-map": MAP, "tokyo-map-out": MAP, "kobe-map-overlays": MAP}
 OVER.update((c[0], HUD) for c in CASES if "-hud" in c[0])
+OVER.update((name, PICKING) for name in PICK)
 # How much further the view goes past the map's top and bottom with the HUD.
 UP, DOWN = 20, 16
-TOOLS = mockups.Original(REF).tools
+ORIGINAL = mockups.Original(REF)
+# The park costs $10. The original says $20 (BUG-003).
+TOOLS = [(t, "$10" if t == "Park" else p) for t, p in ORIGINAL.tools]
+SPRITES = ["train", "helicopter", "airplane", "ship", "monster", "tornado",
+           "explosion", "bus"]
 DOZER = 7
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -378,8 +390,7 @@ def draw_hud(rows, d, name, tool):
     what, price = TOOLS[tool]
     s = mockups.Screen()
     s.px = rows
-    # The park costs $10. The original says $20 (BUG-003).
-    mockups.hud(s, Now, what, "$10" if what == "Park" else price, name=name)
+    mockups.hud(s, Now, what, price, name=name)
 
 
 def bar_says(path, left, middle, right):
@@ -406,7 +417,7 @@ PRICE = "$1", mockups.YELLOW
 
 
 def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
-            cursor=None, hud=None):
+            cursor=None, hud=None, pick=None):
     values = displayed(d, tick)
     for i in range(len(values)):
         if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
@@ -426,6 +437,10 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
         draw_cursor(rows, *cursor, sx, sy, 8 if small else 16)
     if hud:
         draw_hud(rows, d, *hud)
+    if pick is not None:
+        s = mockups.Screen()
+        s.px = rows
+        mockups.tools_over(s, ORIGINAL, pick, TOOLS[pick][1])
     render.write_png(path + ".png", rows)
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
@@ -530,7 +545,7 @@ def case(c):
     sx, sy = view
     line = " ".join(str(v) for v in (
         places().index(place), seed, frame, sx + 16, sy + 48, tick, over,
-        zoom, OVERLAY.get(name, 0))
+        zoom, PICK.get(name, OVERLAY.get(name, 0)))
         + sum(((at,) + request(e) for at, e in events), ()))
     shot = "%s/%s.3do.rgb555" % (WORK, name)
     # "held" is seen up to 60 frames late, so each picture is 45 to 105
@@ -564,7 +579,8 @@ def case(c):
         path = "%s/%s.pc%s" % (WORK, name,
                                "." + overlays.NAMES[kind] if tour else "")
         pc = city_map(d, view, by, path, kind) if over == MAP else picture(
-            d, tick, vx, vy, path, True, zoom > 0, kind, hud=hud)
+            d, tick, vx, vy, path, True, zoom > 0, kind, hud=hud,
+            pick=PICK.get(name))
         png(turns[turn] if tour else shot)
         data = open(turns[turn] if tour else shot, "rb").read()
         wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
@@ -633,7 +649,7 @@ def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
     return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (3 if over == STATUS else 9)
+        16 <= y < 16 + 10 * (3 if over == STATUS else 10)
 
 
 def text_error(data, over, said, d):
@@ -644,7 +660,10 @@ def text_error(data, over, said, d):
                 r"Frame \d+ ms, worst \d+, \d+ a second",
                 r"Drawing \d+\.\d ms worst, 30/20"]
     else:
+        moving = min([s[0] for s in sprites(d)] or [0])
         want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
+                "  Follow: " + (SPRITES[moving - 1] if moving else
+                                "nothing is moving"),
                 "  Pictures: 30 a second, 20 still", "  Figures: no",
                 "  Pause: no", "  Overlay: Micropolis Overall Map",
                 "  City map", r"Left, right: change\. A: do\. P: back"]
@@ -717,8 +736,44 @@ SESSIONS = {
     "holds": (400, [("airport", (62, 53), "stay")]),
     # X with the view past the map's top, and then down: no tile stays dark.
     "hides": (900, [("dozer", (60, 0)), ("x",), ("dozer", (60, 50))]),
+    # The tools chosen on their screen. B ends a drag, and A, which is down when
+    # the screen goes, builds nothing.
+    "picks": (1100, [
+        ("coal", (91, 44)), ("res", (95, 44)), ("wire", (93, 45), (93, 47)),
+        ("b",), ("park", (99, 44)), ("airport", (91, 50)),
+        ("nuclear", (99, 50)), ("road", (99, 46), (104, 46)),
+        ("dozer", (104, 46))]),
     "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
 }
+
+
+def beside(tool, key):
+    """The tool that a button goes to on the tools' screen, from the design's
+    places: along the rows, or the nearest middle in the row above or below."""
+    flat = sum(mockups.TOOL_ROWS, ())
+    if key in ("left", "right"):
+        return flat[(flat.index(tool) + (key == "right" or -1)) % len(flat)]
+    middle = {t: x + len(i[0]) / 2
+              for t, x, _, i in mockups.tool_places(ORIGINAL, None)}
+    rows = mockups.TOOL_ROWS
+    row = next(n for n, r in enumerate(rows) if tool in r)
+    return min(rows[(row + (key == "down" or -1)) % len(rows)],
+               key=lambda t: abs(middle[t] - middle[tool]))
+
+
+def way_to(tool, want):
+    """The shortest way there."""
+    ways = {tool: []}
+    at = [tool]
+    for t in at:
+        for key in ("left", "right", "up", "down"):
+            to = beside(t, key)
+            if to not in ways:
+                ways[to] = ways[t] + [key]
+                at.append(to)
+    return ways[want]
+
+
 ORDER = [int(v) for v in re.search(
     r"order\[CU_TOOLS\] = \{([^}]*)\}",
     open("platform/input/cursor.c").read()).group(1).split(",")]
@@ -727,7 +782,7 @@ ORDER = [int(v) for v in re.search(
 def player(name):
     """A player's buttons, and the original with a mouse that does the same."""
     frame, does = SESSIONS[name]
-    presses, t = [], 900
+    presses, t, uses = [], 900, []
     at, tool = [60, 50], ORDER.index(inputcheck.TOOLS.index("dozer"))
 
     def tap(keys, use=""):
@@ -751,8 +806,10 @@ def player(name):
             continue
         # A is down all the time that the menu opens and closes, and then
         # when the city map closes. It must not build again.
-        if what in ("p", "map"):
-            keys = [(0, 60, "a"), (12, 4, "p"), (36, 4, "p")]
+        if what in ("p", "map", "b"):
+            keys = [(0, 70, "a"), (12, 4, what), (46, 4, what)]
+            if what != "map":
+                uses.append((tuple(at),))
             if what == "map":
                 keys = [(0, 4, "p"), (12, 4, "up"), (24, 4, "a"),
                         (100, 40, "a")]
@@ -764,10 +821,19 @@ def player(name):
         want = ORDER.index(inputcheck.TOOLS.index(what))
         by = (want - tool) % len(ORDER)
         left = by > len(ORDER) // 2
-        for _ in range(len(ORDER) - by if left else by):
-            tap("l" if left else "r")
+        if name == "picks":
+            tap("b")
+            t += 16                  # until the city holds
+            for key in way_to(ORDER[tool], ORDER[want]):
+                tap(key)
+            tap("a")
+            t += 12
+        else:
+            for _ in range(len(ORDER) - by if left else by):
+                tap("l" if left else "r")
         tool = want
         stay = way[-1] == "stay"
+        uses.append(tuple(way))
         if stay:
             way.pop()
         go(way[0])
@@ -801,9 +867,7 @@ def player(name):
     # Every press must have arrived, where it was meant.
     downs = [divmod(a, WORLD_Y) for k, a, _ in did if k == 6]
     ups = [divmod(a, WORLD_Y) for k, a, _ in did if k == 8]
-    # P ended a second use of the bulldozer.
-    uses = [w[1:] if len(w) > 1 else ((95, 40),) for w in does
-            if len(w) > 1 or w[0] == "p"]
+    # P and B ended another use of the same tool.
     stays = bool(uses) and uses[-1][-1] == "stay"
     if stays:
         uses[-1] = uses[-1][:-1]
@@ -814,7 +878,8 @@ def player(name):
     for centre in {
             "builds": [w[0] for w in uses[:6] + uses[13:]],
             "builds-out": [(87, 40), (88, 48), (94, 48)],
-            "holds": [], "holds-out": [], "hides": []}[name]:
+            "holds": [], "holds-out": [], "hides": [],
+            "picks": [(91, 44), (95, 44), (91, 50), (99, 50)]}[name]:
         # Zones grow and stadiums play, so only that it is a zone's centre.
         # The park is no zone.
         if not raw(d, *centre) & 0x400 and centre != uses[5][0]:
@@ -862,8 +927,60 @@ def restarted(_):
     return "restarted: a second new city starts with the bulldozer in hand"
 
 
+def picked(_):
+    """The tools' screen from a running city: every tool chosen, the way
+    between them, and B and A."""
+    keys = ["right"] * 18 + ["down"] * 3 + ["up"] * 4 + ["left", "left"] + [
+        "down", "right", "up"] * 5 + ["r", "l", "l"]
+    presses, shots, t, tool = ["--press", "2400:4:b"], [], 2440, DOZER
+    for key in keys:
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        tool = beside(tool, {"l": "left", "r": "right"}.get(key, key))
+        shots.append((tool, "%s/picked-%d.rgb555" % (WORK, len(shots))))
+        presses += ["--shot", "%d:%s" % (t + 11, shots[-1][1])]
+        t += 14
+    # B leaves the bulldozer in hand. Opened again it is the one chosen.
+    bars = [WORK + "/picked-%s.rgb555" % n for n in ("left", "taken")]
+    presses += ["--press", "%d:4:b" % t, "--shot", "%d:%s" % (t + 30, bars[0]),
+                "--press", "%d:4:b" % (t + 40), "--press", "%d:4:down" % (t + 70),
+                "--press", "%d:4:a" % (t + 84),
+                "--shot", "%d:%s" % (t + 110, bars[1])]
+    code, text, said = opera("picked", disc("picked", None),
+                             presses + ["--frames", str(t + 500)])
+    if code or "fatal" in said:
+        return "FAILED picked: oprun %d: %s %s" % (code, text, said[-300:])
+    want = {}
+    for tool, shot in shots:
+        if tool not in want:
+            s = mockups.Screen()
+            mockups.tools_over(s, ORIGINAL, tool, TOOLS[tool][1])
+            want[tool] = [struct.pack(">308H", *r[6:314]) for r in s.px[8:230]]
+        data = open(shot, "rb").read()
+        if [data[2 * (y * 320 + 6):2 * (y * 320 + 314)]
+                for y in range(8, 230)] != want[tool]:
+            png(shot)
+            return "FAILED picked: %s isn't with %s chosen" % (
+                shot, TOOLS[tool][0])
+    if len(want) != 18:
+        return "FAILED picked: only %d tools were chosen" % len(want)
+    below = beside(DOZER, "down")
+    for shot, tool in zip(bars, (DOZER, below)):
+        png(shot)
+        error = bar_says(shot, (TOOLS[tool][0], mockups.WHITE), NOTHING,
+                         (TOOLS[tool][1], mockups.YELLOW))
+        if error:
+            return "FAILED picked: " + error
+    opened = re.findall(r"play: tools (open|left), frame (\d+)", said)
+    if [w for w, _ in opened] != ["open", "left"] * 2 or \
+            opened[0][1] != opened[1][1] or \
+            "frames in us" not in said.split("play: tools left")[2]:
+        return "FAILED picked: the city didn't hold and go on: %s" % opened
+    return "picked: all 18 tools, %d steps between them, and the city holding" \
+        % len(keys)
+
+
 def lost(_):
-    """Hamburg, left alone until it is lost. Then L, R and A change nothing:
+    """Hamburg, left alone until it is lost. Then L, R, A and B change nothing:
     the cursor shows the tool that the city has, and isn't lit."""
     presses, t = [], 2400
     for key in ["p"] + ["right"] * places().index(3) + ["a"]:
@@ -880,6 +997,7 @@ def lost(_):
         "--frames", "60000", "--until", "play: lost", "--tail", "720",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
+        "--press", "+285:4:b",
         "--shot", "+300:" + shots[1], "--press", "+320:4:left",
         "--shot", "+400:" + shots[2], "--press", "+410:4:x",
         "--shot", "+450:" + shots[3], "--press", "+460:200:down",
@@ -916,6 +1034,57 @@ def lost(_):
     return "lost: a lost game takes no tools, and its cursor still moves"
 
 
+def follows(_):
+    """What ends the menu's Follow: the city map's A, A, and the sprite going.
+    The D-pad is in buttons."""
+    items, t = [], 2400
+
+    def press(keys, length=4, after=16):
+        nonlocal t
+        items.extend(["--press", "%d:%d:%s" % (t, length, keys)])
+        t += length + after
+
+    def menu(line, was):
+        press("p")
+        for _ in range(abs(line - was)):
+            press("down" if line > was else "up")
+
+    menu(3, 0)                       # Follow
+    press("a", after=150)
+    menu(8, 3)                       # City map: the box to the other corner
+    press("a", after=40)
+    press("left,up", 60)
+    press("a", after=200)
+    menu(3, 8)
+    press("a", after=150)
+    press("a", after=200)            # the bulldozer
+    menu(2, 3)                       # a tornado, which lasts 200 frames
+    press("right")
+    press("a", after=60)
+    menu(3, 2)
+    press("left")                    # the last kind: it, or an explosion
+    press("a", after=1500)
+    code, text, said = opera("follows", disc("follows", None),
+                             items + ["--frames", str(t)])
+    if code or "fatal" in said:
+        return "FAILED follows: oprun %d: %s %s" % (code, text, said[-300:])
+    parts = re.split(r"play: follow (\d)\n", said)
+    ends = re.findall(r"play: follow ends: (.*)", said)
+    if ends != ["moved by the map", "moved or built", "gone"] or \
+            len(parts) != 7 or int(parts[5]) < 6:
+        return "FAILED follows: %s, kinds %s" % (ends, parts[1::2])
+    for kind, part in zip(parts[1::2], parts[2::2]):
+        before, after = part.split("play: follow ends")
+        if "following type %s" % kind not in before or "following" in after:
+            return "FAILED follows: kind %s: %s" % (kind, part[-300:])
+    place = re.search(r"play: city map left for (\S+ \S+),", parts[2]).group(1)
+    views = re.findall(r"play: view (\S+ \S+)", parts[2].split(
+        "play: follow ends")[1])
+    if any(v != place for v in views):
+        return "FAILED follows: the view left %s for %s" % (place, views)
+    return "follows: ended by the city map, by A, and by the sprite going"
+
+
 def played(_):
     """The player's own disc: the menu, a scenario, a monster, the pace."""
     # Tokyo is the 11th place: Left 4 times from Deadwood.
@@ -939,7 +1108,7 @@ def played(_):
     presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
     # The city map, from a running city, for 3 seconds. Then it goes on.
     t += 620
-    for button in ("p", "down", "down", "down", "down", "down", "a"):
+    for button in ["p"] + ["down"] * 6 + ["a"]:
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 20
     presses += ["--press", "%d:4:c" % (t + 180)]
@@ -996,9 +1165,9 @@ def buttons(_):
         items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
 
     # Up from the first line is the city map, then the overlay, Pause,
-    # Figures, Pictures, Disaster and Speed.
+    # Figures, Pictures, Follow, Disaster and Speed.
     for key in ("p", "up", "up", "up", "a", "up", "up", "left", "up", "up",
-                "left", "p"):
+                "up", "left", "p"):
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
     # is held for exactly one picture, and moves the cursor one tile. The
@@ -1033,18 +1202,25 @@ def buttons(_):
             press(key)
     # Tokyo starts zoomed out, with the same middle.
     press("c")
-    for key in ("p", "up", "up", "up", "up", "up", "up", "right", "down",
-                "down", "down", "down", "right", "down", "down", "down"):
+    for key in ["p"] + ["up"] * 7 + ["right"] + ["down"] * 5 + [
+            "right"] + ["down"] * 3:
         press(key)
     for _ in range(places()[::-1].index(5) + 1):
         press("left")
-    # No monster: its explosions are sprites too, and end while B follows.
+    # No monster: its explosions are sprites too, and end while the view
+    # follows.
     press("a", after=900)
-    # B held follows one sprite, and pressed again takes the next: the first
-    # zoomed out, and the second not.
-    press("b", 260)
+    # The menu's Follow, first zoomed out. Then the next sprite, and not. The
+    # D-pad ends that.
+    for key in ("p", "down", "down", "down"):
+        press(key)
+    press("a", after=260)
+    press("left", after=100)
     press("c")
-    press("b", 260)
+    for key in ("p", "right"):
+        press(key)
+    press("a", after=260)
+    press("left", after=200)
     code, text, said = opera("buttons", disc("buttons", None),
                              items + ["--frames", str(t)])
     if code or "fatal" in said:
@@ -1119,11 +1295,13 @@ def buttons(_):
     types = list(dict.fromkeys(line[0] for line in lines))
     if len(types) != 2 or {(li[0], li[5]) for li in lines} != {
             (types[0], 2), (types[1], 1)}:
-        return "FAILED buttons: B followed %s" % lines
+        return "FAILED buttons: followed %s" % lines
+    if "following" in said[said.rindex("play: cursor"):]:
+        return "FAILED buttons: the D-pad doesn't end following"
     if len({line[1:3] for line in lines}) < 3:
         return "FAILED buttons: no followed sprite moved: %s" % lines
     return "buttons: pause, speed, pictures a second, the cursor, C, " \
-        "X, the city map, Tokyo loaded zoomed out, and B following types %d (zoomed out) " \
+        "X, the city map, Tokyo loaded zoomed out, and following types %d (zoomed out) " \
         "and %d, %d places" % (types[0], types[1], len(lines))
 
 
@@ -1245,6 +1423,10 @@ def main():
     jobs += [(player, n) for n in SESSIONS if not only or n in only]
     if not only or "restarted" in only:
         jobs.append((restarted, None))
+    if not only or "picked" in only:
+        jobs.append((picked, None))
+    if not only or "follows" in only:
+        jobs.append((follows, None))
     if not only or "lost" in only:
         jobs.append((lost, None))
     if not only or "played" in only:
