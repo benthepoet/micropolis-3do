@@ -59,6 +59,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
+| `../video/chalkview.c` | The chalk's lines. `live.c` lists them (`../video/chalk.h`). |
 | `../video/toolview.c`, `../video/text.c` | The tools' screen, and text in the interface's font. |
 | `replay.c` | Button presses from a file, for the checks. |
 | `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
@@ -78,8 +79,16 @@ and `platform/video/`.
 - **The core's camera follows the tool, not the view.** The original gives a
   tool a point of its window, so the window is put over the tile first
   (`EditorLook`). That changes no state (`docs/STUB_SPEC.md`, section 7).
-- **Not there yet:** the chalk's lines are kept, but not drawn. The query
-  answers nothing, and no message says why a tool wouldn't work.
+- **The chalk draws where the cursor is.** The original's writes 5 pixels left
+  of the pointer and 11 under it, at the tip of its picture, while the eraser
+  wipes around the pointer itself. So the port points with the tip in the middle
+  of the tile, as a player with a mouse would. In the map's first row the tip
+  can't get there, and the core has the line 3 pixels lower than it is shown.
+- **The chalk's lines** go over the map and its sprites, in both views, and on
+  the city map. They are the original's 3 pixels wide, or 2 zoomed out. The
+  eraser takes a whole line, as the original's does.
+- **Not there yet** (M7): the query answers nothing, and no message says why a
+  tool wouldn't work.
 - **The display only reads the core.** The bolts on unpowered buildings
   follow the core's `flagBlink`. In an earthquake the picture shakes by the
   steps the core drew at random for it. With the view against the
@@ -327,6 +336,13 @@ With 64 sprites spread over the screen, the bars included (a changed copy; the
 original has no more than a few), the worst picture takes 27.4 ms, zoomed out in
 Kobe with pollution and the HUD. None was late.
 
+**The chalk** costs nothing while there is none. A grid of lines 4 tiles apart
+over the whole map takes up to 3.3 ms a picture, and 4.7 zoomed out, where the
+worst picture is Kobe's corner with pollution, 27.2 ms. A step at a slant is a cel of
+its own, so slants cost more: a screen with every step there can be, both ways,
+takes 50 ms more, and 70 zoomed out, where it doesn't all fit. Pictures are late
+then. The city is right all the same.
+
 **The tools' screen** takes 27 ms to open, on each of the two screens, and 12 ms
 for each choice after that. A choice draws the whole panel again, though little
 of it changes. Drawing only that would need to know what each of the two screens
@@ -361,6 +377,12 @@ For the tools' screen (B):
    the chosen one clear?
 2. **Choosing:** does the D-pad go where you expect? Does the screen open and
    close at once, in Kobe too?
+
+For the chalk (the tool before the eraser):
+
+1. **Lines:** draw across, down and at a slant. Are they easy to see, zoomed out
+   too?
+2. **The eraser:** on any tile that a line crosses, it takes the whole line.
 
 And for the cursor and the tools (start with a new city: P, Left, A):
 

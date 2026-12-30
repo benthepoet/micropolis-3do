@@ -156,6 +156,8 @@ def presses_for(head, events):
         elif what in ("down", "cdown", "drag", "up"):
             px, py = int(args[0]), int(args[1])
             x, y = px // 16, py // 16
+            if tool == "chalk":  # by_tile's
+                x, y = (px - 5) // 16, (py + 11) // 16
             if what in ("down", "cdown"):
                 p.to(frame, x, y)
                 p.button(frame, 1)
@@ -180,6 +182,15 @@ def presses_for(head, events):
         else:
             sys.exit("inputcheck: no presses for %s" % what)
     return p
+
+
+def point(tool, x, y):
+    """Where the mouse points for a tile: at its middle. The chalk writes 5
+    pixels left of the pointer and 11 under it (w_tool.c, do_tool), so its tip
+    is put there, but for the first row, which the tip can't reach."""
+    if tool == "chalk":
+        return x * 16 + 13, max(y * 16 - 3, 0)
+    return x * 16 + 8, y * 16 + 8
 
 
 def frames_of(text):
@@ -213,7 +224,7 @@ def same(name, got, want):
 
 
 def by_tile(text, name):
-    """The script with its chalk and its eraser in the middle of tiles, and
+    """The script with its chalk and its eraser on whole tiles, and
     stopping at each on the way, as the cursor does."""
     out, at, tool = [], None, None
     for line in text.splitlines():
@@ -228,11 +239,9 @@ def by_tile(text, name):
         at = to if m.group(2) == "down" else at
         while at != to:
             at = tuple(a + (b > a) - (b < a) for a, b in zip(at, to))
-            out.append("%s drag %d %d" % (m.group(1), at[0] * 16 + 8,
-                                          at[1] * 16 + 8))
+            out.append("%s drag %d %d" % ((m.group(1),) + point(tool, *at)))
         if m.group(2) != "drag":
-            out.append("%s %s %d %d" % (m.group(1), m.group(2), at[0] * 16 + 8,
-                                        at[1] * 16 + 8))
+            out.append("%s %s %d %d" % (m.groups()[:2] + point(tool, *at)))
     return "\n".join(out) + "\n"
 
 
@@ -282,18 +291,20 @@ def mouse(text):
     """The requests (R lines) as a script's events. The reference's window is
     smaller than the map, so each point is panned to first. A batch has one
     update of the screen, however many ask for it, so that changes nothing."""
-    out = []
+    out, tool = [], "dozer"
     for line in text.splitlines():
         if line[:2] != "R ":
             continue
         frame, kind, arg = (int(v) for v in line[2:].split())
         if kind == 5:
-            out.append("@%d tool %s" % (frame, TOOLS[arg]))
+            tool = TOOLS[arg]
+            out.append("@%d tool %s" % (frame, tool))
         else:
-            x, y = arg // H * 16 + 8, arg % H * 16 + 8
-            out.append("@%d pan %d %d" % (frame, x, y))
+            x, y = arg // H, arg % H
+            out.append("@%d pan %d %d" % (frame, x * 16 + 8, y * 16 + 8))
             out.append("@%d %s %d %d" % (
-                frame, {6: "down", 7: "drag", 8: "up"}[kind], x, y))
+                (frame, {6: "down", 7: "drag", 8: "up"}[kind])
+                + point(tool, x, y)))
     return out
 
 

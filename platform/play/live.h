@@ -5,6 +5,7 @@
 #ifndef LIVE_H
 #define LIVE_H
 
+#include "../video/chalk.h"
 #include "../video/overlay.h"
 #include "../video/sprite.h"
 
@@ -84,6 +85,8 @@ int live_stopped(void);
  * -1 if nothing is left to run. Not while live_stopped. */
 long live_frame(void);
 const unsigned short *live_map(void);
+/* The chalk's lines, or NULL if there are none. Ask anew for each picture. */
+const Chalk *live_chalk(void);
 /* The simulation's own arrays, for the overlays. They stay where they are. */
 void live_areas(OvData *to);
 void live_show(LiveShown *to);

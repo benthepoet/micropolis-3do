@@ -16,6 +16,7 @@
  * The map has to start on a word, as the core's does.
  */
 #include "citymap.h"
+#include "chalk.h"
 #include "mapview.h"
 
 #include "blockfile.h"
@@ -48,6 +49,7 @@
 #define PANEL MakeRGB15(3, 4, 7)
 #define EDGE MakeRGB15(11, 13, 20)
 #define YELLOW MakeRGB15(31, 27, 10)
+#define WHITE MakeRGB15(30, 30, 30)
 
 #define FLAGS (CCB_NPABS | CCB_SPABS | CCB_PPABS | CCB_LDSIZE | \
                CCB_LDPRS | CCB_LDPPMP | CCB_CCBPRE | CCB_YOXY | CCB_ACW | \
@@ -217,6 +219,49 @@ void cm_read(const unsigned short *map, Overlay *o)
             to += PIC_W;
         }
     }
+}
+
+/* Makes a pixel of the picture white. A word has two, the upper one first. */
+static void dot(int x, int y)
+{
+    u32 *to = picture + y / 2 * PIC_W + x;
+
+    if (y & 1)
+        *to = (*to & 0xFFFF0000UL) | WHITE;
+    else
+        *to = (*to & 0xFFFF) | (u32)WHITE << 16;
+}
+
+void cm_chalk(const unsigned char *chalk)
+{
+    int x, y;
+
+    /* A line of one pixel, as the original's (w_map.c, DrawMapInk), through
+       the first pixel of each tile. */
+    for (x = 0; x < MV_WORLD_X; x++)
+        for (y = 0; y < MV_WORLD_Y; y++) {
+            int c = *chalk++, px = x * 2, py = y * 2;
+
+            if (c == 0)
+                continue;
+            dot(px, py);
+            if (c & CK_RIGHT) {
+                dot(px + 1, py);
+                dot(px + 2, py);
+            }
+            if (c & CK_RIGHT_DOWN) {
+                dot(px + 1, py + 1);
+                dot(px + 2, py + 2);
+            }
+            if (c & CK_DOWN) {
+                dot(px, py + 1);
+                dot(px, py + 2);
+            }
+            if (c & CK_LEFT_DOWN) {
+                dot(px - 1, py + 1);
+                dot(px - 2, py + 2);
+            }
+        }
 }
 
 /* Puts a plain cel at (x0, y0), up to but not including (x1, y1). */

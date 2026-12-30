@@ -20,6 +20,9 @@ Err cm_init(const char **what);
    screen opens or shows another map. */
 void cm_read(const unsigned short *map, Overlay *o);
 
+/* Then the chalk's lines over that picture (chalkview.h). */
+void cm_chalk(const unsigned char *chalk);
+
 /* Draws that picture into bitmap, with a box around the w by h pixels at
    (x, y) of it. The box may reach a little past the picture. whole isn't 0:
    everything around it too, which stays the same after that. */
