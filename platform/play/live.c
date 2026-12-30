@@ -2,8 +2,8 @@
 /* Part of a modified version of Micropolis: a port to the 3DO, begun in
  * 2026. EA's additional terms apply: ref/micropolis-activity/README.
  *
- * Only this file calls the core while a city runs, and live_show, live_map
- * and live_areas only read it. What it does could be written as a test script
+ * Only this file calls the core while a city runs, and live_show, live_map,
+ * live_areas and what is under them for the chalk only read it. What it does could be written as a test script
  * (docs/SCRIPT_FORMAT.md), and playcheck.py does that. */
 #include "string.h"
 #include "stdio.h"
@@ -140,6 +140,13 @@ use_tool(int kind, int arg)
 {
     int x = editor_w >> 1, y = editor_h >> 1;
 
+    /* The chalk writes 5 pixels left of the pointer and 11 under it, its
+     * picture's tip (w_tool.c, do_tool), so point with the tip. The first row
+     * can't be reached so: there the line is 3 pixels lower. */
+    if (editor_view->tool_state == chalkState) {
+        x += 5;
+        y -= arg % LIVE_TILES_Y == 0 ? 8 : 11;
+    }
     EditorLook(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);
     if (kind == LIVE_DOWN)
         GameToolDown(0, x, y);
@@ -147,6 +154,109 @@ use_tool(int kind, int arg)
         GameToolDrag(x, y);
     else
         GameToolUp(x, y);
+}
+
+/* The chalk's lines for the display, which can interrupt this anywhere. So
+ * what takes many stores is made in the one that isn't shown, and then that
+ * one is. */
+static Chalk *chalk;
+static const Chalk *volatile chalk_shown;
+
+void
+live_chalk_room(Chalk *two)
+{
+    chalk = two;
+}
+
+const Chalk *
+live_chalk(void)
+{
+    return chalk_shown;
+}
+
+static int inks;                     /* how many lines that is */
+static int points;                   /* of the line that is being drawn */
+/* It is a dot so far: 1 if that is the last stroke, 2 if it is another. */
+static int dot;
+
+/* All of them anew, which takes a few ms. */
+static void
+read_chalk(void)
+{
+    Chalk *c = chalk_shown == &chalk[0] ? &chalk[1] : &chalk[0];
+    const Ink *ink;
+    int x, y, kind;
+
+    inks = 0;
+    if (sim->overlay == NULL) {
+        chalk_shown = NULL;
+        return;
+    }
+    chalk_clear(c);
+    for (ink = sim->overlay; ink != NULL; ink = ink->next) {
+        int px = ink->points[0].x, py = ink->points[0].y, i;
+
+        inks++;
+        if (ink->length == 1)
+            c->at[(px >> 4) * LIVE_TILES_Y + (py >> 4)] |= CK_DOT;
+        for (i = 1; i < ink->length; i++) {
+            int x0 = px >> 4, y0 = py >> 4;
+
+            px += ink->points[i].x;
+            py += ink->points[i].y;
+            kind = chalk_step(x0, y0, px >> 4, py >> 4, &x, &y);
+            c->at[x * LIVE_TILES_Y + y] |= kind;
+        }
+    }
+    chalk_list(c);
+    chalk_shown = c;
+}
+
+/* After the chalk or the eraser was used. A step of the chalk is only added to
+ * what is shown. */
+static void
+follow_chalk(int kind)
+{
+    Chalk *c = chalk_shown == &chalk[1] ? &chalk[1] : &chalk[0];
+    const Ink *ink, *last = NULL;
+    int n = 0, x, y, added, x1, y1;
+
+    for (ink = sim->overlay; ink != NULL; ink = ink->next) {
+        last = ink;
+        n++;
+    }
+    if (editor_view->tool_state == eraserState) {
+        if (n != inks)
+            read_chalk();
+        return;
+    }
+    if (last == NULL)                /* a drag without a press */
+        return;
+    x1 = last->last_x >> 4;
+    y1 = last->last_y >> 4;
+    if (kind == LIVE_DOWN) {
+        inks = n;
+        points = 1;
+        if (chalk_shown == NULL)
+            chalk_clear(c);
+        else if (c->at[x1 * LIVE_TILES_Y + y1] & CK_DOT) {
+            dot = 0;                 /* another line's, which stays */
+            return;
+        }
+        added = chalk_add(c, x1, y1, CK_DOT, 0);
+        chalk_shown = c;
+        dot = added ? 1 : 2;
+        return;
+    }
+    if (last->length == points)
+        return;
+    points = last->length;
+    n = chalk_step((last->last_x - last->points[points - 1].x) >> 4,
+                   (last->last_y - last->points[points - 1].y) >> 4,
+                   x1, y1, &x, &y);
+    if (dot == 2 || !chalk_add(c, x, y, n, dot))
+        read_chalk();
+    dot = 0;
 }
 
 void
@@ -162,6 +272,7 @@ live_request(int kind, int arg)
             GameNewCity(0);
         else
             GameLoadScenario(live_places[arg].scenario);
+        read_chalk();
     } else if (kind == LIVE_PRIORITY)
         GamePriority(arg);
     else if (game_lost)
@@ -171,9 +282,12 @@ live_request(int kind, int arg)
             GameTogglePause();
     } else if (kind == LIVE_TOOL)
         GameSetTool(arg);
-    else if (kind == LIVE_DOWN || kind == LIVE_DRAG || kind == LIVE_UP)
+    else if (kind == LIVE_DOWN || kind == LIVE_DRAG || kind == LIVE_UP) {
         use_tool(kind, arg);
-    else if (kind == LIVE_OPTION)
+        if (editor_view->tool_state == chalkState ||
+            editor_view->tool_state == eraserState)
+            follow_chalk(kind);
+    } else if (kind == LIVE_OPTION)
         set_option(arg / 2, arg % 2);
     else if (kind == LIVE_PAN)
         GamePan(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);

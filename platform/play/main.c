@@ -28,6 +28,7 @@
 #include "../video/citymap.h"
 #include "../video/overlay.h"
 #include "../video/spriteview.h"
+#include "../video/chalkview.h"
 #include "../video/cursorview.h"
 #include "../video/bars.h"
 #include "../video/text.h"
@@ -622,6 +623,7 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick,
     View v;
     CCB *more;
     Overlay *o = overlay.kind != OV_ALL ? &overlay : NULL;
+    const Chalk *chalk = live_chalk();
 
     /* An earthquake's steps are halved too. */
     v = *at;
@@ -630,6 +632,8 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick,
     view_limit(&v);
     more = v.zoom ? sv_cels_small(now->sprites, now->nsprites, v.sx, v.sy) :
            sv_cels(now->sprites, now->nsprites, v.sx, v.sy);
+    if (chalk != NULL)
+        more = ck_cels(more, chalk, v.sx, v.sy, v.zoom ? 8 : 16);
     if (with_cursor)
         more = cursor_cels(more, &v);
     more = hud_cels(more, h);
@@ -812,6 +816,8 @@ static void display(void)
             again = 0;
             t = now_us(timer);
             cm_read(live_map(), &overlay);
+            if (live_chalk() != NULL)
+                cm_chalk(live_chalk()->at);
             map_made = now_us(timer) - t;
             kprintf("play: city map made in %lu us, frame %ld\n", map_made,
                     frames_run);
@@ -1266,6 +1272,7 @@ int main(int argc, char **argv)
 {
     static Pace pace;
     const char *what;
+    Chalk *lines;
     Item thread;
     int done = 0;
 
@@ -1282,6 +1289,12 @@ int main(int argc, char **argv)
     }
     cv_init();
     hud_init();
+    lines = (Chalk *)AllocMem((s32)(2 * sizeof(Chalk)), MEMTYPE_VRAM);
+    if (lines == NULL || ck_init() < 0) {
+        kprintf("play: no memory for the chalk\n");
+        return 1;
+    }
+    live_chalk_room(lines);
     read_check();
     read_replay();
     loading = 1;

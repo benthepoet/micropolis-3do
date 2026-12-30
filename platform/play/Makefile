@@ -33,7 +33,7 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c bars.c text.c hud.c toolview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c anim.c) \
         $(UP)/platform/input/cursor.c \
         $(addprefix $(HERE)/,main.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
@@ -76,7 +76,7 @@ $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
 $(OUT)/platform/runner/statehash.o: EXTRA := -Dfprintf=host_no_dump
 # The other discs with these have no overlays and no bars.
 $(OUT)/platform/video/mapview.o: EXTRA := -DMV_OVERLAYS -DMV_BARS
-$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o bars.o text.o hud.o toolview.o) $(OUT)/platform/play/main.o: EXTRA := -DMV_BARS
+$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o chalkview.o bars.o text.o hud.o toolview.o) $(OUT)/platform/play/main.o: EXTRA := -DMV_BARS
 $(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(GEN)/toolart.h $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) $(EXTRA) -c $< -o $@
@@ -116,7 +116,7 @@ $(OUT)/pacetest: $(HERE)/pacetest.c $(HERE)/pace.c $(HERE)/pace.h $(HERE)/live.c
 # button presses (inputcheck.py).
 INPUT_SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
   $(UP)/platform/runner/statehash.c $(UP)/platform/runner/host.c \
-  $(UP)/platform/input/cursor.c $(addprefix $(HERE)/,live.c replay.c inputtest.c)
+  $(UP)/platform/video/chalk.c $(UP)/platform/input/cursor.c $(addprefix $(HERE)/,live.c replay.c inputtest.c)
 INPUT_OBJS := $(patsubst $(UP)/%.c,$(OUT)/pc/%.o,$(INPUT_SRCS))
 $(OUT)/pc/core/rand.o: PCEXTRA := -Dstatic= -Dnext=ref_rand_next
 $(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
@@ -124,11 +124,23 @@ $(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
 	gcc $(PCFLAGS) -msse2 -mfpmath=sse -Wno-maybe-uninitialized $(PCEXTRA) -c $< -o $@
 $(OUT)/inputtest: $(INPUT_OBJS)
 	gcc -m32 $^ -o $@
+# The same with room for 4 strokes of chalk.
+FEW := live.c inputtest.c
+$(OUT)/inputtest-few: $(INPUT_OBJS) $(addprefix $(HERE)/,$(FEW))
+	gcc $(PCFLAGS) -msse2 -mfpmath=sse -DCK_STROKES=4 $(addprefix $(HERE)/,$(FEW)) \
+	  $(UP)/platform/video/chalk.c \
+	  $(filter-out %/live.o %/inputtest.o %/chalk.o,$(INPUT_OBJS)) -o $@
 
 # Both views against looking up every tile afresh.
 $(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c $(HDRS)
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/mapview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(UP)/platform/video/bars.c -o $@
+
+# The chalk's lines, pixel by pixel.
+CHALK_SRCS := $(HERE)/chalktest.c $(addprefix $(UP)/platform/video/,chalkview.c chalk.c bars.c)
+$(OUT)/chalktest: $(CHALK_SRCS) $(HERE)/pcstub/graphics.h $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(CHALK_SRCS) -o $@
 
 # The controller with a city that can't always take a request.
 $(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
@@ -140,10 +152,11 @@ $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/p
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest
 	$(OUT)/pacetest
 	$(OUT)/cursortest
 	$(OUT)/zoomtest
+	$(OUT)/chalktest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt
 	python3 $(TOOLS)/overlays.py $(REF) < $(OUT)/overlays.txt
 	$(MAKE) -s -C $(UP)/tools/emu

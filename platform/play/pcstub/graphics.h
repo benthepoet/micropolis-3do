@@ -50,6 +50,7 @@ typedef struct Rect {
 #define CCB_LAST 2
 #define CCB_SKIP 4
 
+#define PRE0_BPP_1 1
 #define PRE0_BPP_4 3
 #define PRE0_BPP_16 6
 #define PRE0_LINEAR 16
@@ -63,6 +64,7 @@ typedef struct Rect {
 
 #define MEMTYPE_ANY 0
 #define MEMTYPE_CEL 0
+#define MEMTYPE_VRAM 0
 #define MakeRGB15(r, g, b) (((r) << 10) | ((g) << 5) | (b))
 #define SetFGPen(gc, colour) ((gc)->pen = (colour))
 

@@ -30,6 +30,9 @@ a sprite that a bar's edge crosses.
 The tools' screen is compared with the design's in the same way, and with each
 of the 18 tools chosen.
 
+The chalk's lines are worked out from the mouse's events, by the original's
+rules, and drawn over the picture.
+
 Two cases also show the figures and the menu. Outside their box the
 picture must still be the same, and each character in it must be the right
 one. The font is the 3DO's, so it isn't known here: every character must look
@@ -374,6 +377,67 @@ def draw_cursor(rows, x, y, tool, lit, sx, sy, tile):
             mockups.YELLOW if lit else mockups.WHITE, 2)
 
 
+def chalk_lines(events):
+    """The lines that the mouse's events leave, as the original keeps them
+    (w_tool.c, ChalkTool and EraserTool): lists of points."""
+    lines, tool = [], None
+    for _, event in events:
+        what, *at = event.split()
+        if what == "tool":
+            tool = at[0]
+        elif what in ("down", "drag", "up") and tool in ("chalk", "eraser"):
+            x, y = (int(v) for v in at)
+            if tool == "eraser":
+                lines = [l for l in lines if not any(
+                    min(a[0], b[0]) <= x + 8 and max(a[0], b[0]) >= x - 8 and
+                    min(a[1], b[1]) <= y + 8 and max(a[1], b[1]) >= y - 8
+                    for a, b in zip(l, l[1:] or l))]
+            elif what == "down":
+                lines.append([(x - 5, y + 11)])
+            elif lines[-1][-1] != (x - 5, y + 11):
+                lines[-1].append((x - 5, y + 11))
+    return [[(x // 16, y // 16) for x, y in l] for l in lines]
+
+
+def chalk_pixels(lines, tile):
+    """Where the lines are white, for tiles of 16, 8 or 2 pixels: 3 pixels wide,
+    2 or 1."""
+    out = set()
+    for line in lines:
+        if len(line) == 1 and tile > 2:
+            # A round dot of 6 pixels, or 4.
+            cx, cy = (v * tile + tile // 2 for v in line[0])
+            # 6 by 6 as an X server fills it (XFillArc), or a smaller one.
+            rows = ("...#..", ".#####", ".#####", "######", ".#####",
+                    ".#####") if tile == 16 else (".##.", "####", "####", ".##.")
+            r = len(rows) // 2
+            out |= {(cx - r + x, cy - r + y) for y, row in enumerate(rows)
+                    for x, c in enumerate(row) if c == "#"}
+        elif len(line) == 1:
+            pass                     # 1 by 1, which X leaves empty (BUG-028)
+        for a, b in zip(line, line[1:]):
+            (x0, y0), (x1, y1) = sorted((a, b), key=lambda p: p[::-1])
+            dx, dy = x1 - x0, y1 - y0
+            x0, y0 = x0 * tile, y0 * tile
+            if tile == 2:
+                out |= {(x0 + dx * i, y0 + dy * i) for i in range(3)}
+                continue
+            # From the line's first pixel, before its middle.
+            x0, y0 = x0 + tile // 2 - 1, y0 + tile // 2 - 1
+            wide = 3 if tile == 16 else 2
+            if dx and dy:
+                # An X server gives a slant of 3 pixels 5 in a row.
+                first = 0 if dx < 0 else -2 if tile == 16 else -1
+                out |= {(x0 + first + dx * i + j, y0 + i)
+                        for i in range(tile + wide)
+                        for j in range(5 if tile == 16 else 3)}
+            else:
+                out |= {(x0 + i, y0 + j)
+                        for i in range(dx * tile + wide)
+                        for j in range(dy * tile + wide)}
+    return out
+
+
 def titles():
     return re.findall(r'\{ "([^"]*)", (?:"[^"]*"|NULL), \d',
                       open("platform/play/live.c").read())
@@ -417,7 +481,7 @@ PRICE = "$1", mockups.YELLOW
 
 
 def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
-            cursor=None, hud=None, pick=None):
+            cursor=None, hud=None, pick=None, chalk=()):
     values = displayed(d, tick)
     for i in range(len(values)):
         if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
@@ -433,6 +497,9 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
             "".join("%d %d %d %d\n" % s for s in sprites(d)))
         render.draw_sprites(rows, OUT + "/gen", path + ".sprites", sx, sy,
                             small)
+    for x, y in chalk_pixels(chalk, 8 if small else 16):
+        if 0 <= x - sx < 320 and 0 <= y - sy < 240:
+            rows[y - sy][x - sx] = mockups.WHITE
     if cursor:
         draw_cursor(rows, *cursor, sx, sy, 8 if small else 16)
     if hud:
@@ -746,6 +813,26 @@ SESSIONS = {
     "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
 }
 
+# Chalk: rows, columns and slants both ways, corners, a line over itself, dots,
+# lines behind both bars and past the screen. The eraser takes the second line
+# and the first dot, each at a tile that the line was drawn at.
+CHALK = [
+    ("chalk", (52, 45), (68, 45), (68, 55), (60, 47), (52, 55), (52, 45)),
+    ("chalk", (57, 53), (59, 53)), ("chalk", (58, 51)), ("chalk", (64, 52)),
+    ("chalk", (66, 57), (54, 57), (54, 44), (54, 47)),
+    ("chalk", (57, 43), (63, 43), (59, 47), (65, 47), (61, 43)),
+    ("eraser", (58, 54), (58, 53)), ("eraser", (58, 51)),
+    ("chalk", (60, 49), (60, 52))]
+SESSIONS["chalks"] = 1400, CHALK
+SESSIONS["chalks-out"] = 1400, [("c",)] + CHALK + [
+    ("chalk", (45, 36), (45, 63), (72, 63), (60, 51))]
+# The map's first row and column.
+SESSIONS["chalks-corner"] = 1300, [
+    ("chalk", (0, 0), (3, 0), (3, 3), (0, 0)), ("chalk", (5, 0)),
+    ("chalk", (0, 5)), ("chalk", (8, 0), (8, 2)), ("eraser", (8, 0))]
+# How many lines are left.
+CHALKED = {"chalks": 5, "chalks-out": 6, "chalks-corner": 3}
+
 
 def beside(tool, key):
     """The tool that a button goes to on the tools' screen, from the design's
@@ -879,6 +966,7 @@ def player(name):
             "builds": [w[0] for w in uses[:6] + uses[13:]],
             "builds-out": [(87, 40), (88, 48), (94, 48)],
             "holds": [], "holds-out": [], "hides": [],
+            "chalks": [], "chalks-out": [], "chalks-corner": [],
             "picks": [(91, 44), (95, 44), (91, 50), (99, 50)]}[name]:
         # Zones grow and stadiums play, so only that it is a zone's centre.
         # The park is no zone.
@@ -891,8 +979,11 @@ def player(name):
             hud != (("x",) not in does):
         return "FAILED %s: the cursor is at %d %d with tool %d" % (name, x, y,
                                                                    now)
+    chalk = chalk_lines(events)
+    if len(chalk) != CHALKED.get(name, 0):
+        return "FAILED %s: %d lines of chalk" % (name, len(chalk))
     pc = picture(d, tick, sx, sy, "%s/%s.pc" % (WORK, name), True, zoom > 0,
-                 0, (x, y, now, lit), hud and ("New city", now))
+                 0, (x, y, now, lit), hud and ("New city", now), chalk=chalk)
     png(shot)
     data = open(shot, "rb").read()
     wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2))
@@ -925,6 +1016,110 @@ def restarted(_):
         return "FAILED restarted: oprun %d, tools %s, places %s, cursor %s" % (
             code, took, loads, end and end.groups())
     return "restarted: a second new city starts with the bulldozer in hand"
+
+
+def chalk_map(_):
+    """The city map with the chalk's lines, and without: only they differ."""
+    presses, shots, t = [], [], 2400
+
+    def press(keys, length=4, after=16):
+        nonlocal t
+        presses.extend(["--press", "%d:%d:%s" % (t, length, keys)])
+        t += length + after
+
+    def city_map_shot():
+        # Paused first, so that nothing else changes. The menu keeps its place.
+        for key in ("p", "a") if shots else (
+                "p", "up", "up", "up", "a", "down", "down", "a"):
+            press(key)
+        t_ = t + 60
+        shots.append("%s/chalk-map-%d.rgb555" % (WORK, len(shots)))
+        presses.extend(["--shot", "%d:%s" % (t_, shots[-1])])
+        return t_ + 20
+
+    t = city_map_shot()
+    press("c")
+    way = ORDER.index(inputcheck.TOOLS.index("chalk")) - ORDER.index(DOZER)
+    for _ in range(abs(way)):
+        press("r" if way > 0 else "l")
+    at, line = [0, 0], [(0, 0)]      # from where the cursor starts
+    presses.extend(["--press", "%d:400:a" % t])
+    t += 10
+    for keys, dx, dy in (("right", 1, 0), ("right,down", 1, 1), ("down", 0, 1),
+                         ("left,down", -1, 1), ("left", -1, 0),
+                         ("left,up", -1, -1), ("up", 0, -1)):
+        for _ in range(2):
+            press(keys, after=6)
+            at = [at[0] + dx, at[1] + dy]
+            line.append(tuple(at))
+    t += 400
+    t = city_map_shot()
+    # Another kind of map, and back.
+    press("r", after=40)
+    press("l", after=40)
+    shots.append(WORK + "/chalk-map-again.rgb555")
+    presses.extend(["--shot", "%d:%s" % (t, shots[-1])])
+    t += 20
+    press("c")
+    # The eraser on the line's end takes the only line.
+    press("r")
+    press("a")
+    t = city_map_shot()
+    press("c")
+    # A dot, which the original doesn't show here, a line, and another city.
+    press("l")
+    press("a")
+    press("left")
+    press("left")
+    presses.extend(["--press", "%d:80:a" % t])
+    t += 10
+    press("left")
+    press("left", after=80)
+    t = city_map_shot()
+    press("c")
+    for key in ("p", "down", "right", "a"):
+        press(key)
+    t += 500
+    for key in ("p", "up", "a"):
+        press(key)
+    shots.append(WORK + "/chalk-map-city.rgb555")
+    presses.extend(["--shot", "%d:%s" % (t + 60, shots[-1])])
+    code, text, said = opera("chalk-map", disc("chalk-map", None),
+                             presses + ["--frames", str(t + 200)])
+    if code or "fatal" in said:
+        return "FAILED chalk-map: oprun %d: %s %s" % (code, text, said[-300:])
+    before, after, again, wiped, more, city = (
+        struct.unpack(">76800H", open(s, "rb").read()) for s in shots)
+    for shot in shots:
+        png(shot)
+    # The line ended 4 steps to the right of the cursor's last place here. After
+    # that it is in the other city.
+    x0, y0 = (int(v) for v in re.findall(r"play: cursor (\d+) (\d+)", said)[-2])
+    x0 += 4
+    line = [(x0 + x - at[0], y0 + y - at[1]) for x, y in line]
+    def spots(*lines):
+        return {(24 + y) * 320 + 16 + x for x, y in chalk_pixels(lines, 2)}
+
+    def whites(shot):
+        return {i for i in range(76800) if shot[i] & 0x7fff == mockups.WHITE
+                and i // 320 < 226 and i % 320 < 258}
+
+    want = spots(line)
+    # But for the view's box, which moved with the cursor.
+    got = {i for i in range(76800) if before[i] != after[i] and
+           mockups.YELLOW not in (before[i] & 0x7fff, after[i] & 0x7fff)}
+    if got != want or {after[i] & 0x7fff for i in want} != {mockups.WHITE}:
+        return "FAILED chalk-map: %d pixels, not %d" % (len(got), len(want))
+    if again != after:
+        return "FAILED chalk-map: not the same after another map"
+    x, y = line[-1]
+    short = [(x - i, y) for i in (2, 3, 4)]
+    clean = whites(before)
+    if whites(wiped) != clean or whites(more) != clean | spots(short) or \
+            whites(city) & spots(short, line) or city == more:
+        return "FAILED chalk-map: %d, %d and %d white pixels" % (
+            len(whites(wiped)), len(whites(more)), len(whites(city)))
+    return "chalk-map: a line of %d steps on the city map" % (len(line) - 1)
 
 
 def picked(_):
@@ -1058,14 +1253,15 @@ def follows(_):
     menu(3, 8)
     press("a", after=150)
     press("a", after=200)            # the bulldozer
-    menu(2, 3)                       # a tornado, which lasts 200 frames
+    menu(2, 3)                       # a tornado: each frame 1 in 500 goes
     press("right")
     press("a", after=60)
     menu(3, 2)
     press("left")                    # the last kind: it, or an explosion
-    press("a", after=1500)
-    code, text, said = opera("follows", disc("follows", None),
-                             items + ["--frames", str(t)])
+    press("a", after=20000)
+    code, text, said = opera("follows", disc("follows", None), items + [
+        "--frames", str(t), "--until", "play: follow ends: gone",
+        "--tail", "120"])
     if code or "fatal" in said:
         return "FAILED follows: oprun %d: %s %s" % (code, text, said[-300:])
     parts = re.split(r"play: follow (\d)\n", said)
@@ -1423,6 +1619,8 @@ def main():
     jobs += [(player, n) for n in SESSIONS if not only or n in only]
     if not only or "restarted" in only:
         jobs.append((restarted, None))
+    if not only or "chalk-map" in only:
+        jobs.append((chalk_map, None))
     if not only or "picked" in only:
         jobs.append((picked, None))
     if not only or "follows" in only:
