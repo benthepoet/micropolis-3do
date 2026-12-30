@@ -162,7 +162,7 @@ each Kobe run: the first one.
 
 **The city map** (Opera, 2026-12-30): 44.7 ms to make the picture, once each
 time it opens. Then two pictures of everything, one for each of the two
-screens, of 15.4 ms. After that nothing is drawn unless the box moves: 5.9 ms a
+screens, of up to 15.4 ms. After that nothing is drawn unless the box moves: 5.9 ms a
 picture, and one more when it stops. The menu's line shows the last opening's
 making, and the longest of each kind of picture, for the FZ-1.
 The city holds meanwhile, so none of this is taken from it.
