@@ -86,12 +86,27 @@ live_start(int place, int level)
     answer();
 }
 
+static void
+set_option(int option, int on)
+{
+    switch (option) {
+    case 0: SetAutoBudget(on); break;
+    case 1: GameEditorAutoGoto(on); break;
+    case 2: SetAutoBulldoze(on); break;
+    case 3: SetDisasters(on); break;
+    case 4: SetSound(on); break;
+    case 5: SetDoAnimation(on); break;
+    case 6: SetDoMessages(on); break;
+    case 7: SetDoNotices(on); break;
+    }
+}
+
 /* A script's header sets every option, so a run that is to be compared with
  * one must make the same calls. They change no option. */
 void
-live_header(const int *options)
+live_header(int priority, int speed, const int *options)
 {
-    int now[LIVE_OPTIONS];
+    int now[LIVE_OPTIONS], i;
 
     if (options == NULL) {
         now[0] = autoBudget;
@@ -104,16 +119,10 @@ live_header(const int *options)
         now[7] = DoNotices;
         options = now;
     }
-    GamePriority(2);
-    GameSpeed(3);
-    SetAutoBudget(options[0]);
-    GameEditorAutoGoto(options[1]);
-    SetAutoBulldoze(options[2]);
-    SetDisasters(options[3]);
-    SetSound(options[4]);
-    SetDoAnimation(options[5]);
-    SetDoMessages(options[6]);
-    SetDoNotices(options[7]);
+    GamePriority(priority);
+    GameSpeed(speed);
+    for (i = 0; i < LIVE_OPTIONS; i++)
+        set_option(i, options[i]);
     answer();
 }
 
@@ -164,12 +173,16 @@ live_request(int kind, int arg)
         GameSetTool(arg);
     else if (kind == LIVE_DOWN || kind == LIVE_DRAG || kind == LIVE_UP)
         use_tool(kind, arg);
-    else if (kind == LIVE_BULLDOZE)
-        SetAutoBulldoze(arg);
+    else if (kind == LIVE_OPTION)
+        set_option(arg / 2, arg % 2);
     else if (kind == LIVE_PAN)
         GamePan(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);
     else if (kind == LIVE_BUDGET)
         BudgetOpen();
+    else if (kind == LIVE_TAX)
+        SetTaxRate(arg);
+    else if (kind == LIVE_SPEED)
+        GameSpeed(arg);
     else if (kind == LIVE_DISASTER) {
         switch (arg) {
         case 0: GameMonster(); break;
@@ -237,6 +250,7 @@ live_show(LiveShown *to)
     to->people = (long)CityPop;
     to->stopped = live_stopped();
     to->lost = game_lost;
+    to->tool = editor_view->tool_state;
     to->bolts = flagBlink <= 0;
     to->shake_x = editor_shake_x;
     to->shake_y = editor_shake_y;

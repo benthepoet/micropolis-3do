@@ -57,7 +57,7 @@ main(int argc, char **argv)
     replay_show = show;
     replay_read(text, size);
     live_start(atoi(argv[1]), replay_level);
-    live_header(replay_options);
+    live_header(replay_priority, replay_speed, replay_options);
     for (;;) {
         replay_frame(done);
         if (done == frames)

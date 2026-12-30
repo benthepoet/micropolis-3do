@@ -122,13 +122,19 @@ $(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/vid
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c -o $@
 
+# The controller with a city that can't always take a request.
+$(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) $(HERE)/cursortest.c $(UP)/platform/input/cursor.c -o $@
+
 $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/platform/video/overlay.h
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest $(OUT)/inputtest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
 	$(OUT)/pacetest
+	$(OUT)/cursortest
 	$(OUT)/zoomtest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt
 	python3 $(TOOLS)/overlays.py $(REF) < $(OUT)/overlays.txt

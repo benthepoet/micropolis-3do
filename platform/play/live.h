@@ -29,6 +29,7 @@ typedef struct LiveShown {
     long people;                 /* the evaluation's, or -1 before one */
     int stopped;                 /* paused, or lost */
     int lost;                    /* a scenario was lost */
+    int tool;                    /* the core's */
     int bolts;                   /* unpowered buildings show their bolt */
     int shake_x, shake_y;
     int nsprites;
@@ -47,9 +48,11 @@ typedef struct LiveShown {
 #define LIVE_DRAG 7
 #define LIVE_UP 8
 /* Only for a test script's sake: the game itself doesn't ask for these yet. */
-#define LIVE_BULLDOZE 9          /* 1 for the automatic bulldozer, or 0 */
+#define LIVE_OPTION 9            /* twice live_header's option, and 1 for on */
 #define LIVE_PAN 10              /* LIVE_AT: a script's pan to that tile */
 #define LIVE_BUDGET 11           /* its "budget open" */
+#define LIVE_TAX 12
+#define LIVE_SPEED 13            /* its "speed": 0 to 3 */
 #define LIVE_TILES_X 120               /* the map's size in tiles */
 #define LIVE_TILES_Y 100
 #define LIVE_AT(x, y) ((x) * LIVE_TILES_Y + (y))
@@ -67,7 +70,7 @@ void live_start(int place, int level);
  * after live_start. options: its 8, in docs/SCRIPT_FORMAT.md's order, or NULL
  * to leave them as they are. */
 #define LIVE_OPTIONS 8
-void live_header(const int *options);
+void live_header(int priority, int speed, const int *options);
 /* The original's size of a tool, in tiles. The bigger ones reach a tile up and
  * left of the cursor's. */
 int live_tool_size(int tool);

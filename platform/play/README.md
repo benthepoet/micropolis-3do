@@ -41,8 +41,8 @@ as they were. The city holds.
 The cursor is a frame around the tiles the tool would use: 1, 3 by 3, 4 by 4 or
 6 by 6. It is yellow while A is down. The last status line is the tool in hand,
 with the original's name and price (without its dollar sign, which the 3DO's
-own font hasn't got). The park's price is wrong there, as in the
-original (BUG-003).
+own font hasn't got). The park shows the $10 it costs, not the original's $20
+(BUG-003).
 
 The status lines give the date, funds, the last evaluation's population, the
 average and longest time a frame took (the pictures drawn meanwhile
@@ -118,25 +118,31 @@ and `platform/video/`.
 
 ## The check
 
-**The controller** (PORT_PLAN, M5's gate). `inputcheck.py` turns each of the
-test scripts of the tools into button presses: the D-pad to the tile, A down,
+**The controller** (PORT_PLAN, M5's gate). `inputcheck.py` turns each of the 13
+test scripts that use a tool into button presses: the D-pad to the tile, A down,
 along every tile the script's drag crosses, A up. They run through the same
 input code and city on the PC. Every line of the result, with the state and the
 hash of every call, must be the script's golden trace. That is the same tool
 calls in the same order. The scripts have drags, the map's edges, water,
 overlaps, no money and lines that join by themselves.
 
-- The chalk script draws at single pixels, where the cursor can't go. It is
-  moved to whole tiles, and compared with the original doing the same.
-- `smoke-tools` isn't among them: most of it is taxes, speeds and disasters.
+- Two scripts draw with chalk at single pixels, where the cursor can't go. That
+  part is moved to whole tiles, and compared with the original doing the same.
 - 200 random runs of presses, with drags over the map's edges, are written
   down as mouse events. The original must agree after every frame.
+- `cursortest.c` has a city that refuses requests, as a full queue would. What
+  it was told must still be a mouse's.
 
-`playcheck.py` runs the same 8 scripts on the disc, in Opera. It also plays two
-cities from an empty map with the controller, between them with all 18 tools,
-one of them zoomed out. The disc logs what reached the city and at which frame,
-and the original does the same with its mouse. The state, the calls and the
-picture with its cursor must be the original's.
+`playcheck.py` runs the same 13 scripts on the disc, in Opera. It also plays
+four cities from an empty map with the controller, between them with all 18
+tools, two of them zoomed out, and two with A still down at the end. The disc
+logs what reached the city and at which frame, and the original does the same
+with its mouse. The state, the calls and the picture with its cursor must be
+the original's.
+
+No comparison covers a new city begun from another game: a script can't start a
+second one yet (`docs/STUB_SPEC.md`, section 5; owed before M6). The check sees
+only that the cursor and the core both have the bulldozer again.
 
 **The rest:**
 
@@ -265,6 +271,21 @@ at a time): up to 0.3 ms a picture more than without it, in both views, still
 and moving. On average 13.1 to 13.4 ms in the normal view and 13.9 to 15.3
 zoomed out; worst 13.7 and 16.7. None was late, but for the first after zooming
 out, as before.
+
+The whole picture, with the status lines and their fifth row (the tool), before
+and after the cursor and that row:
+
+| Kobe | Before: average, worst | After |
+| --- | --- | --- |
+| Normal view, still | 15.1, 20.6 ms | 15.4, 20.8 ms |
+| Normal view, moving | 14.8, 20.6 | 15.1, 20.8 |
+| Zoomed out, still | 17.3, 22.1 | 17.7, 23.2 |
+| Zoomed out, moving | 15.8, 22.7 | 16.6, 22.6 |
+
+The first picture after zooming out took 35.6 ms, and takes 39.8 now. It is the
+only one that is late. The two blanks between pictures, 33 ms, pay for the
+rest. The cursor doesn't move alike in both, so the moving ones aren't exactly
+the same pictures.
 
 ## On the FZ-1
 

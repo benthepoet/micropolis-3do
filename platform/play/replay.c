@@ -5,7 +5,7 @@
 #include "../input/cursor.h"
 #include "replay.h"
 
-int replay_level, replay_options[LIVE_OPTIONS];
+int replay_level, replay_priority, replay_speed, replay_options[LIVE_OPTIONS];
 void (*replay_show)(int kind, int arg);
 
 static const char *at, *end;
@@ -44,6 +44,8 @@ replay_read(const char *text, long size)
     at = text;
     end = text + size;
     replay_level = number();
+    replay_priority = number();
+    replay_speed = number();
     for (i = 0; i < LIVE_OPTIONS; i++)
         replay_options[i] = number();
     due = number();

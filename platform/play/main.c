@@ -210,13 +210,14 @@ static void st_redraw(char rows[MENU_ROWS][64], int nrows, int most)
     }
 }
 
-/* The original's names and prices (micropolis.tcl, ToolInfo). The park's is
- * wrong there: it costs $10 (BUG-003). The 3DO's font has no dollar sign. */
+/* The original's names and prices (micropolis.tcl, ToolInfo), but for the
+ * park's: it says $20, and takes $10 (BUG-003; the owner chose to show that).
+ * The 3DO's font has no dollar sign. */
 static const char *const tools[CU_TOOLS] = {
     "Residential Zone, price 100", "Commercial Zone, price 100", "Industrial Zone, price 100",
     "Fire Station, price 500", "Query, free", "Police Station, price 500", "Wire, price 5",
     "Bulldozer, price 1", "Rail, price 20", "Road, price 10", "Chalk, free", "Eraser, free",
-    "Stadium, price 5,000", "Park, price 20", "Seaport, price 3,000", "Coal Power Plant, price 3,000",
+    "Stadium, price 5,000", "Park, price 10", "Seaport, price 3,000", "Coal Power Plant, price 3,000",
     "Nuclear Power Plant, price 5,000", "Airport, price 10,000"
 };
 static Cursor cursor;                /* the display's */
@@ -630,6 +631,7 @@ static void display(void)
     unsigned long t, worst = 0, shown_worst = 0, since, woke;
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
+    int tool = -1;                   /* what the status names */
     int cur = 0, place = 0, seen = 0, show = 1, count = ST_EVERY, blanks = 0;
     int since_keys = 2;              /* blanks */
     int menu_due = 0;                /* P was pressed, but it had to wait */
@@ -790,7 +792,15 @@ static void display(void)
                 back = overlay.kind;
             }
         } else {
-            cu_buttons(&cursor, cursor_keys(buttons), since_keys, ask);
+            /* A lost game takes no tools. */
+            cu_buttons(&cursor, cursor_keys(buttons) & (now.lost ?
+                       CU_LEFT | CU_RIGHT | CU_UP | CU_DOWN : ~0U),
+                       since_keys, ask);
+            /* The tool's name is the last of the status rows. */
+            if (cursor.tool != tool) {
+                tool = cursor.tool;
+                strcpy(rows[ROWS - 1], tools[tool]);
+            }
             view_follow(&view, since_keys);
             if (pressed & ControlX)
                 show = !show;
@@ -874,7 +884,8 @@ static void display(void)
             if (playing) {
                 kprintf("play: cursor %d %d tool %d", cursor.x, cursor.y,
                         cursor.tool);
-                kprintf(", view %d %d zoom %d\n", view.sx, view.sy, view.zoom);
+                kprintf(", view %d %d zoom %d", view.sx, view.sy, view.zoom);
+                kprintf(", core's tool %d, lit %d\n", now.tool, cursor.building);
             }
             for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
                 kprintf("play: row %s\n", rows[i]);
@@ -1101,7 +1112,9 @@ int main(int argc, char **argv)
     editor_h = MV_SCREEN_H;
     live_start(here, replaying ? replay_level : 0);
     if (checking)
-        live_header(replaying ? replay_options : NULL);
+        live_header(replaying ? replay_priority : 2,
+                    replaying ? replay_speed : 3,
+                    replaying ? replay_options : NULL);
     publish();
     loading = 0;
     elapsed();
@@ -1154,6 +1167,9 @@ int main(int argc, char **argv)
             WaitVBL(city_vbl, 1);
             us = elapsed();
             waited += us;
+            /* This is between two frames too, and long at the slow speeds. */
+            if (requests())
+                elapsed();
         }
         measure((unsigned long)work, (unsigned long)waited, length);
     }

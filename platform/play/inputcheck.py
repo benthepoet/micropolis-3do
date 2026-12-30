@@ -2,16 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The controller against the original's mouse (PORT_PLAN, M5's gate).
 
-Each test script of the tools (tests/scripts/m2/tools-*.mps) has mouse presses,
-drags and releases. Here each becomes the button presses that do the same with
+Each test script that uses a tool has mouse presses, drags and releases. Here each becomes the button presses that do the same with
 the cursor: the D-pad to the tile, A down, the D-pad along every tile that the
 drag crosses, A up. The tiles come from the original's ToolDrag, written again
 here. The presses run through the game's own input code and city (inputtest.c),
 and every line must be the golden trace's: the state, and every call so far, so
 the same tool calls in the same order.
 
-The chalk script draws at single pixels, where the cursor can't go. Its points
-are moved to the middle of their tiles, and the original (refsim) runs that.
+Two scripts draw with chalk at single pixels, where the cursor can't go. Those
+points are moved to the middle of their tiles, and the original (refsim) runs
+that.
 
 Then random presses, as a player might make them, with drags in every
 direction and over the map's edges. What they ask for is written as a script
@@ -39,7 +39,9 @@ OPTIONS = ("autobudget autogoto autobulldoze disasters sound animation "
            "messages notices").split()
 LEFT, RIGHT, UP, DOWN, USE = 1, 2, 4, 8, 16
 BUTTONS, TAKE, ASK = 0, 1, 2
-PAN, BULLDOZE, BUDGET = 10, 9, 11
+PRIORITY, PAUSE, DISASTER = 2, 3, 4
+OPTION, PAN, BUDGET, TAX, SPEED = 9, 10, 11, 12, 13
+DISASTERS = "monster tornado earthquake fire flood meltdown".split()
 W, H = 120, 100
 START = (W // 2, H // 2)
 
@@ -83,8 +85,9 @@ def crossed(a, b):
 class Presses:
     """Writes a replay (replay.h)."""
 
-    def __init__(self, level, options):
-        self.lines = ["%d %s" % (level, " ".join(map(str, options)))]
+    def __init__(self, level, options, priority=2, speed=3):
+        self.lines = ["%d %d %d %s" % (level, priority, speed,
+                                       " ".join(map(str, options)))]
         self.at = START
         self.use = 0
 
@@ -126,15 +129,24 @@ def parse(path):
 
 def presses_for(head, events):
     level = int(head["start"][1]) - 1 if head["start"][0] == "generate" else 0
-    p = Presses(level, [head["option"][o] for o in OPTIONS])
+    p = Presses(level, [head["option"][o] for o in OPTIONS],
+                int(head["priority"][0]), int(head["speed"][0]))
     tool = None
     way, start = None, None     # a constrained drag's: "x", "y" or not yet
     for frame, what, args in events:
         if what == "tool":
             tool = args[0]
             p.add(frame, TAKE, TOOLS.index(tool))
-        elif what == "option" and args[0] == "autobulldoze":
-            p.add(frame, ASK, BULLDOZE, int(args[1]))
+        elif what == "option":
+            p.add(frame, ASK, OPTION,
+                  2 * OPTIONS.index(args[0]) + int(args[1]))
+        elif what == "disaster":
+            p.add(frame, ASK, DISASTER, DISASTERS.index(args[0]))
+        elif what in ("pause", "resume"):
+            p.add(frame, ASK, PAUSE, int(what == "pause"))
+        elif what in ("priority", "speed", "tax"):
+            p.add(frame, ASK, {"priority": PRIORITY, "speed": SPEED,
+                               "tax": TAX}[what], int(args[0]))
         elif what == "budget" and args[0] == "open":
             p.add(frame, ASK, BUDGET)
         elif what == "budget" and args[0] == "continue":
@@ -200,56 +212,56 @@ def same(name, got, want):
     return "FAILED %s: %d lines, not %d" % (name, len(got), len(want))
 
 
-def snapped(path, name):
-    """The script with every point in the middle of its tile."""
-    out = []
-    for line in open(path):
-        m = re.match(r"(@\d+ (?:c?down|drag|up)) (\d+) (\d+)", line)
-        if m:
-            line = "%s %d %d\n" % (m.group(1), int(m.group(2)) // 16 * 16 + 8,
-                                   int(m.group(3)) // 16 * 16 + 8)
-        out.append(re.sub("^name .*", "name " + name, line))
-    return "".join(out)
-
-
-def by_tile(text):
-    """A script whose drags stop at every tile, as the cursor's do."""
-    out, at = [], None
+def by_tile(text, name):
+    """The script with its chalk and its eraser in the middle of tiles, and
+    stopping at each on the way, as the cursor does."""
+    out, at, tool = [], None, None
     for line in text.splitlines():
+        line = re.sub("^name .*", "name " + name, line)
+        m = re.match(r"@\d+ tool (\w+)", line)
+        tool = m.group(1) if m else tool
         m = re.match(r"(@\d+) (down|drag|up) (\d+) (\d+)", line)
-        if m:
-            to = int(m.group(3)) // 16, int(m.group(4)) // 16
-            p = Presses(0, [])
-            p.at = to if m.group(2) == "down" else at
-            while p.at != to:
-                p.at = tuple(a + (b > a) - (b < a) for a, b in zip(p.at, to))
-                out.append("%s drag %d %d" % (
-                    m.group(1), p.at[0] * 16 + 8, p.at[1] * 16 + 8))
-            at = to
-        if not m or m.group(2) != "drag":
+        if not m or tool not in ("chalk", "eraser"):
             out.append(line)
+            continue
+        to = int(m.group(3)) // 16, int(m.group(4)) // 16
+        at = to if m.group(2) == "down" else at
+        while at != to:
+            at = tuple(a + (b > a) - (b < a) for a, b in zip(at, to))
+            out.append("%s drag %d %d" % (m.group(1), at[0] * 16 + 8,
+                                          at[1] * 16 + 8))
+        if m.group(2) != "drag":
+            out.append("%s %s %d %d" % (m.group(1), m.group(2), at[0] * 16 + 8,
+                                        at[1] * 16 + 8))
     return "\n".join(out) + "\n"
 
 
 def scripts():
-    found = sorted(glob.glob("tests/scripts/m2/tools-*.mps"))
-    if len(found) < 8:
-        sys.exit("inputcheck: only %d tool scripts" % len(found))
+    """Every script that presses a tool's button."""
+    found = [p for p in sorted(glob.glob("tests/scripts/*/*.mps"))
+             if re.search(r"^@\d+ c?down ", open(p).read(), re.M)]
+    if len(found) < 13:
+        sys.exit("inputcheck: only %d scripts use a tool" % len(found))
     return found
+
+
+def chalk(path):
+    return re.search(r"^@\d+ tool chalk", open(path).read(), re.M)
 
 
 def as_presses(path):
     """((the script's header, its presses), the frames to be equal to)."""
     name = os.path.basename(path)[:-4]
-    if name == "tools-chalk":
+    if chalk(path):
         name += "-tiles"
-        text = by_tile(snapped(path, name))
+        text = by_tile(open(path).read(), name)
         os.makedirs(OUT, exist_ok=True)
         path = "%s/%s.mps" % (OUT, name)
         open(path, "w").write(text)
         want = frames_of(run(REFSIM + ["-r", path]))
     else:
-        want = frames_of(open("tests/golden/m2/%s.result" % name).read())
+        want = frames_of(open(path.replace("/scripts/", "/golden/")[:-4]
+                              + ".result").read())
     head, events = parse(path)
     return (head, presses_for(head, events)), want
 
@@ -263,7 +275,7 @@ def script(path):
         "%s: %d requests, %d lines equal to %s" % (
             name, asked, len(want),
             "the original with its points on whole tiles"
-            if name == "tools-chalk" else "its golden trace")
+            if chalk(path) else "its golden trace")
 
 
 def mouse(text):
@@ -277,8 +289,6 @@ def mouse(text):
         frame, kind, arg = (int(v) for v in line[2:].split())
         if kind == 5:
             out.append("@%d tool %s" % (frame, TOOLS[arg]))
-        elif kind == BULLDOZE:
-            out.append("@%d option autobulldoze %d" % (frame, arg))
         else:
             x, y = arg // H * 16 + 8, arg % H * 16 + 8
             out.append("@%d pan %d %d" % (frame, x, y))

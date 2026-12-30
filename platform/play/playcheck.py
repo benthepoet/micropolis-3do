@@ -327,7 +327,7 @@ def sizes():
     return [int(v) for v in re.findall(r"-?\d+", body[:body.index("}")])]
 
 
-def draw_cursor(rows, x, y, tool, sx, sy, tile):
+def draw_cursor(rows, x, y, tool, lit, sx, sy, tile):
     """As the design's (mockups.py, cursor), around the tool's tiles."""
     size = max(sizes()[tool], 1)
     s = mockups.Screen()
@@ -336,7 +336,7 @@ def draw_cursor(rows, x, y, tool, sx, sy, tile):
     s.frame(left - 2, top - 2, size * tile + 4, size * tile + 4,
             mockups.BLACK, 1)
     s.frame(left - 1, top - 1, size * tile + 2, size * tile + 2,
-            mockups.WHITE, 2)
+            mockups.YELLOW if lit else mockups.WHITE, 2)
 
 
 def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
@@ -639,6 +639,9 @@ SESSIONS = {
         ("res", (88, 48), (94, 48)), ("dozer", (95, 40)), ("p",), ("map",),
         ("x",),                      # the menu showed the status lines again
         ("road", (97, 41))]),
+    # A stays down to the end: the cursor is yellow, 6 by 6, and 3 by 3.
+    "holds": (400, [("airport", (62, 53), "stay")]),
+    "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
 }
 ORDER = [int(v) for v in re.search(
     r"order\[CU_TOOLS\] = \{([^}]*)\}",
@@ -688,12 +691,16 @@ def player(name):
         for _ in range(len(ORDER) - by if left else by):
             tap("l" if left else "r")
         tool = want
+        stay = way[-1] == "stay"
+        if stay:
+            way.pop()
         go(way[0])
         start, first = len(presses), t
         t += 4
         for to in way[1:]:
             go(to)
-        presses[start:start] = ["--press", "%d:%d:a" % (first, t + 4 - first)]
+        presses[start:start] = ["--press", "%d:%d:a" % (
+            first, 9999 if stay else t + 4 - first)]
         t += 8
     place, seed, tick = 0, 42, 3
     shot = "%s/%s.3do.rgb555" % (WORK, name)
@@ -721,24 +728,29 @@ def player(name):
     # P ended a second use of the bulldozer.
     uses = [w[1:] if len(w) > 1 else ((95, 40),) for w in does
             if len(w) > 1 or w[0] == "p"]
-    if downs != [w[0] for w in uses] or ups != [w[-1] for w in uses]:
+    stays = bool(uses) and uses[-1][-1] == "stay"
+    if stays:
+        uses[-1] = uses[-1][:-1]
+    if downs != [w[0] for w in uses] or ups != [
+            w[-1] for w in uses[:len(uses) - stays]]:
         return "FAILED %s: used at %s to %s" % (name, downs, ups)
     # And built what it should have, but for what was bulldozed after.
     for centre in {
             "builds": [w[0] for w in uses[:6] + uses[13:]],
-            "builds-out": [(87, 40), (88, 48), (94, 48)]}[name]:
+            "builds-out": [(87, 40), (88, 48), (94, 48)],
+            "holds": [], "holds-out": []}[name]:
         # Zones grow and stadiums play, so only that it is a zone's centre.
         # The park is no zone.
         if not raw(d, *centre) & 0x400 and centre != uses[5][0]:
             return "FAILED %s: nothing built at %s" % (name, centre)
-    x, y, now, sx, sy, zoom = (int(v) for v in re.search(
+    x, y, now, sx, sy, zoom, core, lit = (int(v) for v in re.search(
         r"play: cursor (\d+) (\d+) tool (\d+), view (-?\d+) (-?\d+) "
-        r"zoom (\d)", said).groups())
-    if [x, y] != at or now != ORDER[tool]:
+        r"zoom (\d), core's tool (\d+), lit (\d)", said).groups())
+    if [x, y] != at or now != ORDER[tool] or core != now or lit != stays:
         return "FAILED %s: the cursor is at %d %d with tool %d" % (name, x, y,
                                                                    now)
     pc = picture(d, tick, sx, sy, "%s/%s.pc" % (WORK, name), True, zoom > 0,
-                 0, (x, y, now))
+                 0, (x, y, now, lit))
     png(shot)
     data = open(shot, "rb").read()
     wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2))
@@ -763,12 +775,13 @@ def restarted(_):
     code, text, said = opera("restarted", disc("restarted", line), presses + [
         "--frames", "20000", "--until", "play: held"])
     took = [int(k) for k in re.findall(r"play: tool 5 (\d+)", said)]
-    end = re.search(r"play: cursor (\d+ \d+ tool \d+)", said)
+    end = re.search(r"play: cursor (\d+ \d+ tool \d+), .*(, core's tool \d+)",
+                    said)
     loads = re.findall(r"play: request 1 (\d+)", said)
     if code or took != [6, 8, 9] or loads != [str(places().index(0))] or \
-            not end or end.group(1) != "60 50 tool 7":
+            not end or end.groups() != ("60 50 tool 7", ", core's tool 7"):
         return "FAILED restarted: oprun %d, tools %s, places %s, cursor %s" % (
-            code, took, loads, end and end.group(1))
+            code, took, loads, end and end.groups())
     return "restarted: a second new city starts with the bulldozer in hand"
 
 
