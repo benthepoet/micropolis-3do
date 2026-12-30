@@ -12,6 +12,9 @@ state at that frame. Then:
   differently (animation on its own clock, the factories' smoke) are written
   again here from the original's tables, not taken from anim.c.
 
+The city map is compared with the approved design's own drawing of it
+(tools/ui/mockups.py).
+
 The earthquake's shake is random steps that the original keeps nowhere, so
 the picture takes them from the 3DO's log. The state hash covers the random
 numbers they came from.
@@ -41,7 +44,8 @@ import struct
 import subprocess
 import sys
 
-sys.path.insert(0, "tools/m1")
+sys.path[:0] = ["tools/m1", "tools/ui"]
+import mockups  # noqa: E402
 import render  # noqa: E402
 
 REF = "ref/micropolis-activity"
@@ -93,20 +97,26 @@ CASES = [
     ("bern-out", 4, 4, 200, 7, [(100, "disaster tornado")], 6),
     ("boston-out-quake", 7, 6, 130, 4, [(100, "disaster earthquake")],
      (400, 340)),
+    # The city map, with the view in two corners, and zoomed out. Tokyo's
+    # monster has left rubble and fires.
+    ("kobe-map", "kobe.cty", 7, 333, 6, [], (-16, -16)),
+    ("wetcity-map", "wetcity.cty", 9, 500, 5, [], (1616, 1376)),
+    ("tokyo-map-out", 5, 3, 250, 3, MONSTER, (321, 322)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
 # the run (main.c, wander).
 ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
         "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
-        "boston-out-quake": 1}
+        "boston-out-quake": 1, "tokyo-map-out": 1}
 
 # Centre tiles, and whether each has power, that must be in the picture.
 FACTORIES = {
     "kobe-factories": {(643, 1), (652, 1), (679, 1), (688, 1)},
     "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
 }
-STATUS, MENU = 1, 2
-OVER = {"happisle-status": STATUS, "medisle-menu": MENU}
+STATUS, MENU, MAP = 1, 2, 3
+OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
+        "wetcity-map": MAP, "tokyo-map-out": MAP}
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
@@ -280,6 +290,28 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False):
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
 
+def city_map(d, view, by, path):
+    """The city map, as the design draws it (mockups.py, overlay_map). by: 1,
+    or 2 for the zoomed-out view."""
+    class Now:
+        @staticmethod
+        def tile(x, y):
+            return render.tile_number(d["Map[%d][%d]" % (x, y)] & 0xffff)
+
+    s = mockups.Screen()
+    s.fill(0, 0, 320, 240, mockups.PANEL)
+    mockups.draw_mini(s, mockups.Original(REF), Now, 16, 20, 2)
+    s.frame(14, 18, 244, 204, mockups.EDGE)
+    mockups.map_side(s, False)
+    # The box is a pixel outside what the view shows, but stays on the edge.
+    x, y = (16 + view[0] * by // 8, 20 + view[1] * by // 8)
+    x0, y0 = max(x - 1, 14), max(y - 1, 18)
+    s.frame(x0, y0, min(x + 40 * by + 1, 258) - x0,
+            min(y + 30 * by + 1, 222) - y0, mockups.YELLOW, 1)
+    render.write_png(path + ".png", s.px)
+    return b"".join(struct.pack(">320H", *r) for r in s.px)
+
+
 # ---- the 3DO ----------------------------------------------------------------
 
 def disc(name, line, change=None):
@@ -362,14 +394,15 @@ def case(c):
     # Half of each step when zoomed out, rounded down.
     vx = clamp(sx - dx // by, -16, right)
     vy = clamp(sy - dy // by, -16, bottom)
-    pc = picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name), True, zoom > 0)
+    pc = city_map(d, view, by, "%s/%s.pc" % (WORK, name)) if over == MAP \
+        else picture(d, tick, vx, vy, "%s/%s.pc" % (WORK, name), True, zoom > 0)
     data = open(shot, "rb").read()
     wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
                 if not in_box(i // 2, over))
     if wrong or len(data) != len(pc):
         return "FAILED %s: %d pixels differ (%s/%s.*.png)" % (
             name, wrong, WORK, name)
-    if over:
+    if over in (STATUS, MENU):
         error = text_error(data, over, said, name, place, d)
         if error:
             return "FAILED %s: %s" % (name, error)
@@ -398,8 +431,8 @@ def case(c):
 def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
-    return over and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (4 if over == STATUS else 6)
+    return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
+        16 <= y < 16 + 10 * (4 if over == STATUS else 7)
 
 
 def text_error(data, over, said, name, place, d):
@@ -416,7 +449,7 @@ def text_error(data, over, said, name, place, d):
                 r"Drawing \d+\.\d ms worst, 30/20"]
     else:
         want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
-                "  Pictures: 30 a second, 20 still", "  Pause: no",
+                "  Pictures: 30 a second, 20 still", "  Pause: no", "  City map",
                 r"Left, right: change\. A: do\. P: back"]
     if len(rows) != len(want) or not all(
             re.fullmatch(w, r) for w, r in zip(want, rows)):
@@ -496,8 +529,9 @@ def buttons(_):
     def shot(name):
         items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
 
-    # Up from the first line is Pause, then Pictures, Disaster and Speed.
-    for key in ("p", "up", "a", "up", "left", "up", "up", "left", "p"):
+    # Up from the first line is the city map, then Pause, Pictures, Disaster
+    # and Speed.
+    for key in ("p", "up", "up", "a", "up", "left", "up", "up", "left", "p"):
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
     # is held for exactly one picture. 16 pixels a blank with A, 4 without.
@@ -512,10 +546,21 @@ def buttons(_):
         shot(name)
         t += 10
         press("x", after=80)
+    # The city map: a picture there moves the box 8 tiles, 64 pixels here, or
+    # 32 zoomed out. A goes to the box, and C leaves the view as it was.
+    # The box looks the same moved to a place as opened there.
+    for key in ("p", "up", "up", "a", "up", "left", "map-moved", "a",
+                "p", "a", "map-opened", "right", "down", "map-on", "c",
+                "c", "p", "a", "right", "a", "c"):
+        if key.startswith("map"):
+            shot(key)
+            t += 10
+        else:
+            press(key)
     # Tokyo starts zoomed out, with the same middle.
     press("c")
-    # The third X hid the lines again, and opening the menu shows them.
-    for key in ("p", "right", "down", "down", "down", "right", "down"):
+    for key in ("p", "up", "up", "up", "up", "right", "down", "down", "down",
+                "right", "down", "down"):
         press(key)
     for _ in range(places()[::-1].index(5) + 1):
         press("left")
@@ -531,7 +576,8 @@ def buttons(_):
     if code or "fatal" in said:
         return "FAILED buttons: oprun %d: %s %s" % (code, text, said[-300:])
     path = WORK + "/buttons-%s.rgb555"
-    for name in ("shown", "hidden", "again"):
+    for name in ("shown", "hidden", "again", "map-moved", "map-opened",
+                 "map-on"):
         png(path % name)
     asked = re.findall(r"play: request (\d+) (\d+)", said)
     want = [("3", "1"), ("2", "1"), ("2", "2"), ("3", "0"),
@@ -545,12 +591,22 @@ def buttons(_):
     want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
             (1520, 1056), (1520, 1072), (1536, 1072),
             (656, 476), (1536, 1072), (656, 476), (640, 476), (1440, 1072),
-            (640, 476), (320, 280)]
-    if views[:14] != want or \
-            zoomed[:14] != [False] * 7 + [True, False, True, True, False,
-                                          True, True]:
-        return "FAILED buttons: views %s %s, want %s" % (views[:14],
-                                                         zoomed[:14], want)
+            (608, 444), (1440, 1008), (640, 444), (320, 280)]
+    if views[:16] != want or \
+            zoomed[:16] != [False] * 7 + [True, False, True, True, False,
+                                          True, False, True, True]:
+        return "FAILED buttons: views %s %s, want %s" % (views[:16],
+                                                         zoomed[:16], want)
+    maps = [(int(x), int(y)) for x, y in
+            re.findall(r"play: city map left for (-?\d+) (-?\d+)", said)]
+    want = [(1376, 1008), (1376, 1008), (640, 444)]
+    if maps != want:
+        return "FAILED buttons: the city map went to %s, want %s" % (maps,
+                                                                     want)
+    moved, opened, on = (open(path % n, "rb").read()
+                         for n in ("map-moved", "map-opened", "map-on"))
+    if moved != opened or on == opened:
+        return "FAILED buttons: the city map's box leaves a trail, or stays"
     # The city is paused, so only the status lines differ.
     shown, hidden, again = (open(path % n, "rb").read()
                             for n in ("shown", "hidden", "again"))
@@ -583,7 +639,7 @@ def buttons(_):
     if len({line[1:3] for line in lines}) < 3:
         return "FAILED buttons: no followed sprite moved: %s" % lines
     return "buttons: pause, speed, pictures a second, fast scrolling, C, " \
-        "X, Tokyo loaded zoomed out, and B following types %d (zoomed out) " \
+        "X, the city map, Tokyo loaded zoomed out, and B following types %d (zoomed out) " \
         "and %d, %d places" % (types[0], types[1], len(lines))
 
 

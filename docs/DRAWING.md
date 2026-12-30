@@ -76,6 +76,10 @@ missed their vertical blank.
   beforehand which tiles really move, took 15 (Opera).
 - **The map's animation bit doesn't mean that a tile moves.** 1,194 of 1,271
   tiles in a view of Kobe have it. Most of those have one picture only.
+- **`FillRect` isn't exact.** In Opera it fills a pixel past the right and
+  bottom of its `Rect`, and drops the lowest bit of blue, so beside a cel of the
+  same colour there is a faint seam. Where that shows, stretch a one-pixel cel
+  instead, in the same list as the rest (`platform/video/citymap.c`).
 - **Set `CCB_NOBLK` when a cel must draw true black.** Without it the
   cel engine writes black as "near black" (red 1 of 31), because the
   display shows a frame-buffer pixel of exactly 0 as its background

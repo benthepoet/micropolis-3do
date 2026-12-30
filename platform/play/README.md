@@ -1,7 +1,8 @@
 # platform/play: the game on the 3DO
 
 The game's own program, begun in M3: a living city, with its animated tiles
-and moving sprites, at the original's pace. M4 adds the zoomed-out view.
+and moving sprites, at the original's pace. M4 adds the zoomed-out view
+and the city map.
 Tools, screens, saving and sound come in later milestones.
 
 ```sh
@@ -27,6 +28,10 @@ the status lines. Up and Down choose a line, and Left and Right change it.
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Pause | |
+| City map | A opens it: the whole city on one screen, 2 pixels a tile |
+
+On the city map the D-pad moves the yellow box, which is what the view shows.
+A goes there, and C goes back to where the view was. The city holds.
 
 The status lines give the date, funds, the last evaluation's population, the
 average and longest time a frame took (the pictures drawn meanwhile
@@ -58,6 +63,12 @@ and `platform/video/`.
   (`platform/video/zoomview.c`). Its tiles are the original's at half their
   size, in the same colours (`tools/m1/small.py`): the original has none of
   8x8. Power lines, a pixel wide, are kept on purpose.
+- **The city map is the original's** (`drawAll`, `platform/video/citymap.c`):
+  the map's tiles without sprites or bolts. Its 2x2 tiles are averages of the
+  full-size ones (`tools/m1/mini.py`), as in the approved design
+  (`docs/INTERFACE.md`, screen 17), and the text beside it is that design's.
+  The picture is made once, when the map opens and the city is between two
+  frames. The design's L and R, for the other maps, come with the overlays.
 - **Zooming changes nothing in the city.** The core's editor view keeps the
   normal view's size. An earthquake's steps are halved on the screen only.
 - **The options are the city's own**, as in the original: a city's file says
@@ -97,7 +108,11 @@ six of them the view jumps about and zooms in and out all through the run,
 and then stands still while the animation and the bolts go on. The state and
 the calls must still be the original's.
 
-`zoomtest.c` checks that view on the PC too, since what it keeps from one
+Three cases are of the city map, with the box in two corners and at both
+sizes. The whole screen must be what `tools/ui/mockups.py` draws from the
+original's map.
+
+`zoomtest.c` checks the zoomed-out view on the PC too, since what it keeps from one
 picture to the next could be out of date. Over 6,000 pictures a random map
 changes, scrolls, animates and blinks, with many fires and factories. Every
 pixel must be what looking up each tile afresh gives.
@@ -145,6 +160,11 @@ The first way, looking at every tile every time, took 21.5 ms in Kobe. The two
 blanks between pictures, 33 ms, pay for the rest. One picture was late in
 each Kobe run: the first one.
 
+**The city map** (Opera, 2026-12-30): 44.7 ms to make the picture, once each
+time it opens. The first two pictures, with everything around the map, take
+15.4 ms. After that nothing is drawn unless the box moves, and then 5.9 ms.
+The city holds meanwhile, so none of this is taken from it.
+
 ## On the FZ-1
 
 M3's checklist for the owner (PORT_PLAN, "Milestones").
@@ -172,3 +192,10 @@ M4's, for the zoomed-out view:
 3. **Moving:** scroll zoomed out, with and without A. Is it smooth?
 4. **The figures:** a photo of the status lines after a minute zoomed out in
    Kobe.
+
+And for the city map (P, Up, A):
+
+1. **Reading it:** in Kobe, can you find the rivers, roads and built-up parts?
+   Is the text beside it whole, and is the yellow box easy to see?
+2. **The box:** does it move at a good speed? Does A go where it was, from the
+   normal view and from the zoomed-out one, and does C go back?
