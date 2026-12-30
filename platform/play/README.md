@@ -87,7 +87,8 @@ and `platform/video/`.
   can't get there, and the core has the line 3 pixels lower than it is shown.
 - **The chalk's lines** go over the map and its sprites, in both views, and on
   the city map. They are the original's 3 pixels wide, or 2 zoomed out. A slant's rows and a dot
-  are as an X server draws them; the ends of lines are a pixel longer and square. The
+  are as an X server draws them; at the ends and corners of lines there are
+  more pixels, up to 3 away, and never fewer. The
   eraser takes a whole line, as the original's does.
   A dot isn't on the city map, as in the original (BUG-028).
 - **Not there yet** (M7): the query answers nothing, and no message says why a
