@@ -25,6 +25,7 @@
 
 #include "../video/mapview.h"
 #include "../video/zoomview.h"
+#include "../video/citymap.h"
 #include "../video/spriteview.h"
 #include "../video/anim.h"
 #include "../game/game.h"
@@ -62,7 +63,7 @@ static const struct {
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
  * order. The city runs to a frame and stops there. The screen shows the map
  * from sx, sy, with the animation held at tick, and over it nothing, the
- * status lines (over 1) or the menu (2). zoom 1 shows the zoomed-out view,
+ * status lines (over 1) or the menu (2), or the city map instead (3). zoom 1 shows the zoomed-out view,
  * whose pixels sx and sy then are. zoom 2 ends the same, but until then each
  * picture is of another part of the map, every third the normal view, and
  * the animation runs. */
@@ -101,6 +102,8 @@ static const char *volatile unread;  /* the place that couldn't be loaded */
 static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
 static volatile int menu_open;       /* the city holds */
+static volatile int holding;         /* and is between two frames */
+static volatile long frames_run;
 
 /* Returns 0 if too many wait already. */
 static int ask(int kind, int arg)
@@ -129,7 +132,7 @@ static unsigned long now_us(Item timer)
 #define SAFE_Y 16
 #define ROW_H 10
 #define ROWS 4                       /* of the status */
-#define MENU_ROWS 6
+#define MENU_ROWS 7
 #define ST_W (36 * 8)                /* the cel's width */
 #define ST_BW 320                    /* the bitmap's (docs/DRAWING.md) */
 #define ST_H (MENU_ROWS * ROW_H)
@@ -223,11 +226,20 @@ static void status_rows(char rows[MENU_ROWS][64], int place,
 #define M_DISASTER 2
 #define M_RATE 3
 #define M_PAUSE 4
-#define M_ENTRIES 5
+#define M_MAP 5
+#define M_ENTRIES 6
 
 static struct {
     int entry, place, speed, disaster, rate;
 } menu = { 0, 0, 2, 0, 0 };
+
+/* The city map: asked for, once the city holds, and then on the screen. */
+#define MAP_ASKED 1
+#define MAP_SHOWN 2
+static int map_open;
+/* us: to make its picture, and the longest drawing of everything and of what
+ * moves. The menu shows them after the first time. */
+static unsigned long map_made, map_whole, map_moved;
 
 static void menu_rows(char rows[MENU_ROWS][64], int stopped)
 {
@@ -238,6 +250,12 @@ static void menu_rows(char rows[MENU_ROWS][64], int stopped)
     sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
     sprintf(rows[M_RATE], "  Pictures: %s", rates[menu.rate].name);
     sprintf(rows[M_PAUSE], "  Pause: %s", stopped ? "yes" : "no");
+    strcpy(rows[M_MAP], "  City map");
+    if (map_made != 0)
+        sprintf(rows[M_MAP], "  City map: %lu ms, %lu.%lu, then %lu.%lu",
+                map_made / 1000UL, map_whole / 1000UL,
+                map_whole % 1000UL / 100UL, map_moved / 1000UL,
+                map_moved % 1000UL / 100UL);
     strcpy(rows[M_ENTRIES], "Left, right: change. A: do. P: back");
     for (i = 0; i < M_ENTRIES; i++)
         if (i == menu.entry)
@@ -286,6 +304,10 @@ static void menu_keys(u32 pressed, int stopped)
     case M_PAUSE:
         if (by != 0 || (pressed & ControlA))
             ask(LIVE_PAUSE, !stopped);
+        break;
+    case M_MAP:
+        if (pressed & ControlA)
+            map_open = MAP_ASKED;
         break;
     }
 }
@@ -418,6 +440,34 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick)
     mv_draw(bm, live_map(), v.sx, v.sy);
 }
 
+/* The city map and the box around what v shows. An eighth of the normal
+ * view's pixels, or a quarter of the other's. */
+static void draw_map(Item bm, const View *v, int whole)
+{
+    int by = v->zoom ? 4 : 8;
+
+    /* The view can start a little before the map. */
+    cm_draw(bm, whole, (v->sx + MV_MARGIN) / by - MV_MARGIN / by,
+            (v->sy + MV_MARGIN) / by - MV_MARGIN / by,
+            MV_SCREEN_W / by, MV_SCREEN_H / by);
+}
+
+/* The D-pad on the city map: the box moves 2 of its pixels, a tile, a blank. */
+static void map_keys(u32 buttons, View *v)
+{
+    int step = (v->zoom ? 8 : 16) * rates[menu.rate].moving;
+
+    if (buttons & ControlLeft)
+        v->sx -= step;
+    if (buttons & ControlRight)
+        v->sx += step;
+    if (buttons & ControlUp)
+        v->sy -= step;
+    if (buttons & ControlDown)
+        v->sy += step;
+    view_limit(v);
+}
+
 /* A test's view (zoom 2, above), at its nth picture, after pictures after the
  * city stopped. The first few of those are in the right place, but first the
  * animation runs on, and then the bolts are the wrong way. Returns the tick. */
@@ -452,7 +502,10 @@ static void display(void)
     int pictures = 0, late = 0, moving = 0;
     int cur = 0, place = 0, show = 1, count = ST_EVERY, blanks = 0;
     int type = 0, followed = 0, after = 0, said = 0, tests = 0;
-    static View view;
+    /* Of the two screens, how many the city map isn't right on, and how many
+     * have nothing of it yet. */
+    int stale = 0, whole = 0;
+    static View view, box;           /* box: the city map's */
     u32 old = 0;
 
     if (checking) {
@@ -491,9 +544,67 @@ static void display(void)
             place = here;
             view_place(&view, place);
         }
-        if (held && check.over == 2)
+        if (held && check.over >= 2)
             menu_open = 1;
-        if ((pressed & ControlStart) && !loading && broken == NULL) {
+        /* Nothing holds a city that broke down, and its status says why. */
+        if (broken != NULL && map_open != MAP_SHOWN)
+            map_open = menu_open = 0;
+        if (held && check.over == 3 && !map_open) {
+            wander(&view, &now, 0, 0);
+            map_open = MAP_ASKED;
+        }
+        if (map_open == MAP_ASKED && holding) {
+            t = now_us(timer);
+            cm_read(live_map());
+            map_made = now_us(timer) - t;
+            kprintf("play: city map made in %lu us, frame %ld\n", map_made,
+                    frames_run);
+            box = view;
+            stale = whole = 2;
+            map_open = MAP_SHOWN;
+            pressed = 0;
+        }
+        if (map_open == MAP_SHOWN) {
+            int bx = box.sx, by = box.sy;
+
+            if (pressed & (ControlA | ControlC)) {
+                if (pressed & ControlA)
+                    view = box;
+                kprintf("play: city map left for %d %d", view.sx, view.sy);
+                kprintf(", frame %ld\n", frames_run);
+                map_open = menu_open = 0;
+                since = woke = now_us(timer);
+                continue;
+            }
+            map_keys(buttons, &box);
+            if (box.sx != bx || box.sy != by)
+                stale = 2;
+            /* Both screens get everything once, and then what moves. */
+            if (stale > 0) {
+                unsigned long *longest = whole ? &map_whole : &map_moved;
+
+                t = now_us(timer);
+                draw_map(bm, &box, whole > 0);
+                t = now_us(timer) - t;
+                DisplayScreen(sc.sc_Screens[cur], 0);
+                cur = !cur;
+                if (t > *longest)
+                    *longest = t;
+                kprintf("play: city map drawn in %lu us%s\n", t,
+                        whole ? ", everything" : "");
+                stale--;
+                if (whole > 0)
+                    whole--;
+            } else if (checking && !said) {
+                said = 1;
+                kprintf("play: held\n");
+            }
+            WaitVBL(vbl, rates[menu.rate].moving);
+            continue;
+        }
+        if (map_open)
+            ;                        /* the menu stays until then */
+        else if ((pressed & ControlStart) && !loading && broken == NULL) {
             menu_open = !menu_open;
             show = 1;
             unread = NULL;
@@ -766,7 +877,7 @@ int main(int argc, char **argv)
     city_vbl = GetVBLIOReq();
     anim_init();
     if (mv_init(&what) < 0 || sv_init(&what) < 0 || zv_init(&anim, &what) < 0 ||
-        sv_init_small(&what) < 0) {
+        sv_init_small(&what) < 0 || cm_init(&what) < 0) {
         kprintf("play: can't load %s\n", what);
         return 1;
     }
@@ -806,14 +917,16 @@ int main(int argc, char **argv)
                 kprintf("play: state %lx calls %lx frame %d\n", state_hash(),
                         CallHash, done);
                 kprintf("play: shake %d %d\n", shown.shake_x, shown.shake_y);
-                held = 1;
+                held = holding = 1;
                 idle();
             }
         } else if (requests())
             elapsed();               /* loading a city isn't lateness */
         /* Holding (docs/STUB_SPEC.md, section 2). */
         if (menu_open || live_stopped()) {
+            holding = 1;
             WaitVBL(city_vbl, 1);
+            holding = 0;
             elapsed();
             measure(0, 0, 0);
             continue;
@@ -822,6 +935,7 @@ int main(int argc, char **argv)
         if (length < 0)
             GameFatal("no frame is due");
         done++;
+        frames_run = done;
         publish();
         pace_ran(&pace, length);
         /* The clock is read once a frame: a reading takes a while. */

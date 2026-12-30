@@ -740,6 +740,19 @@ def save(s, o):
     keys(s, 212, (("C", "Back"),))
 
 
+def map_side(s, maps=True):
+    """Beside the city map. maps: with the buttons for the other maps."""
+    s.text(264, 24, "Map", YELLOW)
+    if maps:
+        keys(s, 44, (("L", ""),), 264)
+        keys(s, 44, (("R", ""),), 282)
+        s.text(264, 58, "Next", GREY)
+    keys(s, 84, (("A", ""),), 264)
+    s.text(264, 98, "Go", GREY)
+    keys(s, 124, (("C", ""),), 264)
+    s.text(264, 138, "Close", GREY)
+
+
 def overlay_map(s, o):
     c = o.city("cities/kamakura.cty")
     s.fill(0, 0, W, H, PANEL)
@@ -747,14 +760,7 @@ def overlay_map(s, o):
     s.frame(14, 18, 244, 204, EDGE)
     x, y = 16 + VIEW[0] // 8, 20 + VIEW[1] // 8
     s.frame(x - 1, y - 1, 42, 32, YELLOW, 1)
-    s.text(264, 24, "Map", YELLOW)
-    keys(s, 44, (("L", ""),), 264)
-    keys(s, 44, (("R", ""),), 282)
-    s.text(264, 58, "Next", GREY)
-    keys(s, 84, (("A", ""),), 264)
-    s.text(264, 98, "Go", GREY)
-    keys(s, 124, (("C", ""),), 264)
-    s.text(264, 138, "Close", GREY)
+    map_side(s)
 
 
 SCREENS = (("00-title", title), ("01-start", start),

@@ -3,9 +3,9 @@
 Version 1, for M0b. The plan has this table updated at every milestone.
 1 KB is 1,024 bytes.
 
-**Everything fits.** The game uses about 1,226 KB of the 1,472 KB of main
+**Everything fits.** The game uses about 1,303 KB of the 1,472 KB of main
 memory a program gets, with every sound it needs loaded. That leaves
-246 KB spare, and about 447 KB of video memory besides.
+169 KB spare, and about 353 KB of video memory besides.
 
 ## What there is
 
@@ -34,11 +34,12 @@ there.
 | Zoomed-out view: its picture, and what is in it | 52 | Calculated from `platform/video/zoomview.c` |
 | Sprites, 61 pictures, 4-bit | 58 | Calculated from the original's pictures |
 | The same at half the size, for the zoomed-out view | 15 | Measured |
+| City map: its tiles, 960 at 2x2, 16-bit, and the text beside it | 10 | Measured |
 | Interface art: font, tool icons, panels | 60 | Estimate |
 | Sounds | 560 | Calculated (below) |
-| **Total** | **1,285** | |
+| **Total** | **1,295** | |
 | Rounding and allocation overhead | 8 | Estimate |
-| **Spare** | **179** | |
+| **Spare** | **169** | |
 
 The harness, its traces and the test scripts aren't here, because test
 builds don't load sounds.
@@ -53,7 +54,8 @@ drawn rarely, so they go here first:
 | Full-screen picture (title, notices), 16-bit | 150 |
 | Saving: the packer's memory, the city and the packed save (`docs/SAVE_SIZES.md`) | 71 |
 | Text and HUD bitmaps | 40 |
-| **Spare** | **447** |
+| The city map's picture (`platform/video/citymap.c`), kept all the time | 94 |
+| **Spare** | **353** |
 
 ## Tiles and palettes
 

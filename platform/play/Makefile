@@ -33,7 +33,7 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c spriteview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c spriteview.c anim.c) \
         $(addprefix $(HERE)/,main.c live.c host.c pace.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
         $(OUT)/softfp.o $(OUT)/norcroft_abi.o
@@ -55,6 +55,13 @@ $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(GEN)/sprites.h &: $(TOOLS)/sprites4.py
 $(GEN)/tiles8.4bpp $(GEN)/sprites8.4bpp &: $(TOOLS)/small.py $(TOOLS)/render.py $(GEN)/tiles.4bpp $(GEN)/tiles.plut $(GEN)/sprites.4bpp $(GEN)/sprites.plut $(GEN)/sprites.h
 	python3 $(TOOLS)/small.py $(GEN)
 
+# The city map's.
+$(GEN)/tiles2.lr16: $(TOOLS)/mini.py $(GEN)/tiles.4bpp $(GEN)/tiles.plut
+	python3 $(TOOLS)/mini.py $(GEN)
+
+$(GEN)/mapside.4bpp $(GEN)/mapside.plut &: $(UP)/tools/ui/mapside.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/font.py
+	python3 $(UP)/tools/ui/mapside.py $(GEN)
+
 # The state hash reads the generator's state by this name (platform/runner).
 $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
 # The SDK has no fprintf (host.c).
@@ -73,7 +80,7 @@ $(OUT)/norcroft_abi.o: $(SOFTFP)/norcroft_abi.c $(SOFTFP)/softfp.h
 	@mkdir -p $(@D)
 	armcc $(subst /wide/,/narrow/,$(CFLAGS)) -c $< -o $@
 
-ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp)
+ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp tiles2.lr16 mapside.4bpp mapside.plut)
 $(ISO): $(OBJS) $(ART)
 	rm -rf $(DISC)
 	mkdir -p $(DISC)/m1 $(DISC)/ref/micropolis-activity/cities $(DISC)/ref/micropolis-activity/res
