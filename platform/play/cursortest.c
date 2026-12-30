@@ -11,6 +11,7 @@
 #include "../input/cursor.h"
 
 static int down, x, y, tool;         /* what the city was told */
+static unsigned buttons;
 static int refusing, refused[4], took[4];
 static int failed;
 
@@ -52,6 +53,8 @@ ask(int kind, int arg)
         if (!down || abs(tx - x) > 1 || abs(ty - y) > 1 ||
             (tx == x && ty == y))
             fail("a drag that isn't a step of one tile");
+        if (!(buttons & CU_USE))
+            fail("a drag with A up");
         x = tx;
         y = ty;
         break;
@@ -69,7 +72,6 @@ main(void)
 {
     static const int rate[4] = { 0, 20, 60, 95 };
     Cursor c = { 0, 0, 0, 0, 0, 0, 0 };
-    unsigned buttons = 0;
     long n;
     int i;
 

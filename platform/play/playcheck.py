@@ -785,6 +785,43 @@ def restarted(_):
     return "restarted: a second new city starts with the bulldozer in hand"
 
 
+def lost(_):
+    """Hamburg, left alone until it is lost. Then L, R and A change nothing:
+    the cursor shows the tool that the city has, and isn't lit."""
+    presses, t = [], 2400
+    for key in ["p"] + ["right"] * places().index(3) + ["a"]:
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 20
+    t += 400
+    # Speed is below the city, and Super Fast two after Normal.
+    for key in ("p", "down", "right", "right", "p"):
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 20
+    shots = [WORK + "/lost-%s.rgb555" % n for n in ("before", "after", "moved")]
+    code, text, said = opera("lost", disc("lost", None), presses + [
+        "--frames", "60000", "--until", "play: lost", "--tail", "500",
+        "--shot", "+120:" + shots[0], "--press", "+130:4:r",
+        "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
+        "--shot", "+300:" + shots[1], "--press", "+320:4:left",
+        "--shot", "+400:" + shots[2]])
+    if code or "fatal" in said:
+        return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
+    for shot in shots:
+        png(shot)
+    before, after, moved = (open(p, "rb").read() for p in shots)
+
+    def differ(a, b):
+        # Not the third and fourth status lines, which are times.
+        return sum(a[2 * i:2 * i + 2] != b[2 * i:2 * i + 2]
+                   for i in range(320 * 240)
+                   if not (in_box(i, STATUS) and 36 <= i // 320 < 56))
+
+    if differ(before, after) or not differ(after, moved):
+        return "FAILED lost: %d pixels changed, and %d for a move" % (
+            differ(before, after), differ(after, moved))
+    return "lost: a lost game takes no tools, and its cursor still moves"
+
+
 def played(_):
     """The player's own disc: the menu, a scenario, a monster, the pace."""
     # Tokyo is the 11th place: Left 4 times from Deadwood.
@@ -1085,6 +1122,8 @@ def main():
     jobs += [(player, n) for n in SESSIONS if not only or n in only]
     if not only or "restarted" in only:
         jobs.append((restarted, None))
+    if not only or "lost" in only:
+        jobs.append((lost, None))
     if not only or "played" in only:
         jobs.append((played, None))
     if not only or "buttons" in only:

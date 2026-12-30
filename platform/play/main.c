@@ -632,6 +632,7 @@ static void display(void)
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
     int tool = -1;                   /* what the status names */
+    int lost = 0;                    /* what the log says */
     int cur = 0, place = 0, seen = 0, show = 1, count = ST_EVERY, blanks = 0;
     int since_keys = 2;              /* blanks */
     int menu_due = 0;                /* P was pressed, but it had to wait */
@@ -678,6 +679,10 @@ static void display(void)
         if (!writing)
             now = shown;
         /* The same place again is a new game too, with the bulldozer in hand. */
+        if (now.lost != lost) {
+            lost = now.lost;
+            kprintf("play: %s\n", lost ? "lost" : "a new game");
+        }
         if (games != seen) {
             seen = games;
             place = here;
@@ -1167,8 +1172,9 @@ int main(int argc, char **argv)
             WaitVBL(city_vbl, 1);
             us = elapsed();
             waited += us;
-            /* This is between two frames too, and long at the slow speeds. */
-            if (requests())
+            /* This is between two frames too, and long at the slow speeds. A
+             * test's last frame is before anything that follows it. */
+            if (!(playing && done >= check.frame) && requests())
                 elapsed();
         }
         measure((unsigned long)work, (unsigned long)waited, length);

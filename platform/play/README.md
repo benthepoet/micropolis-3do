@@ -187,7 +187,7 @@ area value with them on the PC, since no city has them all.
 
 `zoomtest.c` changes the overlay and its areas too.
 
-Six more runs are of a player: one starts a second new city; one scrolls, opens the
+Seven more runs are of a player: one starts a second new city; one loses Hamburg, and then no tool works; one scrolls, opens the
 menu, loads Tokyo and sends the monster; one tries the other buttons and menu
 lines; one chooses overlays; one loads all 16 places in turn; and one has two bad files.
 `pacetest.c` checks the pace on the PC.
@@ -273,7 +273,10 @@ zoomed out; worst 13.7 and 16.7. None was late, but for the first after zooming
 out, as before.
 
 The whole picture, with the status lines and their fifth row (the tool), before
-and after the cursor and that row:
+and after the cursor and that row. This is the display loop's own time `t`, from
+before the map to after `DisplayScreen`, with the menu closed, logged from
+changed copies of both discs (500 pictures at a time). The disc's "500 maps"
+line has only the map, sprites and cursor:
 
 | Kobe | Before: average, worst | After |
 | --- | --- | --- |
