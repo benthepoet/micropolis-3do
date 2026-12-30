@@ -34,7 +34,9 @@ const LivePlace live_places[] = {
     { "Tokyo", NULL, 5, MIDDLE },
     { "Detroit", NULL, 6, MIDDLE },
     { "Boston", NULL, 7, MIDDLE },
-    { "Rio de Janeiro", NULL, 8, MIDDLE }
+    { "Rio de Janeiro", NULL, 8, MIDDLE },
+    { "Haight", "haight.cty", 0, MIDDLE },
+    { "New city", NULL, 0, MIDDLE }
 };
 const int live_nplaces = (int)(sizeof live_places / sizeof live_places[0]);
 
@@ -66,7 +68,7 @@ answer(void)
 }
 
 void
-live_start(int place)
+live_start(int place, int level)
 {
     static char path[LIVE_PATH];
     const LivePlace *p = &live_places[place];
@@ -75,28 +77,76 @@ live_start(int place)
         live_file(place, path);
         Startup = -2;
         StartupName = path;
+    } else if (p->scenario == 0) {
+        Startup = -1;
+        StartupGameLevel = level;
     } else
         Startup = p->scenario;
     StartGame();
     answer();
 }
 
+static void
+set_option(int option, int on)
+{
+    switch (option) {
+    case 0: SetAutoBudget(on); break;
+    case 1: GameEditorAutoGoto(on); break;
+    case 2: SetAutoBulldoze(on); break;
+    case 3: SetDisasters(on); break;
+    case 4: SetSound(on); break;
+    case 5: SetDoAnimation(on); break;
+    case 6: SetDoMessages(on); break;
+    case 7: SetDoNotices(on); break;
+    }
+}
+
 /* A script's header sets every option, so a run that is to be compared with
  * one must make the same calls. They change no option. */
 void
-live_header(void)
+live_header(int priority, int speed, const int *options)
 {
-    GamePriority(2);
-    GameSpeed(3);
-    SetAutoBudget(autoBudget);
-    GameEditorAutoGoto(0);
-    SetAutoBulldoze(autoBulldoze);
-    SetDisasters(!NoDisasters);
-    SetSound(UserSoundOn);
-    SetDoAnimation(DoAnimation);
-    SetDoMessages(DoMessages);
-    SetDoNotices(DoNotices);
+    int now[LIVE_OPTIONS], i;
+
+    if (options == NULL) {
+        now[0] = autoBudget;
+        now[1] = 0;
+        now[2] = autoBulldoze;
+        now[3] = !NoDisasters;
+        now[4] = UserSoundOn;
+        now[5] = DoAnimation;
+        now[6] = DoMessages;
+        now[7] = DoNotices;
+        options = now;
+    }
+    GamePriority(priority);
+    GameSpeed(speed);
+    for (i = 0; i < LIVE_OPTIONS; i++)
+        set_option(i, options[i]);
     answer();
+}
+
+int
+live_tool_size(int tool)
+{
+    /* Chalk and eraser have 0. */
+    return toolSize[tool] ? toolSize[tool] : 1;
+}
+
+/* The middle of a tile, as a point of the editor's window. It looks at that
+ * tile first, so every tile can be reached (docs/STUB_SPEC.md, section 7). */
+static void
+use_tool(int kind, int arg)
+{
+    int x = editor_w >> 1, y = editor_h >> 1;
+
+    EditorLook(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);
+    if (kind == LIVE_DOWN)
+        GameToolDown(0, x, y);
+    else if (kind == LIVE_DRAG)
+        GameToolDrag(x, y);
+    else
+        GameToolUp(x, y);
 }
 
 void
@@ -108,7 +158,9 @@ live_request(int kind, int arg)
         if (live_places[arg].file != NULL) {
             live_file(arg, path);
             GameLoadCity(path);
-        } else
+        } else if (live_places[arg].scenario == 0)
+            GameNewCity(0);
+        else
             GameLoadScenario(live_places[arg].scenario);
     } else if (kind == LIVE_PRIORITY)
         GamePriority(arg);
@@ -117,7 +169,21 @@ live_request(int kind, int arg)
     else if (kind == LIVE_PAUSE) {
         if ((SimSpeed == 0) != (arg != 0))
             GameTogglePause();
-    } else if (kind == LIVE_DISASTER) {
+    } else if (kind == LIVE_TOOL)
+        GameSetTool(arg);
+    else if (kind == LIVE_DOWN || kind == LIVE_DRAG || kind == LIVE_UP)
+        use_tool(kind, arg);
+    else if (kind == LIVE_OPTION)
+        set_option(arg / 2, arg % 2);
+    else if (kind == LIVE_PAN)
+        GamePan(arg / LIVE_TILES_Y * 16 + 8, arg % LIVE_TILES_Y * 16 + 8);
+    else if (kind == LIVE_BUDGET)
+        BudgetOpen();
+    else if (kind == LIVE_TAX)
+        SetTaxRate(arg);
+    else if (kind == LIVE_SPEED)
+        GameSpeed(arg);
+    else if (kind == LIVE_DISASTER) {
         switch (arg) {
         case 0: GameMonster(); break;
         case 1: MakeTornado(); break;
@@ -184,6 +250,7 @@ live_show(LiveShown *to)
     to->people = (long)CityPop;
     to->stopped = live_stopped();
     to->lost = game_lost;
+    to->tool = editor_view->tool_state;
     to->bolts = flagBlink <= 0;
     to->shake_x = editor_shake_x;
     to->shake_y = editor_shake_y;

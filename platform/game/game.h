@@ -53,6 +53,7 @@ extern int editor_shake_x, editor_shake_y;
 void EditorMake(void);
 void MapMake(void);
 void EditorPan(int x, int y);
+void EditorLook(int x, int y);
 void EditorConstrain(int x, int y);
 void EraseOverlay(void);
 
@@ -67,6 +68,8 @@ void StartGame(void);
  * caller has checked that the file is there and whole. */
 void GameLoadCity(char *path);
 void GameLoadScenario(int scenario);
+/* Level 0 to 2, easy to hard. */
+void GameNewCity(int level);
 void GameSetTool(int state);
 void GamePan(int x, int y);
 void GameToolDown(int constrain, int x, int y);

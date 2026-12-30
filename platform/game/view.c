@@ -21,9 +21,9 @@ int editor_w = 256, editor_h = 256;
 int editor_shake_x, editor_shake_y;
 EditorPlace editor_place = { 0, 0, 0, 0, 0, 0, -1, -1 };
 
-/* DoAdjustPan (w_x.c), without its drawing. */
+/* DoAdjustPan (w_x.c): which tiles the view shows. */
 static void
-adjust_pan(SimView *view)
+adjust_place(const SimView *view)
 {
     EditorPlace *p = &editor_place;
     int ww2 = view->w_width >> 1, wh2 = view->w_height >> 1;
@@ -45,7 +45,13 @@ adjust_pan(SimView *view)
         p->tile_width = (p->m_width >> 4);
     if (p->tile_height > (p->m_height >> 4))
         p->tile_height = (p->m_height >> 4);
+}
 
+/* DoAdjustPan, without its drawing. */
+static void
+adjust_pan(SimView *view)
+{
+    adjust_place(view);
     view->overlay_mode = 0;
     view->invalid = 1;
     if (SimSpeed == 0)
@@ -83,6 +89,16 @@ EditorPan(int x, int y)
         adjust_pan(view);
     }
     Kick();
+}
+
+/* The camera is the platform's (docs/STUB_SPEC.md, section 7): this moves it
+ * so that the editor shows a point of the map, and changes no state. */
+void
+EditorLook(int x, int y)
+{
+    editor_view->pan_x = x;
+    editor_view->pan_y = y;
+    adjust_place(editor_view);
 }
 
 /* EditorCmdToolConstrain, with ViewToTileCoords (w_x.c). x or y of -1

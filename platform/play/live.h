@@ -11,7 +11,7 @@
 typedef struct LivePlace {
     const char *name;
     const char *file;            /* a city's, or NULL for a scenario */
-    int scenario;
+    int scenario;                /* 0, without a file: a new city */
     int sx, sy;                  /* where the view starts */
 } LivePlace;
 
@@ -29,6 +29,7 @@ typedef struct LiveShown {
     long people;                 /* the evaluation's, or -1 before one */
     int stopped;                 /* paused, or lost */
     int lost;                    /* a scenario was lost */
+    int tool;                    /* the core's */
     int bolts;                   /* unpowered buildings show their bolt */
     int shake_x, shake_y;
     int nsprites;
@@ -40,6 +41,21 @@ typedef struct LiveShown {
 #define LIVE_PRIORITY 2          /* 0 to 4 */
 #define LIVE_PAUSE 3             /* arg: 1 to pause, 0 to go on */
 #define LIVE_DISASTER 4          /* an index into live_disasters */
+#define LIVE_TOOL 5              /* the original's tool state, 0 to 17 */
+/* The tool's button: pressed, moved to another tile while it is down, and let
+ * go. arg: the tile, LIVE_AT(x, y). */
+#define LIVE_DOWN 6
+#define LIVE_DRAG 7
+#define LIVE_UP 8
+/* Only for a test script's sake: the game itself doesn't ask for these yet. */
+#define LIVE_OPTION 9            /* twice live_header's option, and 1 for on */
+#define LIVE_PAN 10              /* LIVE_AT: a script's pan to that tile */
+#define LIVE_BUDGET 11           /* its "budget open" */
+#define LIVE_TAX 12
+#define LIVE_SPEED 13            /* its "speed": 0 to 3 */
+#define LIVE_TILES_X 120               /* the map's size in tiles */
+#define LIVE_TILES_Y 100
+#define LIVE_AT(x, y) ((x) * LIVE_TILES_Y + (y))
 extern const char *const live_disasters[];
 extern const int live_ndisasters;
 
@@ -47,11 +63,17 @@ extern const int live_ndisasters;
  * the place (docs/STUB_SPEC.md, section 5). to holds LIVE_PATH bytes. */
 #define LIVE_PATH 64
 void live_file(int place, char *to);
-/* Starts the program with a place. Call it once. */
-void live_start(int place);
+/* Starts the program with a place. Call it once. level is a new city's: 0 to
+ * 2, easy to hard. */
+void live_start(int place, int level);
 /* For a comparison with a test script: the calls its header makes. Straight
- * after live_start. */
-void live_header(void);
+ * after live_start. options: its 8, in docs/SCRIPT_FORMAT.md's order, or NULL
+ * to leave them as they are. */
+#define LIVE_OPTIONS 8
+void live_header(int priority, int speed, const int *options);
+/* The original's size of a tool, in tiles. The bigger ones reach a tile up and
+ * left of the cursor's. */
+int live_tool_size(int tool);
 /* Between two frames only (docs/STUB_SPEC.md, section 2). */
 void live_request(int kind, int arg);
 /* 1 while no frame may run: paused, or a scenario was lost. */

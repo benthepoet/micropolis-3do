@@ -33,14 +33,15 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c anim.c) \
-        $(addprefix $(HERE)/,main.c live.c host.c pace.c)
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c anim.c) \
+        $(UP)/platform/input/cursor.c \
+        $(addprefix $(HERE)/,main.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
         $(OUT)/softfp.o $(OUT)/norcroft_abi.o
 HDRS := $(wildcard $(UP)/core/*.h $(UP)/platform/game/*.h $(UP)/platform/video/*.h \
-          $(UP)/platform/runner/*.h $(HERE)/*.h) $(UP)/ref/patches/headless/statelist.h
+          $(UP)/platform/input/*.h $(UP)/platform/runner/*.h $(HERE)/*.h) $(UP)/ref/patches/headless/statelist.h
 SOFTFP := $(UP)/platform/softfp
-CITIES := deadwood yokohama happisle med_isle wetcity kobe
+CITIES := deadwood yokohama happisle med_isle wetcity kobe haight
 
 .PHONY: all check clean
 all: $(ISO)
@@ -103,23 +104,43 @@ $(OUT)/pacetest: $(HERE)/pacetest.c $(HERE)/pace.c $(HERE)/pace.h $(HERE)/live.c
 	gcc $(PCFLAGS) -c $(HERE)/live.c -o $(OUT)/live-pc.o
 	gcc $(PCFLAGS) $(HERE)/pacetest.c $(HERE)/pace.c -o $@
 
+# The game's side whole, with the script runner's files and memory, for
+# button presses (inputcheck.py).
+INPUT_SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
+  $(UP)/platform/runner/statehash.c $(UP)/platform/runner/host.c \
+  $(UP)/platform/input/cursor.c $(addprefix $(HERE)/,live.c replay.c inputtest.c)
+INPUT_OBJS := $(patsubst $(UP)/%.c,$(OUT)/pc/%.o,$(INPUT_SRCS))
+$(OUT)/pc/core/rand.o: PCEXTRA := -Dstatic= -Dnext=ref_rand_next
+$(OUT)/pc/%.o: $(UP)/%.c $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -msse2 -mfpmath=sse -Wno-maybe-uninitialized $(PCEXTRA) -c $< -o $@
+$(OUT)/inputtest: $(INPUT_OBJS)
+	gcc -m32 $^ -o $@
+
 # The zoomed-out view against looking up every tile afresh.
 $(OUT)/zoomtest: $(HERE)/zoomtest.c $(HERE)/pcstub/graphics.h $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c $(HDRS)
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -I$(HERE)/pcstub $(HERE)/zoomtest.c $(UP)/platform/video/zoomview.c $(UP)/platform/video/anim.c $(UP)/platform/video/overlay.c -o $@
+
+# The controller with a city that can't always take a request.
+$(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) $(HERE)/cursortest.c $(UP)/platform/input/cursor.c -o $@
 
 $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/platform/video/overlay.h
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/cursortest
 	$(OUT)/pacetest
+	$(OUT)/cursortest
 	$(OUT)/zoomtest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt
 	python3 $(TOOLS)/overlays.py $(REF) < $(OUT)/overlays.txt
 	$(MAKE) -s -C $(UP)/tools/emu
 	$(MAKE) -s -C $(UP)/ref/build CC=gcc OPT=-O0
+	cd $(UP) && python3 $(HERE)/inputcheck.py
 	cd $(UP) && python3 $(HERE)/playcheck.py $(OPERA_CORE)
 
 clean:

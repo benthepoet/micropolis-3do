@@ -2,8 +2,8 @@
 
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
-the city map and the overlays.
-Tools, screens, saving and sound come in later milestones.
+the city map and the overlays, and M5 the cursor and the tools.
+Screens, saving and sound come in later milestones.
 
 ```sh
 container/run.sh make -C platform/play          # build/play/micropolis-play.iso
@@ -12,9 +12,11 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 
 | Button | Does |
 | --- | --- |
-| D-pad | Scrolls. Hold A to go faster |
-| B | Moves the view to the next kind of sprite. Hold it to follow |
-| C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The middle stays in the middle, as far as the map's edges let it |
+| D-pad | Moves the cursor a tile. Held, it repeats, and faster after a second. The map scrolls when the cursor nears the edge |
+| A | Uses the tool. Hold it and move to drag: roads, rails, wires, or a row of zones |
+| L, R | The tool before or after |
+| B | Moves the view to the next kind of sprite. Hold it to follow. The tools' screen will take this button |
+| C | Switches between the normal view and the zoomed-out one, 40 by 30 tiles. The cursor comes to the middle, as far as the map's edges let it |
 | X | Hides or shows the status lines |
 | P | Opens and closes the menu. The city holds while it is open |
 
@@ -23,7 +25,7 @@ the status lines. Up and Down choose a line, and Left and Right change it.
 
 | Line | Does |
 | --- | --- |
-| City | A loads one of six cities or the 8 scenarios |
+| City | A loads one of seven cities or the 8 scenarios, or starts a new city: a random map with $20,000 |
 | Speed | The original's five |
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
@@ -36,6 +38,12 @@ L and R change the map to another of the special ones. A goes to the box, and
 keeps that map as the views' overlay. C goes back to the view and the overlay
 as they were. The city holds.
 
+The cursor is a frame around the tiles the tool would use: 1, 3 by 3, 4 by 4 or
+6 by 6. It is yellow while A is down. The last status line is the tool in hand,
+with the original's name and price (without its dollar sign, which the 3DO's
+own font hasn't got). The park shows the $10 it costs, not the original's $20
+(BUG-003).
+
 The status lines give the date, funds, the last evaluation's population, the
 average and longest time a frame took (the pictures drawn meanwhile
 included), frames a second, and the slowest drawing of the last second.
@@ -46,6 +54,8 @@ included), frames a second, and the slowest drawing of the last second.
 | --- | --- |
 | `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
+| `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
+| `replay.c` | Button presses from a file, for the checks. |
 | `pace.c` | When the next frame may run (`docs/TIMEBASE.md`, section 5). |
 | `host.c` | Files, memory and strings, from Portfolio. It writes nothing. |
 
@@ -55,6 +65,16 @@ and `platform/video/`.
 - **Requests land between two frames**, where a script's inputs do
   (`docs/STUB_SPEC.md`, section 2). So whatever is played here could be
   written as a script.
+- **The controller does what the original's mouse does.** A press, a drag for
+  each tile the cursor goes to, and a release: the calls that the original's
+  window makes for a mouse going from tile to tile. If the queue were full the
+  cursor would wait, so it is never where the city wasn't told. A tool takes
+  effect when the frame that is running ends, and works while paused.
+- **The core's camera follows the tool, not the view.** The original gives a
+  tool a point of its window, so the window is put over the tile first
+  (`EditorLook`). That changes no state (`docs/STUB_SPEC.md`, section 7).
+- **Not there yet:** the chalk's lines are kept, but not drawn. The query
+  answers nothing, and no message says why a tool wouldn't work.
 - **The display only reads the core.** The bolts on unpowered buildings
   follow the core's `flagBlink`. In an earthquake the picture shakes by the
   steps the core drew at random for it. With the view against the
@@ -98,6 +118,34 @@ and `platform/video/`.
 
 ## The check
 
+**The controller** (PORT_PLAN, M5's gate). `inputcheck.py` turns each of the 13
+test scripts that use a tool into button presses: the D-pad to the tile, A down,
+along every tile the script's drag crosses, A up. They run through the same
+input code and city on the PC. Every line of the result, with the state and the
+hash of every call, must be the script's golden trace. That is the same tool
+calls in the same order. The scripts have drags, the map's edges, water,
+overlaps, no money and lines that join by themselves.
+
+- Two scripts draw with chalk at single pixels, where the cursor can't go. That
+  part is moved to whole tiles, and compared with the original doing the same.
+- 200 random runs of presses, with drags over the map's edges, are written
+  down as mouse events. The original must agree after every frame.
+- `cursortest.c` has a city that refuses requests, as a full queue would. What
+  it was told must still be a mouse's.
+
+`playcheck.py` runs the same 13 scripts on the disc, in Opera. It also plays
+four cities from an empty map with the controller, between them with all 18
+tools, two of them zoomed out, and two with A still down at the end. The disc
+logs what reached the city and at which frame, and the original does the same
+with its mouse. The state, the calls and the picture with its cursor must be
+the original's.
+
+No comparison covers a new city begun from another game: a script can't start a
+second one yet (`docs/STUB_SPEC.md`, section 5; owed before M6). The check sees
+only that the cursor and the core both have the bulldozer again.
+
+**The rest:**
+
 `playcheck.py` runs the player's disc, with one more file on it that names a
 city, a seed and a frame. The original (`refsim`) runs the same as a test
 script and writes its state at that frame. Then:
@@ -139,9 +187,9 @@ area value with them on the PC, since no city has them all.
 
 `zoomtest.c` changes the overlay and its areas too.
 
-Five more runs use the disc as the player has it: one scrolls, opens the
+Seven more runs are of a player: one starts a second new city; one loses Hamburg, and then no tool works; one scrolls, opens the
 menu, loads Tokyo and sends the monster; one tries the other buttons and menu
-lines; one chooses overlays; one loads all 14 places in turn; and one has two bad files.
+lines; one chooses overlays; one loads all 16 places in turn; and one has two bad files.
 `pacetest.c` checks the pace on the PC.
 
 ## Measured
@@ -218,9 +266,44 @@ Without one, both are as before, within 0.3 ms. The two blanks between
 pictures, 33 ms, pay for it. None was late, but for the upper limit: up to 8
 of 500.
 
+**The cursor** (Opera, 2026-12-30, Kobe, map, sprites and cursor, 500 pictures
+at a time): up to 0.3 ms a picture more than without it, in both views, still
+and moving. On average 13.1 to 13.4 ms in the normal view and 13.9 to 15.3
+zoomed out; worst 13.7 and 16.7. None was late, but for the first after zooming
+out, as before.
+
+The whole picture, with the status lines and their fifth row (the tool), before
+and after the cursor and that row. This is the display loop's own time `t`, from
+before the map to after `DisplayScreen`, with the menu closed, logged from
+changed copies of both discs (500 pictures at a time). The disc's "500 maps"
+line has only the map, sprites and cursor:
+
+| Kobe | Before: average, worst | After |
+| --- | --- | --- |
+| Normal view, still | 15.1, 20.6 ms | 15.4, 20.8 ms |
+| Normal view, moving | 14.8, 20.6 | 15.1, 20.8 |
+| Zoomed out, still | 17.3, 22.1 | 17.7, 23.2 |
+| Zoomed out, moving | 15.8, 22.7 | 16.6, 22.6 |
+
+The first picture after zooming out took 35.6 ms, and takes 39.8 now. It is the
+only one that is late. The two blanks between pictures, 33 ms, pay for the
+rest. The cursor doesn't move alike in both, so the moving ones aren't exactly
+the same pictures.
+
 ## On the FZ-1
 
-M3's checklist for the owner (PORT_PLAN, "Milestones").
+M5's checklist, for the cursor and the tools (start with a new city: P, Left,
+A):
+
+1. **The cursor:** is it easy to see on the CRT, in both views? Does it answer
+   at once, and is its speed right, both a step at a time and held down?
+2. **Building:** build a small town: power plant, wire, zones, road. Does each
+   thing appear without an annoying wait? Then the same in Tokyo or Kobe,
+   where a frame takes longer.
+3. **Dragging:** drag roads and wires, straight and diagonally, in both views.
+   Is any tile missed?
+
+M3's checklist (PORT_PLAN, "Milestones").
 
 1. **The load:** how long from switching on to the city, and does Tokyo load
    from the menu?
@@ -242,7 +325,7 @@ M4's, for the zoomed-out view:
    power lines and the kinds of zone apart on the CRT? Any rainbows or
    flicker on the dashed roads?
 2. **Zooming:** does C answer at once, both ways, and stay on the same spot?
-3. **Moving:** scroll zoomed out, with and without A. Is it smooth?
+3. **Moving:** scroll zoomed out, holding the D-pad. Is it smooth?
 4. **The figures:** a photo of the status lines after a minute zoomed out in
    Kobe.
 
@@ -262,5 +345,5 @@ And for the overlays (the menu's Overlay line, or L and R on the city map):
    apart, and still see the city under them?
 2. **The titles and the key** on the city map: is all of it inside the picture
    on your TV, and easy to read? The title is near the top edge.
-3. **Moving:** scroll zoomed out with pollution on, holding A. Is it smooth?
+3. **Moving:** scroll zoomed out with pollution on. Is it smooth?
 4. **The figures:** a photo of the status lines after a minute like that.

@@ -49,6 +49,7 @@ import subprocess
 import sys
 
 sys.path[:0] = ["tools/m1", "tools/ui"]
+import inputcheck  # noqa: E402
 import mockups  # noqa: E402
 import overlays  # noqa: E402
 import render  # noqa: E402
@@ -146,12 +147,7 @@ OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
-def places():
-    text = open("platform/play/live.c").read()
-    body = text[text.index("live_places[] = {"):]
-    body = body[:body.index("};")]
-    found = re.findall(r'\{ "[^"]*", (?:"([^"]*)"|NULL), (\d)', body)
-    return [f or int(n) for f, n in found]
+places = inputcheck.places
 
 
 def request(event):
@@ -189,7 +185,7 @@ def run(cmd, **kw):
 def original(name, place, seed, frame, events):
     """Runs refsim to the frame. Returns (state, calls, dump)."""
     start = ("city " + place) if isinstance(place, str) else (
-        "scenario %d" % place)
+        "scenario %d" % place) if place else "generate 1"
     lines = ["micropolis-script 1", "name " + name, "start " + start,
              "seed %d" % seed, "frames %d" % (frame + 1), "every 1",
              "priority 2", "speed 3"]
@@ -325,7 +321,26 @@ def overlay_on(rows, d, kind, sx, sy, tile):
                 row[px] = overlays.mix(row[px], tint)
 
 
-def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0):
+def sizes():
+    text = open(REF + "/src/sim/w_tool.c").read()
+    body = text[text.index("toolSize[] = {") + 14:]
+    return [int(v) for v in re.findall(r"-?\d+", body[:body.index("}")])]
+
+
+def draw_cursor(rows, x, y, tool, lit, sx, sy, tile):
+    """As the design's (mockups.py, cursor), around the tool's tiles."""
+    size = max(sizes()[tool], 1)
+    s = mockups.Screen()
+    s.px = rows
+    left, top = ((v - (size > 1)) * tile - at for v, at in ((x, sx), (y, sy)))
+    s.frame(left - 2, top - 2, size * tile + 4, size * tile + 4,
+            mockups.BLACK, 1)
+    s.frame(left - 1, top - 1, size * tile + 2, size * tile + 2,
+            mockups.YELLOW if lit else mockups.WHITE, 2)
+
+
+def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
+            cursor=None):
     values = displayed(d, tick)
     for i in range(len(values)):
         if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
@@ -341,6 +356,8 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0):
             "".join("%d %d %d %d\n" % s for s in sprites(d)))
         render.draw_sprites(rows, OUT + "/gen", path + ".sprites", sx, sy,
                             small)
+    if cursor:
+        draw_cursor(rows, *cursor, sx, sy, 8 if small else 16)
     render.write_png(path + ".png", rows)
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
@@ -537,7 +554,7 @@ def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
     return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (4 if over == STATUS else 8)
+        16 <= y < 16 + 10 * (5 if over == STATUS else 8)
 
 
 def text_error(data, over, said, name, place, d):
@@ -551,7 +568,7 @@ def text_error(data, over, said, name, place, d):
                                d["CityTime"] // 48 + d["StartingYear"]),
                 "Funds %d, people %d" % (d["TotalFunds"], d["CityPop"]),
                 r"Frame \d+ ms, worst \d+, \d+ a second",
-                r"Drawing \d+\.\d ms worst, 30/20"]
+                r"Drawing \d+\.\d ms worst, 30/20", "Bulldozer, price 1"]
     else:
         want = [r"\* City: Deadwood", "  Speed: Normal", "  Disaster: Monster",
                 "  Pictures: 30 a second, 20 still", "  Pause: no",
@@ -578,10 +595,238 @@ def text_error(data, over, said, name, place, d):
     return None
 
 
+def replayed(path):
+    """A script of the tools, as button presses (inputcheck.py), on the disc:
+    its last frame must be the golden trace's."""
+    name = os.path.basename(path)[:-4]
+    script, want = inputcheck.as_presses(path)
+    head, presses = script
+    frame, _, _, state, calls = want[-1].split()[1:]
+    place = {"generate": 0, "city": head["start"][1]}[head["start"][0]]
+
+    def change(d):
+        presses.write(d + "/replay.txt")
+
+    line = "%d %s %s 16 16 0 0 0 0" % (places().index(place), head["seed"][0],
+                                       frame)
+    code, text, said = opera("replay-" + name, disc("replay-" + name, line,
+                                                    change),
+                             ["--frames", "40000", "--until", "play: held"])
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
+    got = m and (m.group(1).zfill(8), m.group(2).zfill(8), m.group(3))
+    if code or got != (state, calls, frame):
+        return "FAILED replay %s: oprun %d, %s, want %s: %s" % (
+            name, code, got, (state, calls, frame), said[-300:])
+    return "replay %s, frame %s: state %s, calls %s" % (name, frame, state,
+                                                        calls)
+
+
+# What a player does with the buttons on map 42, which has clear land here.
+# A tool, where it is used, and where it is dragged to. The first has all of
+# them but the airport, which leaves no money for the rest.
+SESSIONS = {
+    "builds": (1400, [
+        ("res", (91, 44)), ("com", (95, 44)), ("ind", (99, 44)),
+        ("fire", (103, 44)), ("police", (91, 48)), ("park", (103, 48)),
+        ("road", (104, 46), (90, 46)), ("rail", (90, 51), (104, 51)),
+        ("wire", (104, 52), (90, 52)), ("dozer", (90, 46)),
+        ("query", (91, 44)), ("chalk", (99, 54), (102, 57)),
+        ("eraser", (102, 57)), ("stadium", (95, 48)), ("seaport", (91, 54)),
+        ("coal", (99, 48)), ("nuclear", (95, 54))]),
+    "builds-out": (1300, [
+        ("c",), ("airport", (95, 40)), ("coal", (87, 40)),
+        ("wire", (90, 41), (93, 41)), ("road", (86, 45), (92, 38)),
+        ("res", (88, 48), (94, 48)), ("dozer", (95, 40)), ("p",), ("map",),
+        ("x",),                      # the menu showed the status lines again
+        ("road", (97, 41))]),
+    # A stays down to the end: the cursor is yellow, 6 by 6, and 3 by 3.
+    "holds": (400, [("airport", (62, 53), "stay")]),
+    "holds-out": (400, [("c",), ("res", (58, 47), (61, 50), "stay")]),
+}
+ORDER = [int(v) for v in re.search(
+    r"order\[CU_TOOLS\] = \{([^}]*)\}",
+    open("platform/input/cursor.c").read()).group(1).split(",")]
+
+
+def player(name):
+    """A player's buttons, and the original with a mouse that does the same."""
+    frame, does = SESSIONS[name]
+    presses, t = [], 900
+    at, tool = [60, 50], ORDER.index(inputcheck.TOOLS.index("dozer"))
+
+    def tap(keys, use=""):
+        """Long enough for a picture to see it, and too short to repeat."""
+        nonlocal t
+        presses.extend(["--press", "%d:4:%s" % (t, keys)])
+        t += 8
+
+    def go(to):
+        while at != list(to):
+            keys = []
+            for i, names in enumerate((("left", "right"), ("up", "down"))):
+                if at[i] != to[i]:
+                    keys.append(names[to[i] > at[i]])
+                    at[i] += 1 if to[i] > at[i] else -1
+            tap(",".join(keys))
+
+    for what, *way in does:
+        if what in ("c", "x"):
+            tap(what)
+            continue
+        # A is down all the time that the menu opens and closes, and then
+        # when the city map closes. It must not build again.
+        if what in ("p", "map"):
+            keys = [(0, 60, "a"), (12, 4, "p"), (36, 4, "p")]
+            if what == "map":
+                keys = [(0, 4, "p"), (12, 4, "up"), (24, 4, "a"),
+                        (100, 40, "a")]
+            for after, length, key in keys:
+                presses.extend(["--press", "%d:%d:%s" % (t + after, length,
+                                                         key)])
+            t += 160
+            continue
+        want = ORDER.index(inputcheck.TOOLS.index(what))
+        by = (want - tool) % len(ORDER)
+        left = by > len(ORDER) // 2
+        for _ in range(len(ORDER) - by if left else by):
+            tap("l" if left else "r")
+        tool = want
+        stay = way[-1] == "stay"
+        if stay:
+            way.pop()
+        go(way[0])
+        start, first = len(presses), t
+        t += 4
+        for to in way[1:]:
+            go(to)
+        presses[start:start] = ["--press", "%d:%d:a" % (
+            first, 9999 if stay else t + 4 - first)]
+        t += 8
+    place, seed, tick = 0, 42, 3
+    shot = "%s/%s.3do.rgb555" % (WORK, name)
+    line = "%d %d %d 16 16 %d 4 0 0" % (places().index(place), seed, frame,
+                                        tick)
+    code, text, said = opera(name, disc(name, line), presses + [
+        "--frames", "20000", "--until", "play: held", "--tail", "4",
+        "--last-shot", shot])
+    if code:
+        return "FAILED %s: oprun %d: %s %s" % (name, code, text, said[-300:])
+    did = [tuple(int(v) for v in m) for m in re.findall(
+        r"play: tool (\d+) (\d+) frame (\d+)", said)]
+    asked = "".join("R %d %d %d\n" % (f, k, a) for k, a, f in did)
+    events = [(int(e.split()[0][1:]), e.split(" ", 1)[1])
+              for e in inputcheck.mouse(asked)]
+    state, calls, d = original(name, place, seed, frame, events)
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
+    got = m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3))
+    if got != (state, calls, frame):
+        return "FAILED %s: state, calls, frame: 3DO %s, original %s" % (
+            name, got, (state, calls, frame))
+    # Every press must have arrived, where it was meant.
+    downs = [divmod(a, WORLD_Y) for k, a, _ in did if k == 6]
+    ups = [divmod(a, WORLD_Y) for k, a, _ in did if k == 8]
+    # P ended a second use of the bulldozer.
+    uses = [w[1:] if len(w) > 1 else ((95, 40),) for w in does
+            if len(w) > 1 or w[0] == "p"]
+    stays = bool(uses) and uses[-1][-1] == "stay"
+    if stays:
+        uses[-1] = uses[-1][:-1]
+    if downs != [w[0] for w in uses] or ups != [
+            w[-1] for w in uses[:len(uses) - stays]]:
+        return "FAILED %s: used at %s to %s" % (name, downs, ups)
+    # And built what it should have, but for what was bulldozed after.
+    for centre in {
+            "builds": [w[0] for w in uses[:6] + uses[13:]],
+            "builds-out": [(87, 40), (88, 48), (94, 48)],
+            "holds": [], "holds-out": []}[name]:
+        # Zones grow and stadiums play, so only that it is a zone's centre.
+        # The park is no zone.
+        if not raw(d, *centre) & 0x400 and centre != uses[5][0]:
+            return "FAILED %s: nothing built at %s" % (name, centre)
+    x, y, now, sx, sy, zoom, core, lit = (int(v) for v in re.search(
+        r"play: cursor (\d+) (\d+) tool (\d+), view (-?\d+) (-?\d+) "
+        r"zoom (\d), core's tool (\d+), lit (\d)", said).groups())
+    if [x, y] != at or now != ORDER[tool] or core != now or lit != stays:
+        return "FAILED %s: the cursor is at %d %d with tool %d" % (name, x, y,
+                                                                   now)
+    pc = picture(d, tick, sx, sy, "%s/%s.pc" % (WORK, name), True, zoom > 0,
+                 0, (x, y, now, lit))
+    png(shot)
+    data = open(shot, "rb").read()
+    wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2))
+    if wrong or len(data) != len(pc):
+        return "FAILED %s: %d pixels differ (%s/%s.*.png)" % (name, wrong,
+                                                              WORK, name)
+    return "%s, frame %d: %d tools by button, %d steps of a drag, state %s, " \
+        "calls %s, picture and cursor the same" % (
+            name, frame, len(uses), sum(k == 7 for k, _, _ in did), state,
+            calls)
+
+
+def restarted(_):
+    """A new city from a new city: the original takes the bulldozer in hand
+    again, so the cursor must have it too, back in the middle."""
+    presses, t = [], 900
+    # The road is three before the bulldozer. The menu starts at the first place.
+    for key in ("l", "l", "l", "right", "p", "left", "a"):
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 20
+    line = "%d 42 900 16 16 3 4 0 0" % places().index(0)
+    code, text, said = opera("restarted", disc("restarted", line), presses + [
+        "--frames", "20000", "--until", "play: held"])
+    took = [int(k) for k in re.findall(r"play: tool 5 (\d+)", said)]
+    end = re.search(r"play: cursor (\d+ \d+ tool \d+), .*(, core's tool \d+)",
+                    said)
+    loads = re.findall(r"play: request 1 (\d+)", said)
+    if code or took != [6, 8, 9] or loads != [str(places().index(0))] or \
+            not end or end.groups() != ("60 50 tool 7", ", core's tool 7"):
+        return "FAILED restarted: oprun %d, tools %s, places %s, cursor %s" % (
+            code, took, loads, end and end.groups())
+    return "restarted: a second new city starts with the bulldozer in hand"
+
+
+def lost(_):
+    """Hamburg, left alone until it is lost. Then L, R and A change nothing:
+    the cursor shows the tool that the city has, and isn't lit."""
+    presses, t = [], 2400
+    for key in ["p"] + ["right"] * places().index(3) + ["a"]:
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 20
+    t += 400
+    # Speed is below the city, and Super Fast two after Normal.
+    for key in ("p", "down", "right", "right", "p"):
+        presses += ["--press", "%d:4:%s" % (t, key)]
+        t += 20
+    shots = [WORK + "/lost-%s.rgb555" % n for n in ("before", "after", "moved")]
+    code, text, said = opera("lost", disc("lost", None), presses + [
+        "--frames", "60000", "--until", "play: lost", "--tail", "500",
+        "--shot", "+120:" + shots[0], "--press", "+130:4:r",
+        "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
+        "--shot", "+300:" + shots[1], "--press", "+320:4:left",
+        "--shot", "+400:" + shots[2]])
+    if code or "fatal" in said:
+        return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
+    for shot in shots:
+        png(shot)
+    before, after, moved = (open(p, "rb").read() for p in shots)
+
+    def differ(a, b):
+        # Not the third and fourth status lines, which are times.
+        return sum(a[2 * i:2 * i + 2] != b[2 * i:2 * i + 2]
+                   for i in range(320 * 240)
+                   if not (in_box(i, STATUS) and 36 <= i // 320 < 56))
+
+    if differ(before, after) or not differ(after, moved):
+        return "FAILED lost: %d pixels changed, and %d for a move" % (
+            differ(before, after), differ(after, moved))
+    return "lost: a lost game takes no tools, and its cursor still moves"
+
+
 def played(_):
     """The player's own disc: the menu, a scenario, a monster, the pace."""
     # Tokyo is the 11th place: Left 4 times from Deadwood.
-    # First the view: Left for 2 seconds moves it 480 pixels, 4 a blank.
+    # First the cursor: Left for 2 seconds. A step at once, the next after 14
+    # blanks, then one every 4, and from the 60th on every 2: 42 tiles.
     presses = ["--press", "2200:120:left", "--press", "2400:4:p"]
     t = 2430
     for _ in range(places()[::-1].index(5) + 1):
@@ -610,10 +855,12 @@ def played(_):
     want = [("1", str(places().index(5))), ("4", "0")]
     if asked != want or "fatal" in said:
         return "FAILED played: requests %s, want %s" % (asked, want)
-    view = re.search(r"play: view (\d+) (\d+)", said)
-    if not view or abs(int(view.group(1)) - (1600 - 480)) > 8:
-        return "FAILED played: Left moved the view to %s" % (
-            view and view.group(0))
+    stop = re.search(r"play: view (\d+) (\d+)\nplay: cursor (\d+) (\d+)", said)
+    x = stop and int(stop.group(3))
+    # The view keeps the cursor 56 pixels inside the screen.
+    if not stop or abs(x - (110 - 42)) > 1 or int(stop.group(1)) != x * 16 - 56:
+        return "FAILED played: Left moved the view and cursor to %s" % (
+            stop and stop.group(0))
     held = re.findall(r"play: city map (?:made|left) .*, frame (\d+)", said)
     if len(held) != 2 or held[0] != held[1] or held[0] == "0" or \
             "frames in us" not in said.split("play: city map left")[1]:
@@ -653,11 +900,12 @@ def buttons(_):
                 "p"):
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
-    # is held for exactly one picture. 16 pixels a blank with A, 4 without.
-    for keys in ("a,up", "a,up", "a,left", "up", "left", "down", "right"):
+    # is held for exactly one picture, and moves the cursor one tile. The
+    # view stays: the cursor isn't near its edge.
+    for keys in ("up", "up", "left", "up", "left", "down", "right"):
         press(keys)
-    # Out and back is the same place. So is the middle after a move: 16
-    # pixels there are 32 here, from where the edge of the map stopped it.
+    # Out puts the cursor in the middle, and back is the same place. After a
+    # move there, back is around the cursor too.
     for keys in ("c", "c", "c", "left", "c"):
         press(keys)
     t += 60
@@ -713,10 +961,15 @@ def buttons(_):
              re.findall(r"play: view (-?\d+) (-?\d+)", said)]
     zoomed = [bool(z) for z in re.findall(r"play: view \S+ \S+( zoomed)?",
                                           said)]
-    want = [(1600, 1136), (1600, 1072), (1536, 1072), (1536, 1056),
-            (1520, 1056), (1520, 1072), (1536, 1072),
-            (656, 476), (1536, 1072), (656, 476), (640, 476), (1440, 1072),
-            (656, 444), (1408, 1008), (624, 444), (320, 280)]
+    # The cursor went from 110, 82 to 109, 80, and then to 108, 80. The map's
+    # edge stops the zoomed-out view at 656.
+    want = [(1600, 1200)] * 7 + [
+        (656, 80 * 8 + 4 - 120), (1600, 1200), (656, 524), (656, 524),
+        (108 * 16 + 8 - 160, 80 * 16 + 8 - 120),
+        # From the city map: the cursor in the box's middle, 103, 76, and 98,
+        # 76 after the box moved 32 pixels to the left.
+        (656, 76 * 8 + 4 - 120), (98 * 16 + 8 - 160, 76 * 16 + 8 - 120),
+        (624, 492), (60 * 8 + 4 - 160, 50 * 8 + 4 - 120)]
     if views[:16] != want or \
             zoomed[:16] != [False] * 7 + [True, False, True, True, False,
                                           True, False, True, True]:
@@ -724,7 +977,7 @@ def buttons(_):
                                                          zoomed[:16], want)
     maps = [(int(x), int(y)) for x, y in
             re.findall(r"play: city map left for (-?\d+) (-?\d+)", said)]
-    want = [(1488, 1008), (1488, 1008), (624, 444)]
+    want = [(1488, 1104), (1488, 1104), (624, 492)]
     if maps != want:
         return "FAILED buttons: the city map went to %s, want %s" % (maps,
                                                                      want)
@@ -733,11 +986,11 @@ def buttons(_):
     if moved != opened or on == opened:
         return "FAILED buttons: the city map's box leaves a trail, or stays"
     # Everything twice each time, once for each screen. Then only for a move:
-    # the box's 1, 3 and 2 pictures, 1 and 1, and 1, and one more after each.
+    # the box's 1, 1 and 2 pictures, 1 and 1, and 1, and one more after each.
     draws = [(sum("everything" in d for d in ds), len(ds)) for ds in (
         re.findall(r"play: city map drawn in \d+ us(?:, everything)?", p)
         for p in said.split("play: city map made")[1:])]
-    if draws != [(2, 11), (2, 6), (2, 4)]:
+    if draws != [(2, 9), (2, 6), (2, 4)]:
         return "FAILED buttons: the city map was drawn %s times" % draws
     # The city is paused, so only the status lines differ.
     shown, hidden, again = (open(path % n, "rb").read()
@@ -770,7 +1023,7 @@ def buttons(_):
         return "FAILED buttons: B followed %s" % lines
     if len({line[1:3] for line in lines}) < 3:
         return "FAILED buttons: no followed sprite moved: %s" % lines
-    return "buttons: pause, speed, pictures a second, fast scrolling, C, " \
+    return "buttons: pause, speed, pictures a second, the cursor, C, " \
         "X, the city map, Tokyo loaded zoomed out, and B following types %d (zoomed out) " \
         "and %d, %d places" % (types[0], types[1], len(lines))
 
@@ -864,6 +1117,13 @@ def main():
     os.makedirs(WORK)
     failed = 0
     jobs = [(case, c) for c in CASES if not only or c[0] in only]
+    jobs += [(replayed, p) for p in inputcheck.scripts()
+             if not only or "replay" in only]
+    jobs += [(player, n) for n in SESSIONS if not only or n in only]
+    if not only or "restarted" in only:
+        jobs.append((restarted, None))
+    if not only or "lost" in only:
+        jobs.append((lost, None))
     if not only or "played" in only:
         jobs.append((played, None))
     if not only or "buttons" in only:
