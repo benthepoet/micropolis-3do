@@ -492,27 +492,40 @@ TOOL_ROWS = ((0, 1, 2, 3, 5, 13), (9, 8, 6, 7, 4, 10, 11),
              (12, 14, 15, 16, 17))
 
 
-def tools(s, o):
-    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
-    s.shade()
-    s.panel(6, 8, 308, 222)
-    y = 14
-    pick = 3
+def tool_places(o, pick):
+    """Each tool's (tool, x, y, icon), row by row."""
+    out, y = [], 14
     for row in TOOL_ROWS:
         imgs = [(t, smooth(o.icon(ICONS[t], t == pick))) for t in row]
         hgt = max(len(i) for _, i in imgs)
         gap = (SX1 - SX0 - sum(len(i[0]) for _, i in imgs)) // len(row)
         x = SX0 + gap // 2
         for t, i in imgs:
-            iy = y + (hgt - len(i)) // 2
-            s.image(x, iy, i)
-            if t == pick:
-                s.frame(x - 3, iy - 3, len(i[0]) + 6, len(i) + 6, YELLOW)
+            out.append((t, x, y + (hgt - len(i)) // 2, i))
             x += len(i[0]) + gap
         y += hgt + 8
+    return out
+
+
+def tools_over(s, o, pick, price):
+    """The tools, over a picture of the map."""
+    s.shade()
+    s.panel(6, 8, 308, 222)
+    places = tool_places(o, pick)
+    for _, x, y, i in places:
+        s.image(x, y, i)
+    # Last, because the icons of a row can touch.
+    for t, x, y, i in places:
+        if t == pick:
+            s.frame(x - 3, y - 3, len(i[0]) + 6, len(i) + 6, YELLOW)
     s.text(SX0, 196, o.tools[pick][0])
-    s.textr(SX1, 196, o.tools[pick][1], YELLOW)
+    s.textr(SX1, 196, price, YELLOW)
     keys(s, 212, (("A", "Take"), ("B", "Close")))
+
+
+def tools(s, o):
+    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
+    tools_over(s, o, 3, o.tools[3][1])
 
 
 MENU = ("Budget", "Evaluation", "Graph", "Maps", "Disasters", "Options",

@@ -39,6 +39,9 @@ void cu_buttons(Cursor *c, unsigned buttons, int blanks, CursorAsk ask);
 /* Takes a tool in hand. Returns 0 if it can't: during a drag, or if ask
  * can't. */
 int cu_take(Cursor *c, int tool, CursorAsk ask);
+/* The tool after this one (by 1) or before it (-1), as the tools' screen has
+ * them. */
+int cu_next(int tool, int by);
 /* Ends a drag, before anything else covers the map. Returns 0 if it couldn't:
  * try again. */
 int cu_release(Cursor *c, CursorAsk ask);

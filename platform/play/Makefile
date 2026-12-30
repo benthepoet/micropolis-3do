@@ -33,7 +33,7 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c bars.c hud.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c bars.c text.c hud.c toolview.c anim.c) \
         $(UP)/platform/input/cursor.c \
         $(addprefix $(HERE)/,main.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
@@ -66,14 +66,18 @@ $(GEN)/mapside.4bpp $(GEN)/mapside.plut $(GEN)/maptitle.1bpp &: $(UP)/tools/ui/m
 $(GEN)/hud.font: $(UP)/tools/ui/hudfont.py $(UP)/tools/ui/font.py
 	python3 $(UP)/tools/ui/hudfont.py $(GEN)
 
+# The tools' screen's icons.
+$(GEN)/tools.icons $(GEN)/tools.plut $(GEN)/toolart.h &: $(UP)/tools/ui/toolart.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/font.py
+	python3 $(UP)/tools/ui/toolart.py $(REF) $(GEN)
+
 # The state hash reads the generator's state by this name (platform/runner).
 $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
 # The SDK has no fprintf (host.c).
 $(OUT)/platform/runner/statehash.o: EXTRA := -Dfprintf=host_no_dump
 # The other discs with these have no overlays and no bars.
 $(OUT)/platform/video/mapview.o: EXTRA := -DMV_OVERLAYS -DMV_BARS
-$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o bars.o hud.o) $(OUT)/platform/play/main.o: EXTRA := -DMV_BARS
-$(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(HERE)/Makefile
+$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o bars.o text.o hud.o toolview.o) $(OUT)/platform/play/main.o: EXTRA := -DMV_BARS
+$(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(GEN)/toolart.h $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) $(EXTRA) -c $< -o $@
 
@@ -87,7 +91,7 @@ $(OUT)/norcroft_abi.o: $(SOFTFP)/norcroft_abi.c $(SOFTFP)/softfp.h
 	@mkdir -p $(@D)
 	armcc $(subst /wide/,/narrow/,$(CFLAGS)) -c $< -o $@
 
-ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp tiles2.lr16 mapside.4bpp mapside.plut maptitle.1bpp hud.font)
+ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp tiles2.lr16 mapside.4bpp mapside.plut maptitle.1bpp hud.font tools.icons tools.plut)
 $(ISO): $(OBJS) $(ART)
 	rm -rf $(DISC)
 	mkdir -p $(DISC)/m1 $(DISC)/ref/micropolis-activity/cities $(DISC)/ref/micropolis-activity/res

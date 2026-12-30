@@ -49,14 +49,14 @@ cu_release(Cursor *c, CursorAsk ask)
     return !c->building;
 }
 
-static void
-next_tool(Cursor *c, int by, CursorAsk ask)
+int
+cu_next(int tool, int by)
 {
     int i = 0;
 
-    while (order[i] != c->tool)
+    while (order[i] != tool)
         i++;
-    cu_take(c, order[(i + by + CU_TOOLS) % CU_TOOLS], ask);
+    return order[(i + by + CU_TOOLS) % CU_TOOLS];
 }
 
 static void
@@ -92,9 +92,9 @@ cu_buttons(Cursor *c, unsigned buttons, int blanks, CursorAsk ask)
         return;
     }
     if (pressed & CU_PREV)
-        next_tool(c, -1, ask);
+        cu_take(c, cu_next(c->tool, -1), ask);
     else if (pressed & CU_NEXT)
-        next_tool(c, 1, ask);
+        cu_take(c, cu_next(c->tool, 1), ask);
     if (pressed & CU_USE) {
         c->building = ask(LIVE_DOWN, LIVE_AT(c->x, c->y));
         /* Not taken: it is still to be pressed. */
