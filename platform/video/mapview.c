@@ -33,13 +33,15 @@
  * An overlay (overlay.h) hides tiles and tints others. A tinted tile is drawn
  * with a palette that is already mixed: mixing with the screen is too slow on
  * the FZ-1 (docs/INTERFACE.md). Only the game has them (MV_OVERLAYS), so the
- * other discs with this view stay as they were.
+ * other discs with this view stay as they were. The same goes for the HUD's bars
+ * (bars.h, MV_BARS), behind which the tiles have darker colours.
  */
 #include "mapview.h"
 #include "anim.h"
 #ifdef MV_OVERLAYS
 #include "overlay.h"
 #endif
+#include "bars.h"
 
 #include "blockfile.h"
 #include "graphics.h"
@@ -62,10 +64,18 @@
 #define TILE_PRE1 (PRE1_TLLSB_PDC0 | \
                    ((16 - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT))
 
+/* How far above the map the view can start: whole tiles. */
+#ifdef MV_BARS
+#define ABOVE 48
+#else
+#define ABOVE 16
+#endif
+
 static unsigned char *tiles;
 static u16 *plut;
 #ifdef MV_OVERLAYS
-static u32 mixed[OV_TINTS][8];       /* the palette, tinted. The first isn't */
+/* The palette, tinted, and the same behind a bar. The first isn't tinted. */
+static u32 mixed[2][OV_TINTS][8];
 static u32 solids[OV_SOLIDS][TILE_BYTES / 4];
 static Overlay *overlay;
 #endif
@@ -108,6 +118,9 @@ Err mv_init(const char **what)
 {
     s32 size;
     int i;
+#ifdef MV_OVERLAYS
+    int j;
+#endif
 
     *what = "m1/tiles.4bpp";
     tiles = (unsigned char *)LoadFile("m1/tiles.4bpp", &size, MEMTYPE_CEL);
@@ -120,7 +133,10 @@ Err mv_init(const char **what)
 #ifdef MV_OVERLAYS
     if (!ov_solid_tiles((u32 *)plut, solids[0], TILE_BYTES / 4))
         return -1;
-    ov_palettes((u32 *)plut, mixed);
+    ov_palettes((u32 *)plut, mixed[0]);
+    for (i = 0; i < OV_TINTS; i++)
+        for (j = 0; j < 8; j++)
+            mixed[1][i][j] = BARS_DARK(mixed[0][i][j]);
 #endif
     *what = "";
 
@@ -162,6 +178,73 @@ static void mv_black(Item bitmap, int x0, int y0, int x1, int y1)
     FillRect(bitmap, &gc, &rect);
 }
 
+#ifdef MV_BARS
+#define PIECE_PRE0(rows) (PRE0_BPP_4 | \
+                          (((rows) - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT))
+/* The second piece of each tile that a bar's edge crosses. */
+static CCB halves[2][COLS];
+
+/* Gives the tiles behind the bars their dark palettes. The first tile row is
+ * oy pixels above the screen. mv_draw has just set every tile's picture and
+ * place, and lay_over its palette if there is an overlay. The rest is put
+ * right here, for each row that a bar can touch, with the bars gone too.
+ * Returns the last cel of the map. */
+static CCB *behind_bars(int oy)
+{
+    static int set;                  /* the last picture had bars */
+    CCB *end = &cels[COLS * ROWS - 1];
+    int r, c;
+
+    if (!bars_top && !bars_bottom && !set)
+        return end;
+    set = bars_top || bars_bottom;
+    for (c = 0; c < 2 * COLS; c++) {
+        CCB *half = &halves[c / COLS][c % COLS];
+
+        if (half->ccb_SourcePtr == NULL)
+            *half = cels[0];
+        half->ccb_Flags = TILE_FLAGS | CCB_SKIP;
+        half->ccb_NextPtr = half + 1;    /* the last one's is set below */
+    }
+    for (r = 0; r < ROWS; r++) {
+        CCB *cel = &cels[r * COLS], *half = halves[r >= ROWS / 2];
+        int y = r * 16 - oy, dark, dark2 = 0, n = bars_cut(y, 16, &dark);
+
+        /* Rows 48 to 191 are never behind one. */
+        if (r >= 4 && r < ROWS - 3)
+            continue;
+        if (n < 16)
+            bars_cut(y + n, 16 - n, &dark2);
+        for (c = 0; c < COLS; c++, cel++, half++) {
+            u32 *light = (u32 *)plut, *darker = mixed[1][0];
+
+            if (cel->ccb_Flags & CCB_SKIP)
+                continue;
+            if (overlay != NULL) {
+                light = (u32 *)cel->ccb_PLUTPtr;
+                darker = light + OV_TINTS * 8;
+            }
+            cel->ccb_PLUTPtr = dark ? darker : light;
+            cel->ccb_PRE0 = PIECE_PRE0(n);
+            if (n == 16)
+                continue;
+            half->ccb_Flags = TILE_FLAGS;
+            half->ccb_SourcePtr = (CelData *)(
+                (unsigned char *)cel->ccb_SourcePtr + n * 8);
+            half->ccb_XPos = cel->ccb_XPos;
+            half->ccb_YPos = cel->ccb_YPos + (Coord)(n * 65536L);
+            half->ccb_PLUTPtr = dark2 ? darker : light;
+            half->ccb_PRE0 = PIECE_PRE0(16 - n);
+        }
+    }
+    if (!set)
+        return end;
+    end->ccb_Flags &= ~CCB_LAST;
+    end->ccb_NextPtr = halves[0];
+    return &halves[1][COLS - 1];
+}
+#endif
+
 #ifdef MV_OVERLAYS
 /* Puts the overlay on the cels of a picture whose first tile is (tx0, ty0).
  * It is a pass of its own because one more test in mv_draw's loop cost 1.2 ms
@@ -185,7 +268,7 @@ static void lay_over(const unsigned short *map, int tx0, int ty0)
 
             if ((unsigned)my >= MV_WORLD_Y)
                 continue;
-            cel->ccb_PLUTPtr = mixed[tints[my / 2]];
+            cel->ccb_PLUTPtr = mixed[0][tints[my / 2]];
             if (o->filters &&
                 (t = ov_tile(o, map[mx * MV_WORLD_Y + my])) >= 0)
                 cel->ccb_SourcePtr = (CelData *)(
@@ -198,11 +281,11 @@ static void lay_over(const unsigned short *map, int tx0, int ty0)
 
 void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
 {
-    /* sx and sy are at least -16, so these divide non-negative values. */
+    /* sx is at least -16, and sy -ABOVE, so these divide non-negative values. */
     int tx0 = (sx + 16) / 16 - 1;
-    int ty0 = (sy + 16) / 16 - 1;
+    int ty0 = (sy + ABOVE) / 16 - ABOVE / 16;
     int ox = (sx + 16) % 16;
-    int oy = (sy + 16) % 16;
+    int oy = (sy + ABOVE) % 16;
     const Anim *a = anim_now;
     int frame = anim_frame;
     /* No map value has these bits alone, so nothing matches it. */
@@ -213,7 +296,8 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     int r, c, mx, my, at;
 
     /* Past the map's edge no cel is drawn, so clear the strip there
-       first: at most MV_MARGIN pixels on each side. Clearing the whole
+       first: at most MV_MARGIN pixels on each side,
+       or a little more at the top and bottom under the HUD's bars. Clearing the whole
        screen every frame cost enough to slow scrolling at the edges on
        the FZ-1 (owner, PR #13). Each strip reaches one pixel further in
        than it needs to, whichever way FillRect counts its right and
@@ -260,7 +344,11 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
     if (overlay != NULL)
         lay_over(map, tx0, ty0);
 #endif
+#ifdef MV_BARS
+    cel = behind_bars(oy);
+#else
     cel = &cels[COLS * ROWS - 1];
+#endif
     if (follow != NULL) {
         cel->ccb_Flags &= ~CCB_LAST;
         cel->ccb_NextPtr = follow;
@@ -268,5 +356,12 @@ void mv_draw(Item bitmap, const unsigned short *map, int sx, int sy)
         cel->ccb_Flags |= CCB_LAST;
         cel->ccb_NextPtr = NULL;
     }
+#ifdef MV_BARS
+    if (sx < 0 || sy < 0 || sx > MV_WORLD_X * 16 - MV_SCREEN_W ||
+        sy > MV_WORLD_Y * 16 - MV_SCREEN_H) {
+        DrawCels(bitmap, bars_back(&cels[0]));
+        return;
+    }
+#endif
     DrawCels(bitmap, &cels[0]);
 }

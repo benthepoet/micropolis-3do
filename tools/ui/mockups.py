@@ -324,19 +324,22 @@ def valves(s, city, x, y):
         s.fill(x + i * 20 + 9, y + 9, 6, 1, WHITE)
 
 
-def hud(s, city, left, right="", colour=WHITE, glass=2):
-    """glass: how much of the map shows through the bars, in eighths.
+def hud(s, city, left, right="", colour=WHITE, glass=2, name="Kamakura",
+        middle=""):
+    """middle: in the bottom bar too, such as "Paused" (not in the pictures).
+    glass: how much of the map shows through the bars, in eighths.
     The owner chose 2, a quarter; 0 is for spike/hudblend."""
     s.glass(0, 0, W, 34, PANEL, glass)
     s.fill(0, 34, W, 2, EDGE)
     s.text(SX0, 12, "%s %d" % (MONTHS[city.month], city.year))
     s.text(SX0, 23, "Funds: " + dollars(city.funds), YELLOW)
-    s.text(150, 12, "Kamakura")
+    s.text(150, 12, name)
     s.text(150, 23, "Tax Rate: %d%%" % city.tax, GREY)
     valves(s, city, 240, 13)
     s.fill(0, 208, W, 2, EDGE)
     s.glass(0, 210, W, 30, PANEL, glass)
     s.text(SX0, 214, left, colour)
+    s.textc(CX, 214, middle, YELLOW)
     if right:
         s.textr(SX1, 214, right, YELLOW)
 

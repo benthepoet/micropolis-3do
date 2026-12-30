@@ -50,6 +50,8 @@ typedef struct Rect {
 #define CCB_LAST 2
 
 #define PRE0_BPP_4 3
+#define PRE0_BPP_16 6
+#define PRE0_LINEAR 16
 #define PRE0_VCNT_SHIFT 6
 #define PRE0_VCNT_PREFETCH 1
 #define PRE1_TLLSB_PDC0 0x1000

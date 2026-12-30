@@ -103,6 +103,15 @@ Agreed by the owner on 2026-12-12.
 The simulation holds while the menu or any other screen covers the map
 (owner, 2026-12-12; `docs/STUB_SPEC.md`, section 2).
 
+**What the pictures don't show about the HUD** (added when it was built, in M5,
+for the owner to see):
+
+- "Paused" is in the middle of the bottom bar.
+- Loading, a file that can't be read, and a lost scenario are red text in place
+  of the tool. Like messages, they show with the HUD hidden too.
+- With the HUD, the map scrolls 20 pixels further at the top and 16 at the
+  bottom. Otherwise its first and last rows would always be behind the bars.
+
 ## Cost of the see-through HUD
 
 `spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under
@@ -133,7 +142,9 @@ the bars use a copy with each colour already mixed (a quarter of it plus
 the panel colour). A row of tiles that crosses a bar's edge is drawn in
 two parts. The text and lines are one packed cel a bar that holds
 nothing else, so the engine skips the background. That cel must be
-packed again when a figure changes, which these times don't include.
+packed again when a figure changes, which these times don't include. The game's
+HUD has a small cel for each text instead, which needs no packing
+(`platform/video/hud.c`). `platform/play/README.md` has its times.
 
 The check compares both darkened versions with the mixed one at seven
 places, including past two corners of the map. They are equal except

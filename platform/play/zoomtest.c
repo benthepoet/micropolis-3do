@@ -4,7 +4,8 @@
  * change, scroll, animate and blink, and every pixel of every picture must be
  * the one that looking up each tile afresh gives. The overlay changes too,
  * and so do the simulation's arrays under it: its tiles and palettes are what
- * overlay.c says, which playcheck.py checks against the original.
+ * overlay.c says, which playcheck.py checks against the original. The HUD's
+ * bars come and go: behind one, everything is darker.
  *
  * The drawing calls are stand-ins (pcstub/). Tiles are random patterns, so a
  * wrong tile shows. zoomview.c reads the map two tiles to a word, the first
@@ -15,6 +16,7 @@
 #include "../video/zoomview.h"
 #include "../video/anim.h"
 #include "../video/overlay.h"
+#include "../video/bars.h"
 #include "../../core/animtab.h"
 
 #define PICTURES 6000
@@ -108,6 +110,15 @@ DrawCels(Item bitmap, CCB *c)
         const u32 *row = (const u32 *)c->ccb_SourcePtr;
         int x, y;
 
+        if ((c->ccb_PRE0 & 7) == PRE0_BPP_16) {   /* one pixel, stretched */
+            for (y = 0; y < c->ccb_VDY >> 16; y++)
+                for (x = 0; x < c->ccb_HDX >> 20; x++)
+                    plot(c->ccb_XPos / 65536 + x, c->ccb_YPos / 65536 + y,
+                         (int)(row[0] >> 16));
+            if (c->ccb_Flags & CCB_LAST)
+                return;
+            continue;
+        }
         if (c->ccb_Flags & CCB_LDPLUT)
             colours = (const u32 *)c->ccb_PLUTPtr;
         if (++n > most_cels)
@@ -217,6 +228,17 @@ value(void)
     return pick(3) ? near[pick(8)] - pick(2) : pick(256);
 }
 
+/* mockups.py's glass, a channel at a time: a quarter of it, and the rest the
+ * panel's 3, 4, 7. */
+static int
+behind(int c)
+{
+    c = c == BLACK ? 0 : c;
+    return ((c >> 10) * 2 / 8 + 3 * 6 / 8) << 10 |
+           ((c >> 5 & 31) * 2 / 8 + 4 * 6 / 8) << 5 |
+           ((c & 31) * 2 / 8 + 7 * 6 / 8);
+}
+
 int
 main(void)
 {
@@ -265,7 +287,13 @@ main(void)
             break;
         }
         sx = sx < ZV_MIN_SX ? ZV_MIN_SX : sx > ZV_MAX_SX ? ZV_MAX_SX : sx;
-        sy = sy < ZV_MIN_SY ? ZV_MIN_SY : sy > ZV_MAX_SY ? ZV_MAX_SY : sy;
+        if (pick(10) == 0) {
+            bars_top = pick(2);
+            bars_bottom = pick(2);
+        }
+        /* As main.c's, whether there are bars or not: 20 and 16 further. */
+        sy = sy < ZV_MIN_SY - 20 ? ZV_MIN_SY - 20 :
+             sy > ZV_MAX_SY + 16 ? ZV_MAX_SY + 16 : sy;
         if (pick(40) == 0)
             ov_set(&overlay, pick(OV_COUNT), &data);
         for (i = pick(30); i > 0; i--)
@@ -280,13 +308,23 @@ main(void)
                 overlay.kind == OV_ALL ? NULL : &overlay, NULL, sx, sy);
         for (y = 0; y < MV_SCREEN_H; y++)
             for (x = 0; x < MV_SCREEN_W; x++)
-                if (screen[y][x] != expected(sx + x, sy + y, frame, bolts)) {
+            {
+                int want = expected(sx + x, sy + y, frame, bolts);
+
+                /* The bars' lines cover these, so either will do. */
+                if ((bars_top && (y == 34 || y == 35)) ||
+                    (bars_bottom && (y == 208 || y == 209)))
+                    continue;
+                if ((bars_top && y < 34) || (bars_bottom && y >= 210))
+                    want = behind(want);
+                if (screen[y][x] != want) {
                     printf("zoomtest: picture %d, view %d %d, frame %d, bolts "
-                           "%d, overlay %d: pixel %d %d is %d, not %d\n", n, sx,
-                           sy, frame, bolts, overlay.kind, x, y, screen[y][x],
-                           expected(sx + x, sy + y, frame, bolts));
+                           "%d, overlay %d, bars %d %d: pixel %d %d is %d, not "
+                           "%d\n", n, sx, sy, frame, bolts, overlay.kind,
+                           bars_top, bars_bottom, x, y, screen[y][x], want);
                     return 1;
                 }
+            }
     }
     printf("zoomtest: %d pictures the same, of up to %d cels\n", PICTURES,
            most_cels);

@@ -16,9 +16,13 @@
  * The zoomed-out view has its own pictures, half the size
  * (tools/m1/small.py), in the same order, so each starts at a quarter of
  * the place. A sprite at an odd pixel goes up or left by half of one.
+ *
+ * What is behind one of the HUD's bars has a darker palette, and a sprite that
+ * a bar's edge crosses is two cels (bars.h). Only the game has bars (MV_BARS).
  */
 #include "spriteview.h"
 #include "sprites.h"
+#include "bars.h"
 
 #include "blockfile.h"
 #include "mem.h"
@@ -29,7 +33,8 @@
 
 static unsigned char *pictures, *small;
 static u16 *plut;
-static CCB cels[SV_MAX];
+static u32 dark_plut[8];
+static CCB cels[2 * SV_MAX];
 
 Err sv_init(const char **what)
 {
@@ -46,7 +51,10 @@ Err sv_init(const char **what)
     if (plut == NULL || size != 32)
         return -1;
     *what = "";
-    for (i = 0; i < SV_MAX; i++) {
+    for (i = 0; i < 8; i++)
+        dark_plut[i] = BARS_DARK(((u32 *)plut)[i]);
+    dark_plut[0] &= 0xFFFF;          /* the first is see-through */
+    for (i = 0; i < 2 * SV_MAX; i++) {
         CCB *c = &cels[i];
 
         c->ccb_Flags = SV_FLAGS;
@@ -86,11 +94,12 @@ static int half(int v)
 static CCB *make_cels(const SvSprite *list, int n, int sx, int sy, int zoom)
 {
     CCB *first = NULL, *last = NULL;
-    int i, used = 0;
+    int i, used = 0, had = -1;       /* had: the last cel's palette */
 
-    for (i = 0; i < n && used < SV_MAX; i++) {
+    for (i = 0; i < n && used < 2 * SV_MAX - 1; i++) {
         const SvSprite *s = &list[i];
-        int size, x, y;
+        const unsigned char *from;
+        int size, x, y, at, rows, dark;
         CCB *c;
 
         if (s->type < 1 || s->type > 8 || s->frame < 1 ||
@@ -101,26 +110,33 @@ static CCB *make_cels(const SvSprite *list, int n, int sx, int sy, int zoom)
         y = (zoom ? half(s->y) : s->y) - sy;
         if (x <= -size || y <= -size || x >= 320 || y >= 240)
             continue;
-        c = &cels[used++];
-        c->ccb_Flags = SV_FLAGS | (first == NULL ? CCB_LDPLUT : 0);
-        c->ccb_SourcePtr = (CelData *)(zoom ?
-            small + sprite_start[s->type][s->frame] / 4 :
-            pictures + sprite_start[s->type][s->frame]);
-        c->ccb_XPos = (Coord)(x * 65536L);
-        c->ccb_YPos = (Coord)(y * 65536L);
-        c->ccb_PRE0 = PRE0_BPP_4 |
-                      ((size - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
-        c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
-                      ((size / 8 - PRE1_WOFFSET_PREFETCH) <<
-                       PRE1_WOFFSET8_SHIFT) |
-                      ((size - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
-        c->ccb_Width = size;
-        c->ccb_Height = size;
-        if (last != NULL)
-            last->ccb_NextPtr = c;
-        else
-            first = c;
-        last = c;
+        from = zoom ? small + sprite_start[s->type][s->frame] / 4 :
+               pictures + sprite_start[s->type][s->frame];
+        /* At most two pieces: the bars are further apart than a sprite. */
+        for (at = 0; at < size; at += rows) {
+            rows = bars_cut(y + at, size - at, &dark);
+            c = &cels[used++];
+            c->ccb_Flags = SV_FLAGS | (dark != had ? CCB_LDPLUT : 0);
+            had = dark;
+            c->ccb_PLUTPtr = dark ? (void *)dark_plut : (void *)plut;
+            c->ccb_SourcePtr = (CelData *)(from + at * size / 2);
+            c->ccb_XPos = (Coord)(x * 65536L);
+            c->ccb_YPos = (Coord)((y + at) * 65536L);
+            c->ccb_PRE0 = PRE0_BPP_4 |
+                          ((rows - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
+            c->ccb_PRE1 = PRE1_TLLSB_PDC0 |
+                          ((size / 8 - PRE1_WOFFSET_PREFETCH) <<
+                           PRE1_WOFFSET8_SHIFT) |
+                          ((size - PRE1_TLHPCNT_PREFETCH) <<
+                           PRE1_TLHPCNT_SHIFT);
+            c->ccb_Width = size;
+            c->ccb_Height = rows;
+            if (last != NULL)
+                last->ccb_NextPtr = c;
+            else
+                first = c;
+            last = c;
+        }
     }
     if (last != NULL) {
         last->ccb_NextPtr = NULL;
