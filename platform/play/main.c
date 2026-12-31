@@ -443,6 +443,12 @@ static void menu_keys(u32 pressed, const LiveShown *now)
     case M_FOLLOW:
         menu.follow = next_type(now, menu.follow, by);
         if ((pressed & ControlA) && menu.follow != 0) {
+            int i;
+            unsigned have = 0;
+
+            for (i = 0; i < now->nsprites; i++)
+                have |= 1U << now->sprites[i].type;
+            kprintf("play: kinds %u\n", have);
             following = menu.follow;
             kprintf("play: follow %d\n", following);
             menu_open = 0;

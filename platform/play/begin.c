@@ -295,5 +295,6 @@ int bg_serve(void)
 
 void bg_used(void)
 {
+    host_drop();                     /* another row's, before a new city */
     want_map = have_map = -1;
 }

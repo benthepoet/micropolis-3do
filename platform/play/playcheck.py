@@ -1293,6 +1293,15 @@ def follows(_):
     if ends != ["moved by the map", "moved or built", "gone"] or \
             len(parts) != 7:
         return "FAILED follows: %s, kinds %s" % (ends, parts[1::2])
+    # Left goes to the kind before it, of those there are.
+    have = int(re.findall(r"play: kinds (\d+)", said)[2])
+    kinds = [k for k in range(1, 9) if have >> k & 1]
+    was = int(parts[3])
+    was = was if was in kinds else min(
+        kinds, key=lambda k: (k - was) % 8)      # the menu opens at the next
+    if int(parts[5]) != kinds[kinds.index(was) - 1]:
+        return "FAILED follows: Left from %d to %s, of %s" % (was, parts[5],
+                                                              kinds)
     for kind, part in zip(parts[1::2], parts[2::2]):
         before, after = part.split("play: follow ends")
         if "following type %s" % kind not in before or "following" in after:

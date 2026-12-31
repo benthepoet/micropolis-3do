@@ -357,9 +357,11 @@ int main(void)
                     live_file(place, path);
                     if (strcmp(kept, path) != 0)
                         bad("the game's file isn't the one on the screen");
+                    kept[0] = '\0';  /* the core has opened it */
                 }
-                kept[0] = '\0';      /* the core has opened it */
                 bg_used();
+                if (kept[0] != '\0')
+                    bad("a city's file stays in memory");
                 started++;
             } else
                 refused++;
