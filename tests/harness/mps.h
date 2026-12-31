@@ -45,6 +45,9 @@
 #define MPS_EV_DISASTER 14   /* a = MPS_DIS_* */
 
 #define MPS_EV_BUDGET   15   /* a = MPS_BUD_* */
+/* Another game. a = MPS_START_*; b = scenario 1-8, game level 1-3, or
+   which of the script's cities[]. */
+#define MPS_EV_START    16
 
 /* Budget window sliders (event `fund`) and answers (event `budget`). */
 #define MPS_FUND_ROAD      0
@@ -67,6 +70,7 @@
 
 #define MPS_NAME_MAX 24
 #define MPS_CITY_MAX 64
+#define MPS_CITIES 4         /* different cities that events may start */
 #define MPS_ERR_MAX  120
 
 typedef struct MpsEvent {
@@ -89,6 +93,8 @@ typedef struct MpsScript {
   int opt[MPS_NOPTS];
   int answer;               /* MPS_BUD_NONE, _CONTINUE or _CANCEL */
   int answer_line;          /* its source line */
+  char cities[MPS_CITIES][MPS_CITY_MAX + 1];  /* for MPS_EV_START */
+  int ncities;
   MpsEvent *ev;             /* nev events, frame order */
   long nev;
   char err[MPS_ERR_MAX + 1];  /* set when mps_parse fails */

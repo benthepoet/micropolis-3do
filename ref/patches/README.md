@@ -193,7 +193,9 @@ writes its result file to stdout. The parser, chain and SHA-256 are in
     `EditorToolDrag`, `EditorToolUp` with `EditorTool`, `StartChalk` and
     `StopChalk`;
   - `SetTaxRate`, `SetSpeedTime`, `TogglePause` with `MakeRunningSound`,
-    and `UIMakeMonster`.
+    and `UIMakeMonster`;
+  - `UIStartScenario`, `DoLoadCity` and `UIPlayNewCity`, for another game.
+    `HeadlessStart` empties the map history first (`InitHistory`).
   
   Three `Headless*` procedures stand for menu entries: a Tk checkbutton
   or radiobutton sets its variable, then runs its command.
@@ -221,8 +223,8 @@ what happens in each:
 - **The budget dialog** (`UIShowBudgetAndWait`). A script answers it with
   `budget` events or the header's `answer budget` line. Runs without a
   script (`-s`, `-l`, `-g`) have no answer.
-- **Losing a scenario** (`UILoseGame`). There is no answer, and any later
-  event is a script error.
+- **Losing a scenario** (`UILoseGame`). There is no answer. Only a `start`
+  event, another game, may follow; any other is a script error.
 
 With no answer the driver stops: `stopped no-pending-events` in a result
 file, `# stopped: no pending events` without a script.

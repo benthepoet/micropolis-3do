@@ -131,8 +131,8 @@ and `platform/video/`.
 - **A city's file is read whole and checked first.** If that fails, the
   HUD says so and the running city goes on.
 - **A second city** starts from where the last one left off, as in the
-  original (`platform/preview/README.md`, "Switching cities"). No comparison
-  covers that yet (`docs/STUB_SPEC.md`, section 5).
+  original (`platform/preview/README.md`, "Switching cities"). The scripts in
+  `tests/scripts/m6` compare that (`docs/STUB_SPEC.md`, section 5).
 
 ## The check
 
@@ -158,9 +158,10 @@ logs what reached the city and at which frame, and the original does the same
 with its mouse. The state, the calls and the picture with its cursor must be
 the original's.
 
-No comparison covers a new city begun from another game: a script can't start a
-second one yet (`docs/STUB_SPEC.md`, section 5; owed before M6). The check sees
-only that the cursor and the core both have the bulldozer again.
+A new city begun from another game is compared only by `platform/runner`, with
+the scripts in `tests/scripts/m6`. The controller can't ask for all their games
+yet, so `inputcheck.py` leaves them out. The check here sees only that the cursor
+and the core both have the bulldozer again.
 
 **The rest:**
 

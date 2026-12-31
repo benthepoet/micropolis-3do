@@ -34,7 +34,7 @@ SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | grep -v '^te
 # minutes.
 TIER3 := smoke-city smoke-scenario smoke-tools tools-small tools-airport tools-big \
          tools-chalk tools-drags tools-edges tools-overlap budget-menu \
-         city-missing level-3 disasters-yokohama lost
+         city-missing level-3 disasters-yokohama lost games-timers
 
 # A disc of other scripts (SCRIPTS=...) may lack some; the usual one may not.
 TIER3_MISSING := $(if $(filter command line,$(origin SCRIPTS)),true,{ echo "TIER3: no script $$s" >&2; exit 1; })
@@ -117,6 +117,7 @@ $(OUT)/disc.stamp: $(OUT)/scripts.txt $(HERE)/Makefile $(PATCHES)/headless.tcl $
 	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  d=$(DISC)/scripts/$${s#tests/scripts/}; mkdir -p $$(dirname $$d); cp $$s $$d; done
 	cd $(DISC) && find scripts -name '*.mps' | LC_ALL=C sort > scripts/LIST
+	@n=$$(wc -l < $(DISC)/scripts/LIST); [ $$n -le 32 ] || { echo "$$n scripts: tm_launch.c's MAX_SCRIPTS is 32" >&2; exit 1; }
 	cd $(DISC) && for s in $(TIER3); do grep "/$$s.mps" scripts/LIST || $(TIER3_MISSING); done > scripts/TIER3
 	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  $(REFSIM) -H ref/micropolis-activity -T ref/patches/headless/headless.tcl \

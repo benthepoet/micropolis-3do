@@ -18,6 +18,7 @@
 #include "statehash.h"
 
 static MpsScript script;
+static const char *sim_home;         /* -H, for the cities */
 static long next_event;
 static unsigned long chain;
 static long last_written = -1;
@@ -90,7 +91,7 @@ check_dialogs(const MpsEvent *e)
     int allowed = needs_open || e->kind == MPS_EV_TAX ||
                   (e->kind == MPS_EV_OPTION && e->a == MPS_OPT_AUTOBUDGET);
 
-    if (game_lost)
+    if (game_lost && e->kind != MPS_EV_START)
         return script_error(e, "event after losing");
     if (needs_open && !budget_open)
         return script_error(e, "the budget is not open");
@@ -111,6 +112,26 @@ set_option(int option, int on)
     case MPS_OPT_ANIMATION: SetDoAnimation(on); break;
     case MPS_OPT_MESSAGES: SetDoMessages(on); break;
     case MPS_OPT_NOTICES: SetDoNotices(on); break;
+    }
+}
+
+/* Another game after the first (STUB_SPEC, section 5). LoadCity writes into
+ * its path. */
+static void
+start_game(int start, int n)
+{
+    char *path;
+
+    if (start == MPS_START_SCENARIO)
+        GameLoadScenario(n);
+    else if (start == MPS_START_GENERATE)
+        GameNewCity(n - 1);
+    else {
+        path = (char *)MemAlloc((int)(strlen(sim_home) +
+                                      strlen(script.cities[n]) + 9));
+        sprintf(path, "%s/cities/%s", sim_home, script.cities[n]);
+        GameLoadCity(path);
+        MemFree(path);
     }
 }
 
@@ -198,6 +219,9 @@ run_event(const MpsEvent *e)
         case MPS_DIS_MONSTER: GameMonster(); break;
         default: return script_error(e, "unknown disaster");
         }
+        break;
+    case MPS_EV_START:
+        start_game(a, b);
         break;
     default:
         return script_error(e, "unknown event");
@@ -429,6 +453,7 @@ main(int argc, char **argv)
         usage();
     ResourceDir = (char *)MemAlloc((int)strlen(home) + 6);
     sprintf(ResourceDir, "%s/res/", home);
+    sim_home = home;
     load_script(path, home, sha);
 
     StartGame();

@@ -70,22 +70,27 @@ build_tag() {
   container/run.sh make -s -C "$W/src/ref/build" CC=gcc OPT=-O0 >/dev/null
 }
 
-# run <refsim tree root> <out dir>: one result file per script, in
+# run <refsim tree root> <out dir> <all|settled>: one result file per
+# script, or per script that isn't pending (the tag's reference may not know
+# what a new script uses), in
 # out/<group>/<name>.result, from that tree's refsim, upstream copy and
 # headless.tcl. refsim runs from the tree's root with -H spelled
 # ref/micropolis-activity, as crosscheck.sh runs it: UIStartMicropolis
 # is called with that path, and the call log hashes it.
 run() {
   t=$1 out=$2
+  : > "$W/skip"
+  [ "$3" = all ] || pending | sed 's#.*#/work/tests/scripts/&.mps#' > "$W/skip"
   rm -rf "$out"
   mkdir -p "$out"
   (cd tests/scripts && find . -type d) | (cd "$out" && xargs mkdir -p)
   # As many at once as there are processors. Each writes its own file.
   container/run.sh sh -c 'cd "$1" && find /work/tests/scripts -name "*.mps" |
+    { LC_ALL=C grep -Fxv -f "/work/$3" || true; } |
     xargs -P "$(nproc)" -I{} sh -c '\''r=${2#/work/tests/scripts/}
       build/ref-gcc-O0/refsim -H ref/micropolis-activity \
         -T ref/patches/headless/headless.tcl -r "$2" \
-        > "/work/$1/${r%.mps}.result"'\'' one "$2" {}' run "$t" "$out"
+        > "/work/$1/${r%.mps}.result"'\'' one "$2" {}' run "$t" "$out" "$W/skip"
 }
 
 field() { sed -n "s/^$1 //p" "$G/REFERENCE"; }
@@ -111,7 +116,7 @@ verify)
   [ "$(git rev-parse "$tag^{commit}")" = "$(field commit)" ] ||
     die "tag $tag no longer points at $(field commit)"
   build_tag "$tag" verify
-  run "$W/src" "$W/tag"
+  run "$W/src" "$W/tag" settled
   for n in $(pending); do
     [ -f "tests/scripts/$n.mps" ] || die "$P names $n, which is not a script"
   done
@@ -138,7 +143,7 @@ verify)
   # Today's reference: a difference is expected after a reference PR that
   # changes behaviour, until the goldens are regenerated from a new tag.
   container/run.sh make -s -C ref/build CC=gcc OPT=-O0 >/dev/null
-  run . "$W/head"
+  run . "$W/head" settled
   for f in $(cat "$W/want"); do
     cmp -s "$W/tag/$f" "$W/head/$f" ||
       warn "${f#./}: today's reference differs from $tag; regenerate from a new tag after merge"
@@ -155,7 +160,7 @@ generate)
   git merge-base --is-ancestor "$tag" HEAD || die "$tag is not on this branch"
   check_names
   build_tag "$tag" generate
-  run "$W/src" "$W/tag"
+  run "$W/src" "$W/tag" all
   find "$G" -name '*.result' -delete 2>/dev/null || true
   (cd "$W/tag" && find . -name '*.result') | while read -r f; do
     mkdir -p "$G/$(dirname "$f")"

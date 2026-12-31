@@ -224,7 +224,7 @@ The parser rejects it.
 Speed 0 and `pause` stop the frame timer (TIMEBASE section 2), so the
 frame count stops too. Events at the paused frame still run in file
 order, so a `resume` at the same frame restarts it. A script that pauses
-and lists any later event without a `resume` first is an error.
+and lists any later event without a `resume` or a `start` first is an error.
 
 `resume` does not restore the speed in force before `pause`:
 `TogglePause` (`micropolis.tcl:4957-4968`) always resumes at speed 3. A
@@ -236,6 +236,33 @@ not `play` it always pauses. The headless reference has to set `State` as
 `pause` while already paused, or a `resume` while running, is a script
 error. `TogglePause` ends with `MakeRunningSound`, which only plays a
 sound. The mirror keeps the call, as it keeps every UI call.
+
+### Another game
+
+| Event | UI procedure |
+| --- | --- |
+| `start scenario <1-8>` | `UIStartScenario`, as the scenario picker runs it |
+| `start city <file>` | `DoLoadCity`, the menu's Load. The file is one of `cities/`, as in the header. |
+| `start generate <level 1-3>` | `UIPlayNewCity`, at that game level |
+
+The words are the header's. The new game starts on whatever state the last
+one left (`docs/STUB_SPEC.md`, section 5): its options, priority, timers
+and random numbers. The header's settings and seed are not applied again,
+but the header's standing budget answer goes on working.
+
+- `start` is the only event that may follow a lost scenario.
+- A game that starts also ends a pause, because every new game runs at speed 3.
+- While the budget is open it is a script error.
+- A new game puts the editor in the middle of the map, with the bulldozer,
+  as at the first start.
+- A script may name at most four different cities in its `start` events.
+- A city file that is missing clears the map and starts nothing, as in the
+  original. The old game goes on if it was running. If it was paused or lost it
+  stays paused, but after a loss other events are then allowed again. The game
+  on the 3DO checks the file first.
+- `UIPickScenarioMode`, the original's way to its picker, is not run, except
+  that the map history is emptied, so that the same game can be asked for
+  twice. `ref/patches/headless/headless.tcl` lists what is left out.
 
 ### Saves
 
@@ -302,6 +329,7 @@ The groups:
 | --- | --- |
 | `m0c` | The first three, which test the runners |
 | `m2` | Short scripts, each for one part of the interface: tools, disasters, options, speeds, the budget, winning, losing |
+| `m6` | One game after another: every kind of start, with the last game's timers still waiting, and after losing and winning |
 | `long` | The plan's test set: every scenario, every bundled city and 20 generated maps, for 50 years. On the 3DO they run weekly and at milestones (`.github/workflows/long.yml`), not on every PR |
 
 `checksum-format` changes whenever the hashed state, its order or the hash
@@ -313,11 +341,11 @@ changes (`tests/golden/CHANGELOG.md`).
 A run stops early, and writes `E ... stopped <why>`, when:
 
 - the simulation waits on UI that the script has no answer for (the
-  budget, or a lost scenario, which never has one), or is paused with no
-  events left: `stopped no-pending-events`;
+  budget, or a lost scenario, which only another game can follow), or is
+  paused with no events left: `stopped no-pending-events`;
 - an event is invalid at the point it runs (a tool outside the view, an
   event after a pause with no `resume`, a budget event with no budget
-  open, anything after losing): `stopped script-error line N: why`;
+  open, anything but another game after losing): `stopped script-error line N: why`;
 - the 3DO build catches an assert or a crash. It also shows the script,
   frame and failing check on screen (PORT_PLAN, "Crash display").
 
@@ -334,5 +362,4 @@ stopped at the same frame for the same reason.
   run uses `-H ref/micropolis-activity` from the root of its tree
   (`crosscheck.sh`, `tests/harness/golden.sh`).
 
-Still open: an event that starts a second game (before M6), and `save` and
-`load` (M8).
+Still open: `save` and `load` (M8).
