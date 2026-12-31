@@ -224,7 +224,7 @@ The parser rejects it.
 Speed 0 and `pause` stop the frame timer (TIMEBASE section 2), so the
 frame count stops too. Events at the paused frame still run in file
 order, so a `resume` at the same frame restarts it. A script that pauses
-and lists any later event without a `resume` first is an error.
+and lists any later event without a `resume` or a `start` first is an error.
 
 `resume` does not restore the speed in force before `pause`:
 `TogglePause` (`micropolis.tcl:4957-4968`) always resumes at speed 3. A
