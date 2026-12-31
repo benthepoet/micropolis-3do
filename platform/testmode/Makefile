@@ -117,6 +117,7 @@ $(OUT)/disc.stamp: $(OUT)/scripts.txt $(HERE)/Makefile $(PATCHES)/headless.tcl $
 	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  d=$(DISC)/scripts/$${s#tests/scripts/}; mkdir -p $$(dirname $$d); cp $$s $$d; done
 	cd $(DISC) && find scripts -name '*.mps' | LC_ALL=C sort > scripts/LIST
+	@n=$$(wc -l < $(DISC)/scripts/LIST); [ $$n -le 32 ] || { echo "$$n scripts: tm_launch.c's MAX_SCRIPTS is 32" >&2; exit 1; }
 	cd $(DISC) && for s in $(TIER3); do grep "/$$s.mps" scripts/LIST || $(TIER3_MISSING); done > scripts/TIER3
 	cd $(ROOT) && for s in $(SCRIPTS); do \
 	  $(REFSIM) -H ref/micropolis-activity -T ref/patches/headless/headless.tcl \

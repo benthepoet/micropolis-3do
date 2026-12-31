@@ -251,13 +251,15 @@ and random numbers. The header's settings and seed are not applied again,
 but the header's standing budget answer goes on working.
 
 - `start` is the only event that may follow a lost scenario.
-- It also ends a pause, because every new game runs at speed 3.
+- A game that starts also ends a pause, because every new game runs at speed 3.
 - While the budget is open it is a script error.
 - A new game puts the editor in the middle of the map, with the bulldozer,
   as at the first start.
 - A script may name at most four different cities in its `start` events.
-- A city file that is missing clears the map, and the old game goes on, as
-  in the original. The game on the 3DO checks the file first.
+- A city file that is missing clears the map and starts nothing, as in the
+  original. The old game goes on if it was running. If it was paused or lost it
+  stays paused, but after a loss other events are then allowed again. The game
+  on the 3DO checks the file first.
 - `UIPickScenarioMode`, the original's way to its picker, is not run, except
   that the map history is emptied, so that the same game can be asked for
   twice. `ref/patches/headless/headless.tcl` lists what is left out.
