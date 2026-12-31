@@ -45,6 +45,8 @@ static int back;
 static int row, city, level;
 static int going;                    /* A was pressed: once the map is there */
 static int stale;                    /* screens that aren't right */
+static int shown;                    /* the last one drawn */
+static int looks;                    /* bg_buttons since it came */
 static int with_map;                 /* what they show */
 static int blank = 2;                /* screens never drawn on */
 
@@ -82,6 +84,7 @@ void bg_open(int which, int way_back)
     screen = which;
     back = way_back;
     row = city = 0;
+    shown = BG_NONE;
     want();
 }
 
@@ -106,6 +109,14 @@ int bg_buttons(u32 pressed)
                (pressed & ControlLeftShift) ? -1 : 0;
     int ready = have_map == want_map;
 
+    /* While the disc is read something else is still on the screen, and the
+     * buttons were pressed for that. A counts only for the row that shows. */
+    if (shown != screen)
+        return BG_NOTHING;
+    if (stale == 2 || looks < BG_LOOKS)
+        pressed &= ~ControlA;
+    if (looks < BG_LOOKS)
+        looks++;
     if (screen == BG_TITLE) {
         if (pressed & ControlStart)
             bg_open(BG_START, 0);
@@ -201,6 +212,9 @@ int bg_draw(Item bitmap)
     if (stale == 0 || (screen == BG_BRIEF && !ready))
         return 0;
     stale--;
+    if (shown != screen)
+        looks = 0;
+    shown = screen;
     blank = 0;
     if (screen == BG_TITLE)
         sp_title(bitmap, picture);

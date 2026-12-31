@@ -228,7 +228,9 @@ area value with them on the PC, since no city has them all.
 Start screen, the levels, all 24 cities and the 8 briefings, with and without a
 game behind them. Each of its 92 pictures must be exactly the design's. Its last
 quick presses see that A counts only for the row it was pressed on.
-`begintest.c` runs the same buttons and files (`begin.c`) on the PC with 193,000
+Nor does A count until the screen it is pressed for has been there for 0.4
+seconds, so a double tap on "Another city" doesn't end the city.
+`begintest.c` runs the same buttons and files (`begin.c`) on the PC with 120,000
 interruptions: the display's task comes in while the city's is reading. What it
 draws from must be there, and be the right one. Opera reads too fast for that.
 
@@ -419,6 +421,10 @@ M6's checklist, for the screens before a game:
    long does each small map take to come, and does the list still answer at once?
 3. **The list of cities:** the same. Is it easy to use, and are the names fine?
 4. **A briefing**, then A: how long until the city is there?
+5. **The drawing times:** after a briefing, open the menu in the game. Its first
+   line has the longest drawing of the title and lists, and of a briefing. A
+   photo of it, please: the briefing mixes with the whole screen, whose cost the
+   emulator doesn't show.
 
 M5's checklist, for the HUD:
 

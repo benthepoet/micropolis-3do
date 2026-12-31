@@ -6,6 +6,12 @@
  * row is that part of the picture again, in other colours, and so are the
  * levels that aren't. Everything is drawn each time something changes: about
  * a screen and a third of plain cels.
+ *
+ * The briefing makes the whole map darker by mixing with the screen, which
+ * docs/DRAWING.md warns of. It is drawn twice, once for each screen, with no
+ * city running, and then not again. A darker palette would have to be made for
+ * each kind of tile cel, to save a wait of some ms that comes after a reading
+ * of the disc.
  */
 #include "startview.h"
 #include "bars.h"

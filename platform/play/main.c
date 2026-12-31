@@ -356,12 +356,18 @@ static int map_open;
 /* us: to make its picture, and the longest drawing of everything and of what
  * moves. The menu shows them after the first time. */
 static unsigned long map_made, map_whole, map_moved;
+/* The same of the lists before a game, and of a briefing. */
+static unsigned long start_drawn, brief_drawn;
 
 static void menu_rows(char rows[MENU_ROWS][64], int stopped)
 {
     int i;
 
     strcpy(rows[M_PLACE], "  Another city");
+    if (start_drawn != 0)
+        sprintf(rows[M_PLACE], "  Another city: %lu.%lu ms, %lu.%lu",
+                start_drawn / 1000UL, start_drawn % 1000UL / 100UL,
+                brief_drawn / 1000UL, brief_drawn % 1000UL / 100UL);
     sprintf(rows[M_SPEED], "  Speed: %s", speeds[menu.speed]);
     sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
     sprintf(rows[M_FOLLOW], "  Follow: %s", kinds[menu.follow]);
@@ -847,9 +853,14 @@ static void display(void)
             }
             t = now_us(timer);
             if (bg_draw(bm)) {
+                unsigned long *longest = bg_screen() == BG_BRIEF ?
+                                         &brief_drawn : &start_drawn;
+
                 t = now_us(timer) - t;
                 DisplayScreen(sc.sc_Screens[cur], 0);
                 cur = !cur;
+                if (t > *longest)
+                    *longest = t;
                 kprintf("play: screen %d drawn in %lu us\n", bg_screen(), t);
             }
             WaitVBL(vbl, rates[menu.rate].moving);
@@ -1196,6 +1207,8 @@ static int requests(void)
                 here = LIVE_PLACE_OF(arg);
                 games++;
                 bg_used();
+                publish();
+                kprintf("play: started with %ld\n", shown.funds);
             }
         }
         taken = (taken + 1) % QUEUE;
@@ -1364,6 +1377,7 @@ int main(int argc, char **argv)
                     replaying ? replay_speed : 3,
                     replaying ? replay_options : NULL);
     publish();
+    kprintf("play: started with %ld\n", shown.funds);
     loading = 0;
     elapsed();
     for (;;) {
@@ -1391,8 +1405,13 @@ int main(int argc, char **argv)
                 held = holding = 1;
                 idle();
             }
-        } else if (requests() | bg_serve())
-            elapsed();               /* loading a city isn't lateness */
+        } else {
+            int any = requests();
+
+            any |= bg_serve();
+            if (any)
+                elapsed();           /* loading a city isn't lateness */
+        }
         /* Holding (docs/STUB_SPEC.md, section 2). */
         if (menu_open || tools_open || bg_screen() != BG_NONE ||
             live_stopped()) {
@@ -1420,8 +1439,13 @@ int main(int argc, char **argv)
             waited += us;
             /* This is between two frames too, and long at the slow speeds. A
              * test's last frame is before anything that follows it. */
-            if (!(playing && done >= check.frame) && requests())
-                elapsed();
+            if (!(playing && done >= check.frame)) {
+                int any = requests();
+
+                any |= bg_serve();
+                if (any)
+                    elapsed();
+            }
         }
         measure((unsigned long)work, (unsigned long)waited, length);
     }

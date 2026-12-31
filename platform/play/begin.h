@@ -32,6 +32,9 @@ void bg_open(int screen, int way_back);
 #define BG_NOTHING (-1)
 #define BG_LEFT (-2)
 int bg_buttons(u32 pressed);
+/* A counts only after this many calls with a new screen there, about 0.4
+ * seconds. Otherwise a second tap on "Another city" would start a new one. */
+#define BG_LOOKS 12
 /* Draws all of it, if something has changed since this screen had it. Call it
  * for the two screens in turn. Returns 0 if there was nothing to do. */
 int bg_draw(Item bitmap);

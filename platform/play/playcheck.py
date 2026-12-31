@@ -595,10 +595,10 @@ def pressed(t, keys):
     return out, t
 
 
-def play(name, extra, change=None, place="deadwood.cty"):
+def play(name, extra, change=None, place="deadwood.cty", level=0):
     """The disc as the player has it, with a city started from the title."""
     return opera(name, disc(name, None, change),
-                 pressed(700, ["p"])[0] + pressed(760, keys_to(place))[0] +
+                 pressed(700, ["p"])[0] + pressed(760, keys_to(place, level))[0] +
                  extra)
 
 
@@ -1560,8 +1560,10 @@ EVERYWHERE = 4                       # runs, which each take a part
 def everywhere(nth):
     """Every city, scenario and level starts and runs, one after another."""
     want = [(p, 0) for p in places() if p]
-    want = want[nth::EVERYWHERE] + [(0, 1), (0, 2), (0, 0)]
-    # The level stays as it was left, so R goes on from there.
+    # The first game is a new city too, at each of the levels. The level stays
+    # as it was left, so R goes on from there.
+    first = nth % 3
+    want = want[nth::EVERYWHERE] + [(0, (first + i) % 3) for i in (1, 2, 3)]
     presses, t = [], 2400
     for place, _ in want:
         more, t = pressed(t, ["p", "a"] + (keys_to(place) if place else
@@ -1569,10 +1571,17 @@ def everywhere(nth):
         presses += more
         t += 300
     code, text, said = play("everywhere-%d" % nth,
-                            presses + ["--frames", str(t)], place=0)
+                            presses + ["--frames", str(t)], place=0,
+                            level=first)
     parts = re.split(r"play: request 1 (\d+)", said)
     asked = [int(v) for v in parts[1::2]]
-    want = [places().index(p) + 256 * n for p, n in [(0, 0)] + want]
+    # A new city's funds are its level's.
+    funds = [int(v) for v in re.findall(r"play: started with (-?\d+)", said)]
+    new = [20000 // 2 ** n for p, n in [(0, first)] + want if p == 0]
+    if funds[:1] + funds[-3:] != new:
+        return "FAILED everywhere: funds %s, want %s" % (funds, new)
+    # The others are asked for with it too, and take no notice.
+    want = [places().index(p) + 256 * (first if p else n) for p, n in [(0, first)] + want]
     if code or asked != want or "fatal" in said or not all(
             "frames in us" in p for p in parts[2::2]):
         return "FAILED everywhere: oprun %d, places %s, want %s: %s" % (
@@ -1657,7 +1666,10 @@ def begin(_):
     press("a", 60)
     press("a", 500)
     game = places().index(row - 1) + 256 * level
+    # A again before the Start screen shows, and just after, starts nothing.
     press("p", 30)
+    press("a", 12)
+    press("a", 10)
     press("a", 60)
     row = 0
     start(True)

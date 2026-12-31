@@ -24,7 +24,7 @@ static char kept[128];               /* the city's file, or "" */
 static char small_of[128];           /* the small map's */
 static char city_file[27120];
 static int inside;                   /* the display's task is running */
-static int drew, started, refused, errors, briefs, between;
+static int early, drew, started, refused, errors, briefs, between;
 static int went_wrong;               /* the last city's file is bad */
 int bars_top, bars_bottom;
 const LivePlace live_places[LIVE_NEW + 1];
@@ -137,7 +137,9 @@ void sp_small(const unsigned short *map)
 }
 
 static int shows = -1;               /* the last picture: its screen */
+static int looks;                    /* at the buttons, since it came */
 static int with_map;                 /* and whether it has a map, or an error */
+static int seen_row, seen_level;     /* and what is chosen on it */
 
 /* What the display draws from. */
 static void picture_is(const Picture *p, const char *name)
@@ -188,6 +190,8 @@ void sp_list(Item bitmap, const SpList *l)
     if (l->small)
         map_is(place);
     errors += l->error[0] != 0;
+    seen_row = l->cities ? city : row;
+    seen_level = level;
     shows = screen;
     with_map = l->small || l->error[0] != 0;
 }
@@ -237,7 +241,7 @@ static void display(void)
         ControlRightShift, ControlA, ControlA, ControlA, ControlB, ControlC,
         ControlStart };
     u32 b = 0;
-    int game, was = screen;
+    int game, was = screen, seen;
 
     if (chosen != -1 || still)
         return;                      /* main.c shows "Loading" */
@@ -246,8 +250,22 @@ static void display(void)
     if (any(20) == 0)
         b |= one[any((int)(sizeof one / sizeof one[0]))];
     inside = 1;
+    /* Buttons are for what is on the screen. */
+    seen = shows == was && (was == BG_TITLE || was == BG_BRIEF ||
+        (seen_level == level && seen_row == (was == BG_CITIES ? city : row)));
+    if (shows == was && looks++ < BG_LOOKS)
+        seen = 0;
     game = bg_buttons(b);
     screen = bg_screen();
+    if (!seen && (b & ControlA) && !(b & (ControlB | ControlC)) &&
+        (screen != was || game != BG_NOTHING))
+        bad("A for something that isn't on the screen");
+    if (shows != was) {
+        if (screen != was || game != BG_NOTHING)
+            bad("a button for another screen");
+        b = 0;
+        early++;
+    }
     if (was == BG_START || was == BG_CITIES) {
         int by = (b & ControlDown) ? 1 : (b & ControlUp) ? -1 : 0;
         int page = (b & ControlRight) ? 12 : (b & ControlLeft) ? -12 : 0;
@@ -275,10 +293,13 @@ static void display(void)
             bad("nothing to go back to");
         chosen = -2;
     } else {
+        was = shows;
         drew += bg_draw(0);
         /* A second look has nothing to do, but for the other screen. */
         if (bg_draw(0) && bg_draw(0))
             bad("drawn three times for two screens");
+        if (shows != was)
+            looks = 0;
     }
     inside = 0;
 }
@@ -300,6 +321,7 @@ int main(void)
             while (bg_serve())
                 ;
             inside = 1;
+            looks += shows == screen;
             game = bg_buttons(0);    /* A may have waited for the map */
             if (game >= 0)
                 chosen = game;
@@ -309,8 +331,11 @@ int main(void)
                 while (bg_serve())
                     ;
                 inside = 1;
+                game = shows;
                 while (bg_draw(0))
                     ;
+                if (shows != game)
+                    looks = 0;
                 inside = 0;
                 if (shows != screen || (screen != BG_TITLE &&
                     screen != BG_BRIEF && with_map !=
@@ -347,7 +372,8 @@ int main(void)
     }
     printf("begin: %d pictures, %d of a briefing and %d of a file that can't be "
            "read, %d games started and %d screens left, with the display coming "
-           "in %d times\n", drew, briefs, errors, started, refused, between);
+           "in %d times and %d looks at the buttons too early\n", drew, briefs,
+           errors, started, refused, between, early);
     if (started < 1000 || refused < 100 || settled < 1000 || errors < 1000 || briefs < 1000)
         bad("too few of something");
     return 0;
