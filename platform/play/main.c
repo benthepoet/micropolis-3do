@@ -626,6 +626,17 @@ static void draw_view(Item bm, const View *at, const LiveShown *now, int tick,
     Overlay *o = overlay.kind != OV_ALL ? &overlay : NULL;
     const Chalk *chalk = live_chalk();
 
+    /* Before the first city there is no map, but the HUD can say why. */
+    if (live_map() == NULL) {
+        static u32 black[2];
+        static CCB none;
+
+        bars_plain(&none, black);
+        bars_stretch(&none, 0, 0, MV_SCREEN_W, MV_SCREEN_H);
+        none.ccb_Flags |= CCB_LAST;
+        DrawCels(bm, bars_join(&none, hud_cels(NULL, h)));
+        return;
+    }
     /* An earthquake's steps are halved too. */
     v = *at;
     v.sx -= in_view(now->shake_x, v.zoom);

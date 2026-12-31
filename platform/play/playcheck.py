@@ -1279,7 +1279,9 @@ def follows(_):
     press("right")
     press("a", after=60)
     menu(3, 2)
-    press("left")                    # the last kind: it, or an explosion
+    # The last kind: it, or an explosion. Or, if chance has taken it already,
+    # another one that goes in time.
+    press("left")
     press("a", after=20000)
     code, text, said = play("follows", items + [
         "--frames", str(t), "--until", "play: follow ends: gone",
@@ -1289,7 +1291,7 @@ def follows(_):
     parts = re.split(r"play: follow (\d)\n", said)
     ends = re.findall(r"play: follow ends: (.*)", said)
     if ends != ["moved by the map", "moved or built", "gone"] or \
-            len(parts) != 7 or int(parts[5]) < 6:
+            len(parts) != 7:
         return "FAILED follows: %s, kinds %s" % (ends, parts[1::2])
     for kind, part in zip(parts[1::2], parts[2::2]):
         before, after = part.split("play: follow ends")
@@ -1570,11 +1572,33 @@ def everywhere(nth):
                                            ["r", "a"]))
         presses += more
         t += 300
+    # The first pictures after the choice: the Start screen, and then no map,
+    # or bare ground, behind "Loading".
+    last = 760 + 16 * first
+    early = ["%s/everywhere-%d-%d.rgb555" % (WORK, nth, i) for i in range(12)]
+    for i, path in enumerate(early):
+        presses += ["--shot", "%d:%s" % (last + 1 + i, path)]
     code, text, said = play("everywhere-%d" % nth,
                             presses + ["--frames", str(t)], place=0,
                             level=first)
     parts = re.split(r"play: request 1 (\d+)", said)
     asked = [int(v) for v in parts[1::2]]
+    ground = {0} | {p for r in ORIGINAL.tiles[:16] for p in r}
+    s = mockups.Screen()
+    mockups.start(s, ORIGINAL, 0, first, None)
+    came = 0
+    for path in early:
+        data = struct.unpack(">76800H", open(path, "rb").read())
+        if data == tuple(sum(s.px, [])):
+            continue
+        came += 1
+        # Not the cursor in the middle, nor the bar.
+        if not {data[y * 320 + x] for y in range(200) for x in range(320)
+                if abs(x - 160) > 20 or abs(y - 120) > 20} <= ground:
+            png(path)
+            return "FAILED everywhere: %s has more than bare ground" % path
+    if came < 4:
+        return "FAILED everywhere: the first city came too late to see"
     # A new city's funds are its level's.
     funds = [int(v) for v in re.findall(r"play: started with (-?\d+)", said)]
     new = [20000 // 2 ** n for p, n in [(0, first)] + want if p == 0]
