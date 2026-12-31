@@ -88,7 +88,7 @@ void BudgetContinue(void);
 void BudgetReset(void);
 void BudgetCancel(void);
 /* Set when a scenario is lost: that game can't go on (section 4). Only
- * GameLoadCity and GameLoadScenario clear it. */
+ * another game clears it. */
 extern int game_lost;
 
 #endif

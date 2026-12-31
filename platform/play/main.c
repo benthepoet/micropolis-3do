@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
  * The game on the 3DO (README.md): a living city, with its animated tiles
- * its moving sprites, the tools and the HUD. Screens and sound come later.
+ * its moving sprites, the tools and the HUD, and the screens before it
+ * (begin.c). The other screens and sound come later.
  *
  * As docs/TIMESLICE.md: this task runs the city (live.c), and a second task
  * of higher priority owns the screens and the controller. That one draws
@@ -34,15 +35,15 @@
 #include "../video/text.h"
 #include "../video/hud.h"
 #include "../video/toolview.h"
+#include "../video/startview.h"
 #include "../input/cursor.h"
 #include "../video/anim.h"
 #include "../game/game.h"
+#include "begin.h"
 #include "host.h"
 #include "live.h"
 #include "pace.h"
 #include "replay.h"
-
-#define CITY_BYTES 27120L
 
 /* platform/runner/statehash.h, whose <stdio.h> isn't the 3DO's. */
 extern unsigned long state_hash(void);
@@ -113,9 +114,8 @@ static unsigned long frame_us, frame_worst;
 static int frames_a_second;
 static volatile int loading, held;
 static volatile int here;            /* the place that is running */
-static volatile int games;           /* how many started after the first */
+static volatile int games;           /* how many started */
 static const char *volatile broken;
-static const char *volatile unread;  /* the place that couldn't be loaded */
 
 /* The display's task adds requests at asked, and the city's takes them at
  * taken. */
@@ -262,8 +262,6 @@ static const char *alarm(const LiveShown *now)
         sprintf(text, "Stopped: %.36s", broken);
     else if (loading)
         return "Loading";
-    else if (unread != NULL)
-        sprintf(text, "Can't read %.30s", unread);
     else if (now->lost)
         return "This scenario is lost";
     else
@@ -309,8 +307,8 @@ static void hud_set(HudShown *h, int place, const LiveShown *now, int show)
 #define M_ENTRIES 9
 
 static struct {
-    int entry, place, speed, disaster, follow, rate, figures;
-} menu = { 0, 0, 2, 0, 0, 0, 0 };
+    int entry, speed, disaster, follow, rate, figures;
+} menu = { 0, 2, 0, 0, 0, 0 };
 
 /* The overlay on the views, and what the city map shows. The titles are the
  * original's, spelling and all (micropolis.tcl, MapTitles). */
@@ -363,7 +361,7 @@ static void menu_rows(char rows[MENU_ROWS][64], int stopped)
 {
     int i;
 
-    sprintf(rows[M_PLACE], "  City: %s", live_places[menu.place].name);
+    strcpy(rows[M_PLACE], "  Another city");
     sprintf(rows[M_SPEED], "  Speed: %s", speeds[menu.speed]);
     sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
     sprintf(rows[M_FOLLOW], "  Follow: %s", kinds[menu.follow]);
@@ -418,11 +416,8 @@ static void menu_keys(u32 pressed, const LiveShown *now)
         menu.entry = turn(menu.entry, -1, M_ENTRIES);
     switch (menu.entry) {
     case M_PLACE:
-        menu.place = turn(menu.place, by, live_nplaces);
         if (pressed & ControlA) {
-            loading = 1;
-            if (!ask(LIVE_PLACE, menu.place))
-                loading = 0;
+            bg_open(BG_START, 1);
             menu_open = 0;
         }
         break;
@@ -792,6 +787,8 @@ static void display(void)
         /* Nothing holds a city that broke down, and its status says why. */
         if (broken != NULL && map_open != MAP_SHOWN)
             map_open = menu_open = tools_open = 0;
+        if (broken != NULL && bg_screen() != BG_NONE)
+            bg_open(BG_NONE, 0);
         if (held && check.over == WITH_TOOLS && !tools_open) {
             wander(&view, &now, 0, 0);
             tools_open = TOOLS_ASKED;
@@ -827,9 +824,36 @@ static void display(void)
         }
         /* What is down when the map comes back was pressed for something
          * else. */
-        if (menu_open || map_open || tools_open || loading) {
+        if (menu_open || map_open || tools_open || loading ||
+            bg_screen() != BG_NONE) {
             cursor.old = cursor_keys(buttons);
             cursor.held = 0;
+        }
+        /* The screens before a game. The city holds behind them. */
+        if (bg_screen() != BG_NONE) {
+            int game = bg_buttons(pressed);
+
+            if (game == BG_LEFT)
+                kprintf("play: start screen left, frame %ld\n", frames_run);
+            else if (game >= 0) {
+                /* It holds, so there is room for a request. */
+                loading = 1;
+                ask(LIVE_PLACE, game);
+            }
+            if (bg_screen() == BG_NONE) {
+                since = now_us(timer);
+                began = blanks_now(vbl);
+                continue;
+            }
+            t = now_us(timer);
+            if (bg_draw(bm)) {
+                t = now_us(timer) - t;
+                DisplayScreen(sc.sc_Screens[cur], 0);
+                cur = !cur;
+                kprintf("play: screen %d drawn in %lu us\n", bg_screen(), t);
+            }
+            WaitVBL(vbl, rates[menu.rate].moving);
+            continue;
         }
         if (map_open == MAP_SHOWN) {
             int bx = box.sx, by = box.sy;
@@ -955,7 +979,6 @@ static void display(void)
             if (!menu_due) {
                 menu_open = !menu_open;
                 menu.follow = next_type(&now, menu.follow, 0);
-                unread = NULL;
             }
         } else if (!menu_open && !now.lost &&
                    ((pressed & ControlB) || tools_due)) {
@@ -1158,9 +1181,10 @@ static int requests(void)
     while (taken != asked) {
         int kind = queue[taken].kind, arg = queue[taken].arg;
 
-        if (kind == LIVE_PLACE && !ready_place(arg)) {
-            kprintf("play: can't read place %d\n", arg);
-            unread = live_places[arg].name;
+        /* Its map was on the screen, so its file is there. */
+        if (kind == LIVE_PLACE && !ready_place(LIVE_PLACE_OF(arg))) {
+            kprintf("play: can't read place %d\n", LIVE_PLACE_OF(arg));
+            bg_used();
         } else {
             live_request(kind, arg);
             /* Not the tools in play: a drag has many, and this takes time. */
@@ -1169,9 +1193,9 @@ static int requests(void)
             else if (playing)
                 kprintf("play: tool %d %d frame %ld\n", kind, arg, frames_run);
             if (kind == LIVE_PLACE) {
-                here = arg;
+                here = LIVE_PLACE_OF(arg);
                 games++;
-                unread = NULL;
+                bg_used();
             }
         }
         taken = (taken + 1) % QUEUE;
@@ -1210,6 +1234,24 @@ static void measure(unsigned long work, unsigned long waited, long virtual_us)
     sum = worst = real = 0;
     span = 0;
     n = 0;
+}
+
+/* The player's first game: LIVE_PLACE's arg. Nothing else can be asked for
+ * before there is one. */
+static int first_game(void)
+{
+    int arg;
+
+    while (taken == asked)
+        if (!bg_serve())
+            WaitVBL(city_vbl, 1);
+    bg_serve();                      /* the picture goes */
+    arg = queue[taken].arg;
+    taken = (taken + 1) % QUEUE;
+    kprintf("play: request %d %d\n", LIVE_PLACE, arg);
+    here = LIVE_PLACE_OF(arg);
+    games++;
+    return LIVE_LEVEL_OF(arg);
 }
 
 static void read_check(void)
@@ -1274,7 +1316,7 @@ int main(int argc, char **argv)
     const char *what;
     Chalk *lines;
     Item thread;
-    int done = 0;
+    int done = 0, level;
 
     (void)argc;
     (void)argv;
@@ -1283,7 +1325,7 @@ int main(int argc, char **argv)
     anim_init();
     if (mv_init(&what) < 0 || sv_init(&what) < 0 || zv_init(&anim, &what) < 0 ||
         sv_init_small(&what) < 0 || cm_init(&what) < 0 ||
-        text_init(&what) < 0 || tv_init(&what) < 0) {
+        text_init(&what) < 0 || tv_init(&what) < 0 || sp_init(&what) < 0) {
         kprintf("play: can't load %s\n", what);
         return 1;
     }
@@ -1297,7 +1339,10 @@ int main(int argc, char **argv)
     live_chalk_room(lines);
     read_check();
     read_replay();
-    loading = 1;
+    if (checking)
+        loading = 1;
+    else
+        bg_open(BG_TITLE, 0);
     main_task = KernelBase->kb_CurrentTask->t.n_Item;
     ready = AllocSignal(0);
     thread = CreateThread("display", 150, display, 8192);
@@ -1306,12 +1351,14 @@ int main(int argc, char **argv)
         return 1;
     }
     WaitSignal(ready);
+    level = checking ? (replaying ? replay_level : 0) : first_game();
     host_seed = checking ? check.seed : now_us(city_timer);
     if (!ready_place(here))
         GameFatal("can't read the city");
     editor_w = MV_SCREEN_W;
     editor_h = MV_SCREEN_H;
-    live_start(here, replaying ? replay_level : 0);
+    live_start(here, level);
+    bg_used();
     if (checking)
         live_header(replaying ? replay_priority : 2,
                     replaying ? replay_speed : 3,
@@ -1332,8 +1379,10 @@ int main(int argc, char **argv)
             if (replaying)
                 replay_frame(done);
             /* A script's last frame is before what is asked for after it. */
-            if (playing && done < check.frame)
+            if (playing && done < check.frame) {
+                bg_serve();
                 requests();
+            }
             publish();
             if (done == check.frame) {
                 kprintf("play: state %lx calls %lx frame %d\n", state_hash(),
@@ -1342,10 +1391,11 @@ int main(int argc, char **argv)
                 held = holding = 1;
                 idle();
             }
-        } else if (requests())
+        } else if (requests() | bg_serve())
             elapsed();               /* loading a city isn't lateness */
         /* Holding (docs/STUB_SPEC.md, section 2). */
-        if (menu_open || tools_open || live_stopped()) {
+        if (menu_open || tools_open || bg_screen() != BG_NONE ||
+            live_stopped()) {
             holding = 1;
             WaitVBL(city_vbl, 1);
             holding = 0;

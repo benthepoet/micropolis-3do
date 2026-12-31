@@ -59,6 +59,7 @@ the drawing time.
 | 15 | Query |
 | 16 | Save, when there is not enough space |
 | 17 | City map, or any of the original's special maps |
+| 18 | Load City (new in M6, for the owner to see) |
 
 **The special maps** are the original's, 14 of its 15, with its titles
 (spelling included). Left out is the last, the dynamic filter, which needs a
@@ -116,6 +117,22 @@ for the owner to see):
 one, and up or down to the nearest icon. L and R do what Left and Right do. The
 frame around the chosen icon is whole. In the row of small icons the next one
 would cover its side.
+
+**The screens before a game**, as built in M6. These weren't in the approved
+pictures:
+
+- "Load City" opens a list of the original's 24 cities, in the Start screen's
+  look (picture 18), until M8 adds saves. The original knows them by their
+  files' names, so the names shown are ours, such as Medieval Isle for
+  `med_isle.cty`. Left and Right turn the page.
+- The small map shows the chosen scenario or city. With "Generate New City" and
+  "Load City" its frame is empty.
+- With a game behind it, the Start screen also has "B Back".
+- "Can't read Tokyo", in red under the list, when a file can't be read. A tries
+  again.
+- The level counts for a new city only. The original gives scenarios the easy
+  level, and a city's file has its own.
+- B goes back from a briefing too, as C does.
 
 **For later (owner, 2026-12-31): the second row is a bit crammed.** Its seven
 icons are 282 pixels wide in a row of 280, so they overlap by a pixel, while the

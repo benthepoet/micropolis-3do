@@ -432,39 +432,86 @@ def title(s, o):
     s.textc(CX, 211, "Copyright 1989-2007 Electronic Arts Inc.", GREY)
 
 
-def start(s, o):
+# The rows of the Start screen: where each begins.
+START_ROWS = [33, 46] + [76 + 13 * i for i in range(8)]
+MINI = 176, 33                  # the small map
+LEVELS = [155 + 13 * i for i in range(3)]
+ERROR_Y = 194
+
+
+def start(s, o, pick=2, level=0, city="res/snro.111", back=False, error=""):
+    """pick: the chosen row, or None. level: the marked one, or None for all.
+    city: the small map's, or None. back: a game waits behind it. error: what
+    went wrong."""
     s.fill(0, 0, W, H, PANEL)
     s.text(SX0, 14, "Micropolis", YELLOW)
     s.fill(SX0, 26, SX1 - SX0, 1, EDGE)
-    y = 33
-    for i, t in enumerate(("Generate New City", "Load City")):
-        s.text(SX0 + 4, y, t)
-        y += 13
-    s.text(SX0, y + 4, "Scenarios", GREY)
-    y += 17
-    for n in range(1, 9):
-        name = o.messages[n][1]
-        place, year = name.rsplit(None, 1)
-        place = place.split(",")[0].title().replace(" De ", " de ")
-        if n == 1:
+    s.text(SX0, 63, "Scenarios", GREY)
+    for i, y in enumerate(START_ROWS):
+        if i == pick:
             s.fill(SX0, y - 2, 152, 13, SELECT)
+        if i < 2:
+            s.text(SX0 + 4, y, ("Generate New City", "Load City")[i])
+            continue
+        place, year = o.messages[i - 1][1].rsplit(None, 1)
+        place = place.split(",")[0].title().replace(" De ", " de ")
         s.text(SX0 + 4, y, place, WHITE, SX0 + 120)
-        s.textr(SX0 + 148, y, year, YELLOW if n == 1 else GREY)
-        y += 13
-    draw_mini(s, o, o.city("res/snro.111"), 176, 33, 1)
+        s.textr(SX0 + 148, y, year, YELLOW if i == pick else GREY)
+    if city:
+        draw_mini(s, o, o.city(city), *MINI, 1)
     s.frame(174, 31, 124 - 2, 104, EDGE)
     s.text(176, 142, "Level", GREY)
     for i, l in enumerate(("Easy", "Medium", "Hard")):
-        s.text(184, 155 + i * 13, l, WHITE if i == 0 else DIM)
-    s.fill(176, 157, 4, 4, YELLOW)
-    keys(s, 212, (("A", "Choose"), ("L", ""), ("R", "Level")))
+        s.text(184, LEVELS[i], l, WHITE if level in (i, None) else DIM)
+        if level in (i, None):
+            s.fill(176, LEVELS[i] + 2, 4, 4, YELLOW)
+    s.text(SX0, ERROR_Y, error, RED)
+    keys(s, 212, (("A", "Choose"), ("L", ""), ("R", "Level")) +
+         ((("B", "Back"),) if back else ()))
 
 
-def briefing(s, o):
+# The original's cities, as the Load City screen lists them. It knows them by
+# their files' names only.
+CITIES = (("about", "About"), ("badnews", "Bad News"),
+          ("bluebird", "Bluebird"), ("bruce", "Bruce"),
+          ("deadwood", "Deadwood"), ("finnigan", "Finnigan"),
+          ("freds", "Fred's"), ("haight", "Haight"),
+          ("happisle", "Happy Isle"), ("joffburg", "Joffburg"),
+          ("kamakura", "Kamakura"), ("kobe", "Kobe"),
+          ("kowloon", "Kowloon"), ("kyoto", "Kyoto"),
+          ("linecity", "Line City"), ("med_isle", "Medieval Isle"),
+          ("ndulls", "New Dulls"), ("neatmap", "Neat Map"),
+          ("radial", "Radial"), ("senri", "Senri"),
+          ("southpac", "South Pacific"), ("splats", "Splats"),
+          ("wetcity", "Wet City"), ("yokohama", "Yokohama"))
+CITY_ROWS = 12
+
+
+def load(s, o, pick=10, page=None, mini=True, error=""):
+    """pick: the chosen city, or None with a page."""
+    page = pick // CITY_ROWS if page is None else page
+    pages = (len(CITIES) + CITY_ROWS - 1) // CITY_ROWS
     s.fill(0, 0, W, H, PANEL)
-    draw_map(s, o, o.city("res/snro.111"), 40 * 16, 40 * 16)
+    s.text(SX0, 14, "Load City", YELLOW)
+    s.textr(SX1, 14, "%d of %d" % (page + 1, pages), GREY)
+    s.fill(SX0, 26, SX1 - SX0, 1, EDGE)
+    for i in range(page * CITY_ROWS, min(len(CITIES), (page + 1) * CITY_ROWS)):
+        y = 33 + 13 * (i % CITY_ROWS)
+        if i == pick:
+            s.fill(SX0, y - 2, 152, 13, SELECT)
+        s.text(SX0 + 4, y, CITIES[i][1], WHITE, SX0 + 148)
+    if mini:
+        draw_mini(s, o, o.city("cities/%s.cty" % CITIES[pick][0]), *MINI, 1)
+    s.frame(174, 31, 124 - 2, 104, EDGE)
+    s.text(SX0, ERROR_Y, error, RED)
+    keys(s, 212, (("A", "Start"), ("B", "Back")))
+
+
+def briefing(s, o, n=1):
+    s.fill(0, 0, W, H, PANEL)
+    draw_map(s, o, o.city("res/snro.%d" % (n * 111)), 40 * 16, 40 * 16)
     s.shade()
-    notice(s, o, 1, SX0, None, SX1 - SX0, (("A", "Start"), ("C", "Back")))
+    notice(s, o, n, SX0, None, SX1 - SX0, (("A", "Start"), ("C", "Back")))
 
 
 def map_hud(s, o):
@@ -814,7 +861,7 @@ SCREENS = (("00-title", title), ("01-start", start),
            ("11-evaluation", evaluation), ("12-graphs", graphs),
            ("13-notice", disaster_notice), ("14-win", win),
            ("15-query", query), ("16-save", save),
-           ("17-city-map", overlay_map))
+           ("17-city-map", overlay_map), ("18-load", load))
 
 
 # ---- every original string ----

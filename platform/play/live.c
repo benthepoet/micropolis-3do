@@ -20,13 +20,33 @@
  * middle (game.c, init_editor). */
 #define MIDDLE 800, 680
 
+/* In the order of the list of cities and the Start screen (tools/ui/mockups.py),
+ * which LIVE_SCENARIO and LIVE_NEW know. */
 const LivePlace live_places[] = {
+    { "About", "about.cty", 0, MIDDLE },
+    { "Bad News", "badnews.cty", 0, MIDDLE },
+    { "Bluebird", "bluebird.cty", 0, MIDDLE },
+    { "Bruce", "bruce.cty", 0, MIDDLE },
     { "Deadwood", "deadwood.cty", 0, 1600, 1200 },
-    { "Yokohama", "yokohama.cty", 0, 944, 1360 },
+    { "Finnigan", "finnigan.cty", 0, MIDDLE },
+    { "Fred's", "freds.cty", 0, MIDDLE },
+    { "Haight", "haight.cty", 0, MIDDLE },
     { "Happy Isle", "happisle.cty", 0, 416, 912 },
-    { "Medieval Isle", "med_isle.cty", 0, 1200, 976 },
-    { "Wet City", "wetcity.cty", 0, 1168, 752 },
+    { "Joffburg", "joffburg.cty", 0, MIDDLE },
+    { "Kamakura", "kamakura.cty", 0, MIDDLE },
     { "Kobe", "kobe.cty", 0, 1040, 1168 },
+    { "Kowloon", "kowloon.cty", 0, MIDDLE },
+    { "Kyoto", "kyoto.cty", 0, MIDDLE },
+    { "Line City", "linecity.cty", 0, MIDDLE },
+    { "Medieval Isle", "med_isle.cty", 0, 1200, 976 },
+    { "New Dulls", "ndulls.cty", 0, MIDDLE },
+    { "Neat Map", "neatmap.cty", 0, MIDDLE },
+    { "Radial", "radial.cty", 0, MIDDLE },
+    { "Senri", "senri.cty", 0, MIDDLE },
+    { "South Pacific", "southpac.cty", 0, MIDDLE },
+    { "Splats", "splats.cty", 0, MIDDLE },
+    { "Wet City", "wetcity.cty", 0, 1168, 752 },
+    { "Yokohama", "yokohama.cty", 0, 944, 1360 },
     { "Dullsville", NULL, 1, MIDDLE },
     { "San Francisco", NULL, 2, MIDDLE },
     { "Hamburg", NULL, 3, MIDDLE },
@@ -35,7 +55,6 @@ const LivePlace live_places[] = {
     { "Detroit", NULL, 6, MIDDLE },
     { "Boston", NULL, 7, MIDDLE },
     { "Rio de Janeiro", NULL, 8, MIDDLE },
-    { "Haight", "haight.cty", 0, MIDDLE },
     { "New city", NULL, 0, MIDDLE }
 };
 const int live_nplaces = (int)(sizeof live_places / sizeof live_places[0]);
@@ -265,13 +284,15 @@ live_request(int kind, int arg)
     char path[LIVE_PATH];
 
     if (kind == LIVE_PLACE) {
-        if (live_places[arg].file != NULL) {
-            live_file(arg, path);
+        const LivePlace *p = &live_places[LIVE_PLACE_OF(arg)];
+
+        if (p->file != NULL) {
+            live_file(LIVE_PLACE_OF(arg), path);
             GameLoadCity(path);
-        } else if (live_places[arg].scenario == 0)
-            GameNewCity(0);
+        } else if (p->scenario == 0)
+            GameNewCity(LIVE_LEVEL_OF(arg));
         else
-            GameLoadScenario(live_places[arg].scenario);
+            GameLoadScenario(p->scenario);
         read_chalk();
     } else if (kind == LIVE_PRIORITY)
         GamePriority(arg);

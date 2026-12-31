@@ -33,15 +33,14 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c startview.c anim.c) \
         $(UP)/platform/input/cursor.c \
-        $(addprefix $(HERE)/,main.c live.c host.c pace.c replay.c)
+        $(addprefix $(HERE)/,main.c begin.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
         $(OUT)/softfp.o $(OUT)/norcroft_abi.o
 HDRS := $(wildcard $(UP)/core/*.h $(UP)/platform/game/*.h $(UP)/platform/video/*.h \
           $(UP)/platform/input/*.h $(UP)/platform/runner/*.h $(HERE)/*.h) $(UP)/ref/patches/headless/statelist.h
 SOFTFP := $(UP)/platform/softfp
-CITIES := deadwood yokohama happisle med_isle wetcity kobe haight
 
 .PHONY: all check clean
 all: $(ISO)
@@ -70,14 +69,19 @@ $(GEN)/hud.font: $(UP)/tools/ui/hudfont.py $(UP)/tools/ui/font.py
 $(GEN)/tools.icons $(GEN)/tools.plut $(GEN)/toolart.h &: $(UP)/tools/ui/toolart.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/font.py
 	python3 $(UP)/tools/ui/toolart.py $(REF) $(GEN)
 
+# The title, the Start screen, its list of cities and the briefings.
+PICS := $(addsuffix .pic,title start load1 load2 $(addprefix brief,1 2 3 4 5 6 7 8))
+$(addprefix $(GEN)/,$(PICS)) $(GEN)/startart.h &: $(UP)/tools/ui/startart.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/font.py
+	python3 $(UP)/tools/ui/startart.py $(REF) $(GEN)
+
 # The state hash reads the generator's state by this name (platform/runner).
 $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
 # The SDK has no fprintf (host.c).
 $(OUT)/platform/runner/statehash.o: EXTRA := -Dfprintf=host_no_dump
 # The other discs with these have no overlays and no bars.
 $(OUT)/platform/video/mapview.o: EXTRA := -DMV_OVERLAYS -DMV_BARS
-$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o chalkview.o bars.o text.o hud.o toolview.o) $(OUT)/platform/play/main.o: EXTRA := -DMV_BARS
-$(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(GEN)/toolart.h $(HERE)/Makefile
+$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o chalkview.o bars.o text.o hud.o toolview.o startview.o) $(addprefix $(OUT)/platform/play/,main.o begin.o): EXTRA := -DMV_BARS
+$(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(GEN)/toolart.h $(GEN)/startart.h $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) $(EXTRA) -c $< -o $@
 
@@ -91,14 +95,14 @@ $(OUT)/norcroft_abi.o: $(SOFTFP)/norcroft_abi.c $(SOFTFP)/softfp.h
 	@mkdir -p $(@D)
 	armcc $(subst /wide/,/narrow/,$(CFLAGS)) -c $< -o $@
 
-ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp tiles2.lr16 mapside.4bpp mapside.plut maptitle.1bpp hud.font tools.icons tools.plut)
+ART := $(addprefix $(GEN)/,tiles.4bpp tiles.plut tiles8.4bpp sprites.4bpp sprites.plut sprites8.4bpp tiles2.lr16 mapside.4bpp mapside.plut maptitle.1bpp hud.font tools.icons tools.plut $(PICS))
 $(ISO): $(OBJS) $(ART)
 	rm -rf $(DISC)
 	mkdir -p $(DISC)/m1 $(DISC)/ref/micropolis-activity/cities $(DISC)/ref/micropolis-activity/res
 	cp -a $(DK)/takeme/. $(DISC)/
 	cp $(ART) $(DISC)/m1/
 	cp $(REF)/res/stri.* $(REF)/res/snro.* $(DISC)/ref/micropolis-activity/res/
-	cp $(CITIES:%=$(REF)/cities/%.cty) $(DISC)/ref/micropolis-activity/cities/
+	cp $(REF)/cities/*.cty $(DISC)/ref/micropolis-activity/cities/
 	armlink -o $(DISC)/LaunchMe $(LDFLAGS) $(STARTUP) $(LIBS) $(OBJS) \
 	  > $(OUT)/link.log 2>&1 || { cat $(OUT)/link.log; exit 1; }
 	modbin --name=micropolis --stack=$(STACKSIZE) $(DISC)/LaunchMe $(DISC)/LaunchMe
@@ -142,6 +146,11 @@ $(OUT)/chalktest: $(CHALK_SRCS) $(HERE)/pcstub/graphics.h $(HDRS)
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -DMV_BARS -DMV_OVERLAYS -I$(HERE)/pcstub $(CHALK_SRCS) -o $@
 
+# The screens before a game, with the two tasks at once.
+$(OUT)/begintest: $(HERE)/begintest.c $(HERE)/begin.c $(wildcard $(HERE)/pcstub/*.h) $(HDRS) $(GEN)/startart.h
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -O2 -DMV_BARS -I$(HERE)/pcstub -I$(GEN) $(HERE)/begintest.c $(HERE)/begin.c -o $@
+
 # The controller with a city that can't always take a request.
 $(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
 	@mkdir -p $(@D)
@@ -152,9 +161,10 @@ $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/p
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest $(OUT)/begintest
 	$(OUT)/pacetest
 	$(OUT)/cursortest
+	$(OUT)/begintest
 	$(OUT)/zoomtest
 	$(OUT)/chalktest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt

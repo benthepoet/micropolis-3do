@@ -33,6 +33,8 @@ now(int kind, int arg)
     if (replay_show)
         replay_show(kind, arg);
     live_request(kind, arg);
+    if (kind == LIVE_PLACE)          /* as main.c does */
+        cu_start(&cursor, LIVE_TILES_X / 2, LIVE_TILES_Y / 2);
     return 1;
 }
 

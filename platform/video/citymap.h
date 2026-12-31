@@ -28,4 +28,10 @@ void cm_chalk(const unsigned char *chalk);
    everything around it too, which stays the same after that. */
 void cm_draw(Item bitmap, int whole, int x, int y, int w, int h);
 
+/* Its tiles, after cm_init. CM_FIRST has the first of the four pixels of the
+ * tile in a map's value v, in the high half of a word. */
+const u32 *cm_tiles(void);
+#define CM_FIRST(tiles, v) \
+    ((tiles)[(((v) & 1023) >= 960 ? ((v) & 1023) - 960 : ((v) & 1023)) * 2])
+
 #endif
