@@ -117,6 +117,13 @@ one, and up or down to the nearest icon. L and R do what Left and Right do. The
 frame around the chosen icon is whole. In the row of small icons the next one
 would cover its side.
 
+**For later (owner, 2026-12-31): the second row is a bit crammed.** Its seven
+icons are 282 pixels wide in a row of 280, so they overlap by a pixel, while the
+other rows have 10 to 12 pixels between icons. Road and rail are 56 wide and the
+other five 34. Shortening those two to 34 would leave 6 pixels between icons.
+Not decided: whether to cut the original's pictures or draw shorter ones. To be
+done with M10's polish.
+
 ## Cost of the see-through HUD
 
 `spike/hudblend` scrolls Kamakura 4 pixels a frame for 240 frames under
