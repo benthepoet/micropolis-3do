@@ -316,6 +316,43 @@ static int once(Parser *ps, int *seen, const char *what)
   return 0;
 }
 
+/* What to start: the words after `start`, in the header and in an event.
+   city has room for MPS_CITY_MAX and a NUL. */
+static int start_words(Parser *ps, char **w, int nw, int *start, int *n,
+                       char *city)
+{
+  const char *p;
+  long v;
+
+  if (nargs(ps, nw, 2, "start")) return -1;
+  if (strcmp(w[0], "scenario") == 0) {
+    if (get_num(ps, w[1], 1, 8, &v)) return -1;
+    *start = MPS_START_SCENARIO;
+    *n = (int)v;
+  } else if (strcmp(w[0], "generate") == 0) {
+    if (get_num(ps, w[1], 1, 3, &v)) return -1;
+    *start = MPS_START_GENERATE;
+    *n = (int)v;
+  } else if (strcmp(w[0], "city") == 0) {
+    if (strlen(w[1]) > MPS_CITY_MAX) {
+      set_err(ps, "city file name too long", w[1]);
+      return -1;
+    }
+    for (p = w[1]; *p; p++) {
+      if (*p == '/' || *p == '\\') {
+        set_err(ps, "city is a file name in cities/, not a path", w[1]);
+        return -1;
+      }
+    }
+    *start = MPS_START_CITY;
+    strcpy(city, w[1]);
+  } else {
+    set_err(ps, "start must be scenario, city or generate", w[0]);
+    return -1;
+  }
+  return 0;
+}
+
 static int header_line(Parser *ps, char **w, int nw)
 {
   MpsScript *s = ps->s;
@@ -351,34 +388,7 @@ static int header_line(Parser *ps, char **w, int nw)
   }
   if (strcmp(w[0], "start") == 0) {
     if (once(ps, &ps->seen_start, "start")) return -1;
-    if (nw != 3) return nargs(ps, nw, 3, "start");
-    if (strcmp(w[1], "scenario") == 0) {
-      if (get_num(ps, w[2], 1, 8, &v)) return -1;
-      s->start = MPS_START_SCENARIO;
-      s->start_n = (int)v;
-    } else if (strcmp(w[1], "generate") == 0) {
-      if (get_num(ps, w[2], 1, 3, &v)) return -1;
-      s->start = MPS_START_GENERATE;
-      s->start_n = (int)v;
-    } else if (strcmp(w[1], "city") == 0) {
-      const char *p;
-      if (strlen(w[2]) > MPS_CITY_MAX) {
-        set_err(ps, "city file name too long", w[2]);
-        return -1;
-      }
-      for (p = w[2]; *p; p++) {
-        if (*p == '/' || *p == '\\') {
-          set_err(ps, "city is a file name in cities/, not a path", w[2]);
-          return -1;
-        }
-      }
-      s->start = MPS_START_CITY;
-      strcpy(s->city, w[2]);
-    } else {
-      set_err(ps, "start must be scenario, city or generate", w[1]);
-      return -1;
-    }
-    return 0;
+    return start_words(ps, w + 1, nw - 1, &s->start, &s->start_n, s->city);
   }
   if (strcmp(w[0], "seed") == 0) {
     if (nargs(ps, nw, 2, "seed") || once(ps, &ps->seen_seed, "seed"))
@@ -608,6 +618,22 @@ static int event_line(Parser *ps, char **w, int nw)
       return -1;
     }
     return add_event(ps, frame, MPS_EV_BUDGET, i, 0);
+  }
+  if (strcmp(ev, "start") == 0) {
+    char city[MPS_CITY_MAX + 1];
+    int start, n = 0;
+    if (start_words(ps, w, nw, &start, &n, city)) return -1;
+    if (start == MPS_START_CITY) {
+      for (n = 0; n < s->ncities; n++) {
+        if (strcmp(s->cities[n], city) == 0) break;
+      }
+      if (n == MPS_CITIES) {
+        set_err(ps, "more than 4 different cities to start", city);
+        return -1;
+      }
+      if (n == s->ncities) strcpy(s->cities[s->ncities++], city);
+    }
+    return add_event(ps, frame, MPS_EV_START, start, n);
   }
   /* Saves come in M8. */
   if (strcmp(ev, "save") == 0 || strcmp(ev, "load") == 0) {

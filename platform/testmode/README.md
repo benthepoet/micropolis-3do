@@ -152,7 +152,8 @@ it is arrays, which the ARM60 reads a word at a time
 4. Press Up once for the times, and record them.
 
 The set (`TIER3` in the Makefile) has a new city, a scenario, every tool,
-the budget window, a missing city file, a disaster and a lost scenario.
+the budget window, a missing city file, a disaster, a lost scenario and one
+game after another.
 The other short scripts run only in Opera.
 
 ### Results

@@ -34,7 +34,7 @@ SCRIPTS := $(shell cd $(ROOT) && find tests/scripts -name '*.mps' | grep -v '^te
 # minutes.
 TIER3 := smoke-city smoke-scenario smoke-tools tools-small tools-airport tools-big \
          tools-chalk tools-drags tools-edges tools-overlap budget-menu \
-         city-missing level-3 disasters-yokohama lost
+         city-missing level-3 disasters-yokohama lost games-timers
 
 # A disc of other scripts (SCRIPTS=...) may lack some; the usual one may not.
 TIER3_MISSING := $(if $(filter command line,$(origin SCRIPTS)),true,{ echo "TIER3: no script $$s" >&2; exit 1; })

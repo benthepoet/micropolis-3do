@@ -15,9 +15,9 @@
 # docs/STUB_SPEC.md is the owner-signed spec for these choices.
 #
 # Supported start paths: scenario (-s), load city (-l), generate (-g).
-# A script answers the budget dialog (`budget` events). Losing a scenario
-# has no answer: the simulation stays paused and the run stops there
-# (STUB_SPEC, section 4). Not supported: the splash screen and scenario
+# A script answers the budget dialog (`budget` events) and can start another
+# game (`start` events). Losing a scenario has no other answer: without one
+# the simulation stays paused and the run stops there (STUB_SPEC, section 4). Not supported: the splash screen and scenario
 # picker (Startup 0), which the port replaces (STUB_SPEC, section 5).
 
 # Anything not mirrored is a pure UI command.
@@ -455,6 +455,13 @@ proc UIDidLoadCity {} {
   }
 }
 
+# micropolis.tcl: UIDidntLoadCity. Its message, sound and picture are Tcl
+# calls, which change nothing in the simulation.
+proc UIDidntLoadCity {msg} {
+  sim Fill 0
+  sim UpdateMaps
+}
+
 # micropolis.tcl: UIPlayNewCity, UIGenerateNewCity, DoNewCity,
 # UIDidGenerateNewCity
 proc UIPlayNewCity {} {
@@ -630,7 +637,7 @@ proc ChangeBudget {} {
 
 # micropolis.tcl: UILoseGame. The question's one answer leaves the game
 # (STUB_SPEC, section 4), so the simulation stays paused. HEADLESS:
-# HeadlessLost tells driver.c to allow no more events.
+# HeadlessLost tells driver.c to allow no event but another game.
 proc UILoseGame {} {
   global HeadlessLost
   set HeadlessLost 1
@@ -912,6 +919,37 @@ proc HeadlessBudget {action} {
     reset    { BudgetReset } \
     cancel   { BudgetCancel } \
     default  { error "HeadlessBudget: unknown action $action" }
+}
+
+# Another game after the first (STUB_SPEC, section 5). HEADLESS: a scenario
+# or a new city is reached through UIPickScenarioMode, which empties the map
+# history (InitHistory), so the same one can be chosen again. The rest of
+# the picker is left out: the city it generates to show behind itself, its
+# pause, and its windows. A city is loaded from the menu, as UIDoLoadCity
+# does without its file dialog. The history is emptied there too, because
+# the original does nothing when the city that was loaded last is asked for
+# again, and the port always loads. The level is what the picker's level
+# buttons leave in GameLevel.
+proc HeadlessStart {kind what} {
+  global HeadlessLost GameLevel
+  set HeadlessLost 0
+  InitHistory
+  case $kind in \
+    scenario { UIStartScenario $what } \
+    city     { MakeHistory "DoLoadCity {$what}" } \
+    generate { set GameLevel $what; UIPlayNewCity } \
+    default  { error "HeadlessStart: unknown start $kind" }
+}
+
+# micropolis.tcl: InitHistory, DoLoadCity
+proc InitHistory {} {
+  global MapHistory MapHistoryNum
+  set MapHistory {}
+  set MapHistoryNum -1
+}
+
+proc DoLoadCity {filename} {
+  sim LoadCity $filename
 }
 
 # The editor view's widget path, for driver.c.

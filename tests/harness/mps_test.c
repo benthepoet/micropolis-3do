@@ -87,6 +87,24 @@ int main(void)
     }
     mps_free(&s);
   }
+  {
+    const char *t = HDR "@9 start scenario 8\n@9 start city a.cty\n"
+      "@9 start city b.cty\n@9 start city a.cty\n@10 start generate 3\n";
+    if (mps_parse(t, (long)strlen(t), &s) != 0 || s.nev != 5 ||
+        s.ncities != 2 || strcmp(s.cities[0], "a.cty") ||
+        strcmp(s.cities[1], "b.cty") ||
+        s.ev[0].kind != MPS_EV_START || s.ev[0].a != MPS_START_SCENARIO ||
+        s.ev[0].b != 8 || s.ev[1].a != MPS_START_CITY || s.ev[1].b != 0 ||
+        s.ev[2].b != 1 || s.ev[3].b != 0 ||
+        s.ev[4].a != MPS_START_GENERATE || s.ev[4].b != 3 ||
+        s.start != MPS_START_GENERATE || s.start_n != 1) {
+      printf("FAIL start events: %s\n", s.err);
+      failures++;
+    }
+    mps_free(&s);
+  }
+  good("4 cities", HDR "@1 start city a\n@1 start city b\n"
+       "@1 start city c\n@1 start city d\n@1 start city b\n", 5);
   good("header only", HDR, 0);
   good("answer cancel", HDR "answer budget cancel\n", 0);
   {
@@ -164,6 +182,16 @@ int main(void)
   bad("answer what", HDR "answer lose ok\n", "must be for budget");
   bad("answer twice", HDR "answer budget cancel\nanswer budget cancel\n",
       "repeated header line");
+  bad("start 5 cities", HDR "@1 start city a\n@1 start city b\n"
+      "@1 start city c\n@1 start city d\n@1 start city e\n",
+      "more than 4");
+  bad("start scenario 0", HDR "@1 start scenario 0\n", "out of range");
+  bad("start level 4", HDR "@1 start generate 4\n", "out of range");
+  bad("start path", HDR "@1 start city a/b\n", "not a path");
+  bad("start what", HDR "@1 start over 1\n", "start must be");
+  bad("start alone", HDR "@1 start scenario\n", "wrong number of words");
+  bad("start in the header alone", "micropolis-script 1\nstart city\n",
+      "wrong number of words");
   bad("load", HDR "@1 load 1\n", "reserved");
   bad("save", HDR "@1 save 1\n", "reserved");
   bad("unknown event", HDR "@1 jump\n", "unknown event");

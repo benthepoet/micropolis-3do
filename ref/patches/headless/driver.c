@@ -333,6 +333,7 @@ static char *dump_path = NULL;
 static unsigned long last_state, last_calls;
 static char stop_why[300];
 static char editor_view[256];
+static const char *sim_home;       /* -H, for the cities */
 
 static int read_file(const char *path, char **buf, long *len)
 {
@@ -409,8 +410,8 @@ static int tcl_flag(char *name)
 }
 
 /* STUB_SPEC, sections 4 and 12: while the budget is open, only its own
-   controls work; its sliders and answers need it open; and nothing
-   follows a lost game. Returns -1, with stop_why set, if e breaks that. */
+   controls work; its sliders and answers need it open; and only another
+   game follows a lost one. Returns -1, with stop_why set, if e breaks that. */
 static int check_dialogs(MpsEvent *e)
 {
   int open = tcl_flag("BudgetsVisible");
@@ -419,7 +420,7 @@ static int check_dialogs(MpsEvent *e)
   int allowed = needs_open || e->kind == MPS_EV_TAX ||
                 (e->kind == MPS_EV_OPTION && e->a == MPS_OPT_AUTOBUDGET);
 
-  if (tcl_flag("HeadlessLost")) {
+  if (tcl_flag("HeadlessLost") && e->kind != MPS_EV_START) {
     sprintf(stop_why, "script-error line %d: event after losing", e->line);
     return -1;
   }
@@ -500,6 +501,19 @@ static int run_event(MpsEvent *e)
     break;
   case MPS_EV_DISASTER:
     sprintf(cmd, "HeadlessDisaster %s", mps_disaster_name((int)e->a));
+    break;
+  case MPS_EV_START:
+    if (e->a == MPS_START_SCENARIO) {
+      sprintf(cmd, "HeadlessStart scenario %ld", e->b);
+    } else if (e->a == MPS_START_GENERATE) {
+      sprintf(cmd, "HeadlessStart generate %ld", e->b - 1);
+    } else {
+      if (strlen(sim_home) + MPS_CITY_MAX + 40 > sizeof cmd) {
+        hl_fatal("simhome is too long");
+      }
+      sprintf(cmd, "HeadlessStart city {%s/cities/%s}", sim_home,
+              scr.cities[e->b]);
+    }
     break;
   default:
     sprintf(stop_why, "script-error line %d: unknown event kind %d",
@@ -693,6 +707,7 @@ int main(int argc, char **argv)
        dump_frame == 0)) usage();
   if (mps != NULL) {
     if (classic) usage();
+    sim_home = simhome;
     load_script(mps, simhome, sha);
   }
   if (Startup == 0) {

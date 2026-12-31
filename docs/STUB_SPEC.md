@@ -153,8 +153,8 @@ years for Dullsville, 10 for Bern, Detroit and Rio, 5 for the rest.
 (7,680 frames). That covers the city living on after the
 score. `ScoreType` keeps the scenario's number; what prevents a second
 score is `ScoreWait` staying at 0 (`s_msg.c:81-85`).
-After losing, the script ends: `UILoseGame` has no scripted answer, so the
-result is `stopped no-pending-events`, and it must stop at the same frame
+After losing, only another game can follow. Without one the script ends:
+`UILoseGame` has no scripted answer, so the result is `stopped no-pending-events`, and it must stop at the same frame
 as the reference.
 
 ## 5. Starting, loading and saving
@@ -180,8 +180,8 @@ The picker of the original generates a city to show behind it. The port
 doesn't, because nothing would show it.
 
 **A second game** makes the same calls, on whatever state the first game
-left, as in the original. No test covers that yet. Before M6, the script
-format needs an event that starts another game, so that it is tested.
+left, as in the original. The scripts in `tests/scripts/m6` test it with the
+`start` event (`docs/SCRIPT_FORMAT.md`, section 4).
 
 ### Loading
 

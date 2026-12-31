@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Checks the headless reference's dialogs and auto-goto against
 docs/STUB_SPEC.md: the budget's events and standing answer (sections 3
-and 12), winning and losing (section 4), a new city's level (section 5)
+and 12), winning and losing (section 4), a new city's level and a second
+game (section 5)
 and UIAutoGoto (section 7).
 
 Run in the pinned container, after ref/build/crosscheck.sh or make -C
@@ -189,6 +190,29 @@ def main():
         _, v, _ = run(name, header(name, 2, "generate %d" % level), 1)
         check("generate %d: level and funds" % level,
               (v["GameLevel"], v["TotalFunds"]), (str(level - 1), funds))
+
+    # Another game: after losing, out of a pause, and the same one again. It
+    # starts at speed 3 with its own date, level and money.
+    e, v, calls = run("again", header("again", lost[0] + 50, "scenario 3") +
+                      "@%d start scenario 2\n" % lost[0], lost[0] + 1)
+    ends("a game follows a lost one", e, "%d done" % (lost[0] + 50))
+    check("it is San Francisco, in 1906", (v["ScenarioID"], v["CityTime"],
+                                           v["SimSpeed"]), ("2", "290", "3"))
+    for name, ev, want in (
+            ("second", "start generate 3", ("0", "2", "5000")),
+            ("second-same", "start scenario 1", ("1", "0", "5000")),
+            ("second-city", "start city kobe.cty", ("0", "0", None))):
+        _, v, calls = run(name, header(name, 200) + "@100 pause\n@100 %s\n"
+                          % ev, 101)
+        check(name + ": scenario, level and funds",
+              (v["ScenarioID"], v["GameLevel"],
+               want[2] and v["TotalFunds"]), want)
+        check(name + ": a new game began at that frame",
+              frames_of(calls, "UINewGame").count(101), 1)
+    e, _, _ = run("open-start", header("open-start", 200) +
+                  "@100 budget open\n@100 start scenario 2\n")
+    ends("no game starts while the budget is open", e,
+         "100 stopped script-error line 18: the budget is open")
 
     # Auto-goto: with the editor's switch on, the call also updates the
     # maps, which queues a screen update (UpdateDelayed). The camera doesn't

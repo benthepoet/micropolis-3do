@@ -58,6 +58,7 @@ def script(number):
 
     frame = 0
     x, y = 60, 50                       # the tile the editor starts on
+    started = set()
 
     def add(text):
         lines.append("@%d %s" % (frame, text))
@@ -109,6 +110,18 @@ def script(number):
             if r.random() < 0.3:
                 add("budget reset")
             add("budget " + r.choice(["continue", "cancel"]))
+        else:
+            city = r.choice(CITIES) if r.random() < 0.9 else "nothere.cty"
+            kind = r.choice(["scenario %d" % r.randint(1, 8), "city " + city,
+                             "generate %d" % r.randint(1, 3)])
+            # The format allows four different cities.
+            if kind.startswith("city"):
+                started.add(city)
+                if len(started) > 4:
+                    continue
+            add("start " + kind)
+            if kind != "city nothere.cty":
+                x, y = 60, 50           # a new game puts the editor back
 
 
 def result(command, path):
