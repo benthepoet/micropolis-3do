@@ -248,9 +248,12 @@ def by_tile(text, name):
 
 
 def scripts():
-    """Every script that presses a tool's button."""
+    """Every script that presses a tool's button, in one game. The disc can't
+    ask for every other game that a script can start: only platform/runner
+    plays those scripts, until the Start screen is there."""
     found = [p for p in sorted(glob.glob("tests/scripts/*/*.mps"))
-             if re.search(r"^@\d+ c?down ", open(p).read(), re.M)]
+             if re.search(r"^@\d+ c?down ", open(p).read(), re.M) and
+             not re.search(r"^@\d+ start ", open(p).read(), re.M)]
     if len(found) < 13:
         sys.exit("inputcheck: only %d scripts use a tool" % len(found))
     return found
