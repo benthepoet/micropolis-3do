@@ -88,12 +88,30 @@ load(const char *path, long *size)
     return data;
 }
 
-int
-host_ready(const char *name, long size)
+void
+host_drop(void)
 {
     if (kept.data != NULL)
         UnloadFile(kept.data);
-    clean(kept_path, name);
+    kept.data = NULL;
+}
+
+const char *
+host_kept(void)
+{
+    return kept.data;
+}
+
+int
+host_ready(const char *name, long size)
+{
+    char path[128];
+
+    clean(path, name);
+    if (kept.data != NULL && strcmp(path, kept_path) == 0)
+        return 1;
+    host_drop();
+    strcpy(kept_path, path);
     kept.data = (char *)load(kept_path, &kept.size);
     if (kept.data != NULL && kept.size != size) {
         UnloadFile(kept.data);

@@ -18,6 +18,9 @@ typedef struct LivePlace {
 
 extern const LivePlace live_places[];
 extern const int live_nplaces;
+#define LIVE_CITIES 24           /* first the cities, */
+#define LIVE_SCENARIO(n) (LIVE_CITIES + (n) - 1)     /* 1 to 8, */
+#define LIVE_NEW (LIVE_CITIES + 8)                   /* and a new city */
 
 /* The original has no limit. It makes at most one sprite of each of its 8
  * types besides explosions, which last a few frames each. */
@@ -40,7 +43,12 @@ typedef struct LiveShown {
 } LiveShown;
 
 /* The requests. Each is one of the original's menu entries. */
-#define LIVE_PLACE 1             /* arg: an index into live_places */
+#define LIVE_PLACE 1             /* arg: LIVE_GAME(place, level) */
+/* place: an index into live_places. level: a new city's, 0 to 2, easy to
+ * hard. The others have their own. */
+#define LIVE_GAME(place, level) ((place) + 256 * (level))
+#define LIVE_PLACE_OF(arg) ((arg) % 256)
+#define LIVE_LEVEL_OF(arg) ((arg) / 256)
 #define LIVE_PRIORITY 2          /* 0 to 4 */
 #define LIVE_PAUSE 3             /* arg: 1 to pause, 0 to go on */
 #define LIVE_DISASTER 4          /* an index into live_disasters */
@@ -63,7 +71,8 @@ extern const char *const live_disasters[];
 extern const int live_ndisasters;
 
 /* The place's file on the disc, for the host to check before it asks for
- * the place (docs/STUB_SPEC.md, section 5). to holds LIVE_PATH bytes. */
+ * the place (docs/STUB_SPEC.md, section 5). Not a new city's, which has none.
+ * to holds LIVE_PATH bytes. */
 #define LIVE_PATH 64
 void live_file(int place, char *to);
 /* Starts the program with a place. Call it once. level is a new city's: 0 to

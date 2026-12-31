@@ -3,12 +3,21 @@
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
 the city map and the overlays, and M5 the cursor, the tools with their screen, and the HUD.
-Screens, saving and sound come in later milestones.
+M6 adds the title, the Start screen and the scenarios' briefings.
+The other screens, saving and sound come in later milestones.
 
 ```sh
 container/run.sh make -C platform/play          # build/play/micropolis-play.iso
 container/run.sh make -C platform/play check    # in Opera, against the original
 ```
+
+**Starting.** P leaves the title. On the Start screen Up and Down choose a new
+city, the list of the original's 24 cities, or one of the 8 scenarios, and L and
+R a new city's level. A goes on: a scenario shows its briefing first. A small map
+shows the city that is chosen. The game's menu opens the same screen, with B to
+go back to the game.
+
+On the map:
 
 | Button | Does |
 | --- | --- |
@@ -24,7 +33,7 @@ container/run.sh make -C platform/play check    # in Opera, against the original
 
 | Line | Does |
 | --- | --- |
-| City | A loads one of seven cities or the 8 scenarios, or starts a new city: a random map with $20,000 |
+| Another city | A opens the Start screen |
 | Speed | The original's five |
 | Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
 | Follow | Left and Right choose one of the kinds of sprite there are now, and A keeps the view on it: until it is gone, or you move, go somewhere with the city map, or build |
@@ -46,7 +55,7 @@ The cursor is a frame around the tiles the tool would use: 1, 3 by 3, 4 by 4 or
 city, tax rate and demand at the top, and the tool in hand with its price at the
 bottom. The names and prices are the original's, but the park shows the $10 it
 costs, not $20 (BUG-003). "Paused" stands between them. What the player must know
-comes in red in place of the tool, even with the HUD hidden: loading, a file that
+comes in red in place of the tool, even with the HUD hidden: loading, a disc that
 can't be read, or a lost scenario. While the HUD is there the view goes 20 pixels
 further past the map's top and 16 past its bottom, so that no tile stays behind
 it. A red text in the bottom bar does the same at the bottom.
@@ -57,6 +66,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | --- | --- |
 | `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
+| `begin.c`, `../video/startview.c` | The title, the Start screen, its list of cities and the briefings: the buttons and files, and the drawing. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
 | `../video/chalkview.c` | The chalk's lines. `live.c` lists them (`../video/chalk.h`). |
@@ -128,16 +138,22 @@ and `platform/video/`.
   player: once a year if the city's budget isn't automatic (Deadwood,
   Medieval Isle), and when a city can't pay. Until M7 builds the screen, the
   disc answers Continue at once.
-- **A city's file is read whole and checked first.** If that fails, the
-  HUD says so and the running city goes on.
+- **The screens before a game call nothing in the core**
+  (`docs/STUB_SPEC.md`, section 5). They are the design's own pictures
+  (`tools/ui/startart.py`), with the chosen row and the levels drawn over them in
+  other colours. The city's task, which holds meanwhile, reads the disc for them,
+  so the buttons never wait for it.
+- **A city's file is read whole and checked first**, while the Start screen shows
+  its map. The game then starts with that very file. If it can't be read the
+  Start screen says so, and A tries again. The city behind it stays.
 - **A second city** starts from where the last one left off, as in the
   original (`platform/preview/README.md`, "Switching cities"). The scripts in
   `tests/scripts/m6` compare that (`docs/STUB_SPEC.md`, section 5).
 
 ## The check
 
-**The controller** (PORT_PLAN, M5's gate). `inputcheck.py` turns each of the 13
-test scripts that use a tool into button presses: the D-pad to the tile, A down,
+**The controller** (PORT_PLAN, M5's gate). `inputcheck.py` turns each of the 15
+test scripts that use a tool or start another game into button presses: the D-pad to the tile, A down,
 along every tile the script's drag crosses, A up. They run through the same
 input code and city on the PC. Every line of the result, with the state and the
 hash of every call, must be the script's golden trace. That is the same tool
@@ -151,17 +167,19 @@ overlaps, no money and lines that join by themselves.
 - `cursortest.c` has a city that refuses requests, as a full queue would. What
   it was told must still be a mouse's.
 
-`playcheck.py` runs the same 13 scripts on the disc, in Opera. It also plays
+`playcheck.py` runs the same 15 scripts on the disc, in Opera. It also plays
 four cities from an empty map with the controller, between them with all 18
 tools, two of them zoomed out, and two with A still down at the end. The disc
 logs what reached the city and at which frame, and the original does the same
 with its mouse. The state, the calls and the picture with its cursor must be
 the original's.
 
-A new city begun from another game is compared only by `platform/runner`, with
-the scripts in `tests/scripts/m6`. The controller can't ask for all their games
-yet, so `inputcheck.py` leaves them out. The check here sees only that the cursor
-and the core both have the bulldozer again.
+**Another game.** Two of the 15 scripts are `games-lost` and `games-won`, which
+start games of every kind after one is lost or won. The other three in
+`tests/scripts/m6` are left to `platform/runner`: `games-kinds` asks for a city's
+file that isn't there, which this disc refuses before the core hears of it, and
+`games-budget` and `games-timers` use the budget screen, which M7 builds. One
+more run sees that the cursor and the core both have the bulldozer again.
 
 **The rest:**
 
@@ -206,9 +224,21 @@ area value with them on the PC, since no city has them all.
 
 `zoomtest.c` changes the overlay and its areas too.
 
-Seven more runs are of a player: one starts a second new city; one loses Hamburg, and then no tool works; one scrolls, opens the
-menu, loads Tokyo and sends the monster; one tries the other buttons and menu
-lines; one chooses overlays; one loads all 16 places in turn; and one has two bad files.
+**The screens before a game.** One run goes through the title, every row of the
+Start screen, the levels, all 24 cities and the 8 briefings, with and without a
+game behind them. Each of its 92 pictures must be exactly the design's. Its last
+quick presses see that A counts only for the row it was pressed on.
+Nor does A count until the screen it is pressed for has been there for 0.4
+seconds, so a double tap on "Another city" doesn't end the city.
+`begintest.c` runs the same buttons and files (`begin.c`) on the PC with 120,000
+interruptions: the display's task comes in while the city's is reading. What it
+draws from must be there, and be the right one. Opera reads too fast for that.
+
+More runs are of a player: one starts a second new city; one loses Hamburg, and
+then no tool works; one scrolls, starts Tokyo and sends the monster; one tries
+the other buttons and menu lines; one chooses overlays; four start every city,
+scenario and level in turn; one has three bad files; and one has a picture
+missing.
 `pacetest.c` checks the pace on the PC.
 
 ## Measured
@@ -364,6 +394,14 @@ shows, and to mend the icons that the old frame touched, and nobody would see a
 difference: the city holds, nothing moves, and either way the choice shows with
 the next picture.
 
+**The screens before a game** (Opera, 2026-12-31) are drawn whole, on each of the
+two screens, when something changes and not otherwise: the title in 8.8 ms, the
+Start screen and the list in 9 to 11, and a briefing over its map in 25. A
+picture has 33, and no city runs meanwhile. They take 24 KB of video memory for
+the small map. While one is open its picture takes up to 38 KB more, and the city
+that is chosen 27 KB of main memory. The title's takes 154 KB, before there is a
+game.
+
 **Late pictures, corrected.** The figures above this section say that no picture
 was late. The count was wrong. The display worked out from the time how many
 blanks had passed, and a picture that took close to one blank then waited one
@@ -374,6 +412,19 @@ themselves, and so does the count of late pictures: none, in all of the above.
 ## On the FZ-1
 
 The figures are in the menu now: turn on its Figures line for a photo of them.
+
+M6's checklist, for the screens before a game:
+
+1. **The title:** how long from switching on until it shows, and is it sharp and
+   whole on the CRT?
+2. **The Start screen:** is all of it easy to read? Go down the scenarios: how
+   long does each small map take to come, and does the list still answer at once?
+3. **The list of cities:** the same. Is it easy to use, and are the names fine?
+4. **A briefing**, then A: how long until the city is there?
+5. **The drawing times:** after a briefing, open the menu in the game. Its first
+   line has the longest drawing of the title and lists, and of a briefing. A
+   photo of it, please: the briefing mixes with the whole screen, whose cost the
+   emulator doesn't show.
 
 M5's checklist, for the HUD:
 
@@ -398,7 +449,7 @@ For the chalk (the tool before the eraser):
    too?
 2. **The eraser:** on any tile that a line crosses, it takes the whole line.
 
-And for the cursor and the tools (start with a new city: P, Left, A):
+And for the cursor and the tools (start with a new city: P at the title, then A):
 
 1. **The cursor:** is it easy to see on the CRT, in both views? Does it answer
    at once, and is its speed right, both a step at a time and held down?
@@ -410,8 +461,7 @@ And for the cursor and the tools (start with a new city: P, Left, A):
 
 M3's checklist (PORT_PLAN, "Milestones").
 
-1. **The load:** how long from switching on to the city, and does Tokyo load
-   from the menu?
+1. **The load:** how long does Tokyo take from the menu's Start screen?
 2. **The picture:** is everything inside the safe area, and are the colours
    right? Any flicker or tearing while it scrolls, or while it stands still?
 3. **Moving things:** in Tokyo, send the monster from the menu, then follow it

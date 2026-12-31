@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Just enough of the 3DO's drawing calls for zoomtest.c to run the views on
- * the PC. Written for that test: not the SDK's headers. The cel's fields and
+ * the PC, and for begintest.c. Written for those tests: not the SDK's headers. The cel's fields and
  * where they are in its two PRE words are the hardware's. */
 #ifndef PCSTUB_GRAPHICS_H
 #define PCSTUB_GRAPHICS_H
@@ -69,6 +69,7 @@ typedef struct Rect {
 #define SetFGPen(gc, colour) ((gc)->pen = (colour))
 
 void *LoadFile(const char *name, s32 *size, u32 type);
+void UnloadFile(void *file);
 void *AllocMem(s32 size, u32 type);
 void FillRect(Item bitmap, GrafCon *gc, const Rect *r);
 void DrawCels(Item bitmap, CCB *first);

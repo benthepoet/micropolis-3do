@@ -194,6 +194,11 @@ Err cm_init(const char **what)
     (to)[1] = right; \
 } while (0)
 
+const u32 *cm_tiles(void)
+{
+    return art;
+}
+
 void cm_read(const unsigned short *map, Overlay *o)
 {
     int x, y;

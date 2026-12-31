@@ -39,7 +39,7 @@ OPTIONS = ("autobudget autogoto autobulldoze disasters sound animation "
            "messages notices").split()
 LEFT, RIGHT, UP, DOWN, USE = 1, 2, 4, 8, 16
 BUTTONS, TAKE, ASK = 0, 1, 2
-PRIORITY, PAUSE, DISASTER = 2, 3, 4
+PLACE, PRIORITY, PAUSE, DISASTER = 1, 2, 3, 4
 OPTION, PAN, BUDGET, TAX, SPEED = 9, 10, 11, 12, 13
 DISASTERS = "monster tornado earthquake fire flood meltdown".split()
 W, H = 120, 100
@@ -52,6 +52,14 @@ def places():
     body = body[:body.index("};")]
     found = re.findall(r'\{ "[^"]*", (?:"([^"]*)"|NULL), (\d)', body)
     return [f or int(n) for f, n in found]
+
+
+def place_of(start):
+    """A start's index into them, and its level, from 0."""
+    kind, arg = start
+    return places().index({"generate": 0, "city": arg}.get(kind) if
+                          kind != "scenario" else int(arg)), \
+        int(arg) - 1 if kind == "generate" else 0
 
 
 def f32(v):
@@ -128,10 +136,9 @@ def parse(path):
 
 
 def presses_for(head, events):
-    level = int(head["start"][1]) - 1 if head["start"][0] == "generate" else 0
-    p = Presses(level, [head["option"][o] for o in OPTIONS],
+    p = Presses(place_of(head["start"])[1], [head["option"][o] for o in OPTIONS],
                 int(head["priority"][0]), int(head["speed"][0]))
-    tool = None
+    tool = "dozer"
     way, start = None, None     # a constrained drag's: "x", "y" or not yet
     for frame, what, args in events:
         if what == "tool":
@@ -140,6 +147,10 @@ def presses_for(head, events):
         elif what == "option":
             p.add(frame, ASK, OPTION,
                   2 * OPTIONS.index(args[0]) + int(args[1]))
+        elif what == "start":
+            place, level = place_of(args)
+            p.add(frame, ASK, PLACE, place + 256 * level)
+            p.at, tool = START, "dozer"
         elif what == "disaster":
             p.add(frame, ASK, DISASTER, DISASTERS.index(args[0]))
         elif what in ("pause", "resume"):
@@ -206,13 +217,11 @@ def run(cmd):
 
 
 def play(name, head, presses):
-    start = head["start"]
-    place = {"generate": 0, "city": start[1]}[start[0]]
     path = "%s/%s.txt" % (OUT, name)
     presses.write(path)
     # Some of the random runs have room for 4 strokes of chalk only.
     few = "-few" if re.match(r"random-\d*[37]$", name) else ""
-    return run(["build/play/inputtest" + few, str(places().index(place)),
+    return run(["build/play/inputtest" + few, str(place_of(head["start"])[0]),
                 head["seed"][0], head["frames"][0], head["every"][0], path])
 
 
@@ -248,14 +257,26 @@ def by_tile(text, name):
 
 
 def scripts():
-    """Every script that presses a tool's button, in one game. The disc can't
-    ask for every other game that a script can start: only platform/runner
-    plays those scripts, until the Start screen is there."""
-    found = [p for p in sorted(glob.glob("tests/scripts/*/*.mps"))
-             if re.search(r"^@\d+ c?down ", open(p).read(), re.M) and
-             not re.search(r"^@\d+ start ", open(p).read(), re.M)]
-    if len(found) < 13:
-        sys.exit("inputcheck: only %d scripts use a tool" % len(found))
+    """Every script that presses a tool's button or starts another game. Not
+    one that asks for a city's file that isn't there: the game finds that out
+    before it asks the core (docs/STUB_SPEC.md, section 5). Nor one that starts
+    a game and does more on the budget screen than close it: the game closes it
+    itself until M7 builds it."""
+    found, starts = [], 0
+    for p in sorted(glob.glob("tests/scripts/*/*.mps")):
+        text = open(p).read()
+        started = re.findall(r"^@\d+ start (\w+) (\S+)", text, re.M)
+        if any(k == "city" and c not in places() for k, c in started):
+            continue
+        if started and (not re.search(r"^answer budget continue", text, re.M) or
+                        re.search(r"^@\d+ (fund|budget cancel)", text, re.M)):
+            continue
+        if started or re.search(r"^@\d+ c?down ", text, re.M):
+            found.append(p)
+            starts += bool(started)
+    if len(found) < 15 or starts < 2:
+        sys.exit("inputcheck: only %d scripts use a tool or start a game, "
+                 "%d of them a game" % (len(found), starts))
     return found
 
 
@@ -274,8 +295,10 @@ def as_presses(path):
         open(path, "w").write(text)
         want = frames_of(run(REFSIM + ["-r", path]))
     else:
-        want = frames_of(open(path.replace("/scripts/", "/golden/")[:-4]
-                              + ".result").read())
+        golden = path.replace("/scripts/", "/golden/")[:-4] + ".result"
+        # A new script has none yet (tests/scripts/PENDING).
+        want = frames_of(open(golden).read() if os.path.exists(golden) else
+                         run(REFSIM + ["-r", path]))
     head, events = parse(path)
     return (head, presses_for(head, events)), want
 
@@ -288,8 +311,10 @@ def script(path):
     return same(name, frames_of(text), want) or \
         "%s: %d requests, %d lines equal to %s" % (
             name, asked, len(want),
-            "the original with its points on whole tiles"
-            if chalk(path) else "its golden trace")
+            "the original with its points on whole tiles" if chalk(path) else
+            "its golden trace" if os.path.exists(path.replace(
+                "/scripts/", "/golden/")[:-4] + ".result") else
+            "the original")
 
 
 def mouse(text):

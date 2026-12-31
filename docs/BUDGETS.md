@@ -5,7 +5,7 @@ Version 1, for M0b. The plan has this table updated at every milestone.
 
 **Everything fits.** The game uses about 1,345 KB of the 1,472 KB of main
 memory a program gets, with every sound it needs loaded. That leaves
-127 KB spare, and about 259 KB of video memory besides.
+127 KB spare, and about 235 KB of video memory besides.
 
 ## What there is
 
@@ -42,6 +42,9 @@ there.
 | Rounding and allocation overhead | 8 | Estimate |
 | **Spare** | **127** | |
 
+While a city is loaded, or chosen on the Start screen, its file takes 27 KB of
+the spare. The core reads it from there.
+
 The harness, its traces and the test scripts aren't here, because test
 builds don't load sounds.
 
@@ -52,12 +55,13 @@ drawn rarely, so they go here first:
 
 | Use | KB |
 | --- | --- |
-| Full-screen picture (title, notices), 16-bit | 150 |
+| Full-screen picture (title, notices), 16-bit. The Start screen, its list and the briefings take 38 KB at most of the same room | 150 |
 | Saving: the packer's memory, the city and the packed save (`docs/SAVE_SIZES.md`) | 71 |
 | Text and HUD bitmaps | 40 |
 | The city map's picture (`platform/video/citymap.c`), kept all the time | 94 |
 | Chalk: its lines twice, and 800 cels (`platform/video/chalk.h`, `chalkview.c`), kept all the time | 94 |
-| **Spare** | **259** |
+| The Start screen's small map (`platform/video/startview.c`), kept all the time | 24 |
+| **Spare** | **235** |
 
 ## Tiles and palettes
 
