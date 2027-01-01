@@ -41,7 +41,7 @@ LEFT, RIGHT, UP, DOWN, USE = 1, 2, 4, 8, 16
 BUTTONS, TAKE, ASK = 0, 1, 2
 PLACE, PRIORITY, PAUSE, DISASTER = 1, 2, 3, 4
 OPTION, PAN, BUDGET, TAX, SPEED = 9, 10, 11, 12, 13
-DISASTERS = "monster tornado earthquake fire flood meltdown".split()
+DISASTERS = "monster fire flood meltdown tornado earthquake".split()
 W, H = 120, 100
 START = (W // 2, H // 2)
 

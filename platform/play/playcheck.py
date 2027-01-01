@@ -71,7 +71,7 @@ OUT = "build/play"
 WORK = OUT + "/check"
 REFSIM = ["build/ref-gcc-O0/refsim", "-H", REF, "-T",
           "ref/patches/headless/headless.tcl"]
-DISASTERS = ["monster", "tornado", "earthquake", "fire", "flood", "meltdown"]
+DISASTERS = inputcheck.DISASTERS
 WORLD_Y = 100
 
 # name, place, seed, frame, tick, events, view. An event is a script's, at a
@@ -144,6 +144,10 @@ CASES = [
     # The tools' screen (PICK), with the map around it.
     ("kobe-tools", "kobe.cty", 7, 333, 6, [], (700, 900)),
     ("tokyo-out-tools", 5, 3, 250, 3, MONSTER, (321, 322)),
+    # The menu (PICK), with the map behind it, its bolts and sprites too.
+    ("tokyo-out-menu", 5, 3, 250, 3, MONSTER, (321, 322)),
+    ("tokyo-question-menu", 5, 3, 200, 2, MONSTER, (5, 160, 180)),
+    ("deadwood-menu", "deadwood.cty", 1, 640, 3, [], (1552, 992)),
 ]
 # 1: the zoomed-out view. 2: the same, after moving and zooming all through
 # the run (main.c, wander).
@@ -151,7 +155,8 @@ ZOOM = {"kobe-out": 2, "deadwood-out": 2, "wetcity-out": 2, "yokohama-out": 2,
         "tokyo-out": 2, "tokyo-out-dark": 2, "bern-out": 1,
         "boston-out-quake": 1, "tokyo-map-out": 1, "happisle-out-overlays": 2,
         "deadwood-out-power": 2, "kobe-out-hud": 2, "wetcity-out-hud": 2,
-        "tokyo-out-hud": 1, "tokyo-out-tools": 1, "happisle-out-hud-all": 2}
+        "tokyo-out-hud": 1, "tokyo-out-tools": 1, "happisle-out-hud-all": 2,
+        "tokyo-out-menu": 1}
 RULES = overlays.Rules(REF)
 KINDS = len(overlays.NAMES)
 OVERLAY = {"tokyo-overlays": KINDS, "happisle-out-overlays": KINDS,
@@ -171,11 +176,14 @@ FACTORIES = {
     "tokyo-factories": {(643, 0), (652, 0), (688, 0), (643, 1), (688, 1)},
 }
 STATUS, MENU, MAP, HUD, PICKING = 1, 2, 3, 5, 6
-PICK = {"kobe-tools": 3, "tokyo-out-tools": 16}
-OVER = {"happisle-status": STATUS, "medisle-menu": MENU, "kobe-map": MAP,
+# A tool, or what menu.h's mn_show takes: a line of the menu, 10 more for what
+# is beside it, or 20 and a disaster's question.
+PICK = {"kobe-tools": 3, "tokyo-out-tools": 16, "medisle-menu": 16,
+        "tokyo-out-menu": 14, "tokyo-question-menu": 23, "deadwood-menu": 15}
+OVER = {"happisle-status": STATUS, "kobe-map": MAP,
         "wetcity-map": MAP, "tokyo-map-out": MAP, "kobe-map-overlays": MAP}
 OVER.update((c[0], HUD) for c in CASES if "-hud" in c[0])
-OVER.update((name, PICKING) for name in PICK)
+OVER.update((name, MENU if "-menu" in name else PICKING) for name in PICK)
 # How much further the view goes past the map's top and bottom with the HUD.
 UP, DOWN = 20, 16
 ORIGINAL = mockups.Original(REF)
@@ -188,6 +196,63 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
 places = inputcheck.places
+
+
+class Menu:
+    """The menu as the player finds it: the design's, and what the buttons
+    do there, written again here."""
+    LINES = mockups.MENU + ("Testing",)
+    DIM = {"Budget", "Evaluation", "Graph", "Save City"}
+    TESTS = ("Follow", "Pictures", "Figures", "Menu ms", "Start ms",
+             "Briefing ms", "Map ms")
+    CHOICES = {"Disasters": mockups.DISASTERS,
+               "Options": tuple(o for o, _ in mockups.OPTIONS),
+               "Speed": mockups.SPEEDS, "Testing": TESTS[:3]}
+
+    def __init__(self, entry="Maps"):
+        self.entry = entry
+
+    @staticmethod
+    def way(lines, was, want, out=()):
+        """The shortest way up or down, round the ends."""
+        lines = [v for v in lines if v not in out]
+        by = (lines.index(want) - lines.index(was)) % len(lines)
+        back = len(lines) - by
+        return ["down"] * by if by <= back else ["up"] * back
+
+    def to(self, entry, item=None):
+        """The buttons from the map to a line, and to one beside it, and A."""
+        keys = ["p"] + self.way(self.LINES, self.entry, entry, self.DIM)
+        self.entry = entry
+        keys.append("a")
+        if item:
+            lines = self.CHOICES[entry]
+            keys += self.way(lines, lines[0], item) + ["a"]
+        if entry == "Disasters" and item:
+            keys += ["down", "a"]    # I guess so.
+        return keys
+
+    @staticmethod
+    def draw(s, entry, beside=False, at=0, asking=False, yes=0, options=(),
+             priority=2, paused=False, tests=("", "", ""), dim=DIM):
+        """tests: what is beside the first of them. The times aren't drawn."""
+        if asking:
+            mockups.question_over(s, ORIGINAL, at, yes)
+            return
+        items = ()
+        if beside:
+            items = {
+                "Disasters": [(t, 0, "") for t in mockups.DISASTERS],
+                "Options": [(t, on, "On" if on else "Off") for (t, _), on in
+                            zip(mockups.OPTIONS, options)],
+                "Speed": [(t, 1, "*" if i == 4 - priority else
+                           "On" if t == "Pause" and paused else "")
+                          for i, t in enumerate(mockups.SPEEDS)],
+                "Testing": [(t, v != "Off", v) for t, v in
+                            zip(Menu.TESTS, tuple(tests) + ("",) * 4)],
+            }[entry]
+        mockups.menu_over(s, Menu.LINES.index(entry), items, at, Menu.LINES,
+                          dim)
 
 
 def request(event):
@@ -483,7 +548,7 @@ PRICE = "$1", mockups.YELLOW
 
 
 def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
-            cursor=None, hud=None, pick=None, chalk=()):
+            cursor=None, hud=None, pick=None, chalk=(), menu=None):
     values = displayed(d, tick)
     for i in range(len(values)):
         if RULES.tile(kind, raw(d, *divmod(i, WORLD_Y))) == 0:
@@ -510,6 +575,11 @@ def picture(d, tick, sx, sy, path, with_sprites=True, small=False, kind=0,
         s = mockups.Screen()
         s.px = rows
         mockups.tools_over(s, ORIGINAL, pick, TOOLS[pick][1])
+    if menu:
+        s = mockups.Screen()
+        s.px = rows
+        s.shade()
+        Menu.draw(s, **menu)
     render.write_png(path + ".png", rows)
     return b"".join(struct.pack(">320H", *r) for r in rows)
 
@@ -668,6 +738,15 @@ def case(c):
     if (d["ShakeNow"] == 0) != (dx == 0 and dy == 0):
         return "FAILED %s: shake %d %d, ShakeNow %d" % (
             name, dx, dy, d["ShakeNow"])
+    menu = None
+    if over == MENU:
+        beside, line = divmod(PICK[name], 10)
+        menu = {"entry": "Disasters" if beside == 2 else Menu.LINES[line],
+                "beside": beside > 0, "asking": beside == 2,
+                "at": line if beside == 2 else 0,
+                "options": [on for _, on in options(place)],
+                "priority": ([int(e.split()[1]) for _, e in events
+                              if e.startswith("priority")] or [2])[-1]}
     # Half of each step when zoomed out, rounded down.
     vx = clamp(sx - dx // by, -16, right)
     vy = clamp(sy - dy // by, top, bottom)
@@ -675,8 +754,8 @@ def case(c):
         path = "%s/%s.pc%s" % (WORK, name,
                                "." + overlays.NAMES[kind] if tour else "")
         pc = city_map(d, view, by, path, kind) if over == MAP else picture(
-            d, tick, vx, vy, path, True, zoom > 0, kind, hud=hud,
-            pick=PICK.get(name))
+            d, tick, vx, vy, path, True, zoom > 0, kind, hud=hud, menu=menu,
+            pick=None if menu else PICK.get(name))
         png(turns[turn] if tour else shot)
         data = open(turns[turn] if tour else shot, "rb").read()
         wrong = sum(data[i:i + 2] != pc[i:i + 2] for i in range(0, len(pc), 2)
@@ -688,14 +767,14 @@ def case(c):
         error = overlay_error(name, d, over, vx, vy, 8 if zoom else 16)
         if error:
             return "FAILED %s: %s" % (name, error)
-    if over in (STATUS, MENU):
-        error = text_error(data, over, said, d)
+    if over == STATUS:
+        error = text_error(data, said, d)
         if error:
             return "FAILED %s: %s" % (name, error)
     # What each case is for must be in its picture.
     if (isinstance(c[6], int) or len(c[6]) == 3) and pc == picture(
             d, tick, vx, vy, "%s/%s.none" % (WORK, name), False, zoom > 0,
-            hud=hud):
+            hud=hud, menu=menu):
         return "FAILED %s: the sprite isn't in the picture" % name
     if name in FACTORIES:
         seen = set()
@@ -744,25 +823,15 @@ def overlay_error(name, d, over, vx, vy, tile):
 def in_box(pixel, over):
     """Whether a pixel is in the box of the text (main.c, SAFE_X and on)."""
     x, y = pixel % 320, pixel // 320
-    return over in (STATUS, MENU) and 16 <= x < 16 + 288 and \
-        16 <= y < 16 + 10 * (3 if over == STATUS else 10)
+    return over == STATUS and 16 <= x < 16 + 288 and 16 <= y < 16 + 10 * 3
 
 
-def text_error(data, over, said, d):
+def text_error(data, said, d):
     """What is wrong with the text over the map, or None."""
     rows = re.findall(r"play: row (.*)", said)
-    if over == STATUS:
-        want = ["People %d" % d["CityPop"],
-                r"Frame \d+ ms, worst \d+, \d+ a second",
-                r"Drawing \d+\.\d ms worst, 30/20"]
-    else:
-        moving = min([s[0] for s in sprites(d)] or [0])
-        want = [r"\* Another city", "  Speed: Normal", "  Disaster: Monster",
-                "  Follow: " + (SPRITES[moving - 1] if moving else
-                                "nothing is moving"),
-                "  Pictures: 30 a second, 20 still", "  Figures: no",
-                "  Pause: no", "  Overlay: Micropolis Overall Map",
-                "  City map", r"Left, right: change\. A: do\. P: back"]
+    want = ["People %d" % d["CityPop"],
+            r"Frame \d+ ms, worst \d+, \d+ a second",
+            r"Drawing \d+\.\d ms worst, 30/20"]
     if len(rows) != len(want) or not all(
             re.fullmatch(w, r) for w, r in zip(want, rows)):
         return "the text is %s, not %s" % (rows, want)
@@ -926,8 +995,7 @@ def player(name):
             if what != "map":
                 uses.append((tuple(at),))
             if what == "map":
-                keys = [(0, 4, "p"), (12, 4, "up"), (24, 4, "a"),
-                        (100, 40, "a")]
+                keys = [(0, 4, "p"), (16, 4, "a"), (100, 40, "a")]
             for after, length, key in keys:
                 presses.extend(["--press", "%d:%d:%s" % (t + after, length,
                                                          key)])
@@ -1028,8 +1096,8 @@ def restarted(_):
     """A new city from a new city: the original takes the bulldozer in hand
     again, so the cursor must have it too, back in the middle."""
     # The road is three before the bulldozer.
-    presses, _ = pressed(900, ["l", "l", "l", "right", "p", "a"] +
-                         keys_to(0, 2))
+    presses, _ = pressed(900, ["l", "l", "l", "right"] +
+                         Menu().to("Choose City!") + keys_to(0, 2))
     line = "%d 42 1100 16 48 3 4 0 0" % places().index(0)
     code, text, said = opera("restarted", disc("restarted", line), presses + [
         "--frames", "20000", "--until", "play: held"])
@@ -1046,7 +1114,7 @@ def restarted(_):
 
 def chalk_map(_):
     """The city map with the chalk's lines, and without: only they differ."""
-    presses, shots, t = [], [], 2400
+    presses, shots, t, menu = [], [], 2400, Menu()
 
     def press(keys, length=4, after=16):
         nonlocal t
@@ -1054,9 +1122,9 @@ def chalk_map(_):
         t += length + after
 
     def city_map_shot():
-        # Paused first, so that nothing else changes. The menu keeps its place.
-        for key in ("p", "a") if shots else (
-                "p", "up", "up", "up", "a", "down", "down", "a"):
+        # Paused first, so that nothing else changes.
+        for key in ([] if shots else menu.to("Speed", "Pause") + ["p"]
+                    ) + menu.to("Maps"):
             press(key)
         t_ = t + 60
         shots.append("%s/chalk-map-%d.rgb555" % (WORK, len(shots)))
@@ -1103,10 +1171,10 @@ def chalk_map(_):
     press("left", after=80)
     t = city_map_shot()
     press("c")
-    more, t = pressed(t, ["p", "down", "a"] + keys_to("yokohama.cty"))
+    more, t = pressed(t, menu.to("Choose City!") + keys_to("yokohama.cty"))
     presses.extend(more)
     t += 500
-    for key in ("p", "up", "a"):
+    for key in menu.to("Maps"):
         press(key)
     shots.append(WORK + "/chalk-map-city.rgb555")
     presses.extend(["--shot", "%d:%s" % (t + 60, shots[-1])])
@@ -1204,21 +1272,25 @@ def lost(_):
     """Hamburg, left alone until it is lost. Then L, R, A and B change nothing:
     the cursor shows the tool that the city has, and isn't lit."""
     presses, t = [], 2400
-    # Speed is below the city, and Super Fast two after Normal.
-    for key in ("p", "down", "right", "right", "p"):
+    for key in Menu().to("Speed", "Super Fast") + ["p"]:
         presses += ["--press", "%d:4:%s" % (t, key)]
         t += 20
     shots = [WORK + "/lost-%s.rgb555" % n
              for n in ("before", "after", "moved", "hidden", "last")]
     code, text, said = play("lost", presses + [
-        "--frames", "60000", "--until", "play: lost", "--tail", "720",
+        "--frames", "60000", "--until", "play: lost", "--tail", "860",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
         "--press", "+285:4:b",
         "--shot", "+300:" + shots[1], "--press", "+320:4:left",
         "--shot", "+400:" + shots[2], "--press", "+410:4:x",
         "--shot", "+450:" + shots[3], "--press", "+460:200:down",
-        "--shot", "+700:" + shots[4]], place=3)
+        "--shot", "+700:" + shots[4], "--press", "+710:4:p",
+        "--press", "+740:4:a", "--press", "+760:4:up",
+        "--shot", "+780:" + WORK + "/lost-speeds.rgb555",
+        "--press", "+790:4:c",
+        "--press", "+810:4:up", "--shot", "+840:" + WORK + "/lost-menu.rgb555"],
+        place=3)
     if code or "fatal" in said:
         return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
     for shot in shots:
@@ -1239,6 +1311,20 @@ def lost(_):
                          NOTHING)
         if error:
             return "FAILED lost: " + error
+    # Of the menu only what such a game takes is left: Up from Speed is Maps.
+    # And up from the first speed is the last, because Pause is dim.
+    for name, entry, more in (
+            ("speeds", "Speed", {"beside": True, "at": 4, "priority": 4,
+                                 "paused": True}), ("menu", "Maps", {})):
+        s = mockups.Screen()
+        s.px = [[None] * 320 for _ in range(240)]
+        Menu.draw(s, entry, dim=Menu.DIM | {"Disasters", "Options", "Pause"},
+                  **more)
+        path = "%s/lost-%s.rgb555" % (WORK, name)
+        data = struct.unpack(">76800H", open(path, "rb").read())
+        png(path)
+        if any(b not in (None, a) for a, b in zip(data, sum(s.px, []))):
+            return "FAILED lost: the menu isn't the design's: " + path
     top = 320 * 34 * 2
     if sum(hidden[i:i + 2] != moved[i:i + 2] for i in range(0, top, 2)) < \
             320 * 34 * 3 // 4:
@@ -1261,27 +1347,27 @@ def follows(_):
         items.extend(["--press", "%d:%d:%s" % (t, length, keys)])
         t += length + after
 
-    def menu(line, was):
-        press("p")
-        for _ in range(abs(line - was)):
-            press("down" if line > was else "up")
+    menu = Menu()
 
-    menu(3, 0)                       # Follow
+    def choose(*what, last=()):
+        """The menu, with last before the last A."""
+        for key in menu.to(*what)[:-1] + list(last):
+            press(key)
+
+    choose("Testing", "Follow")
     press("a", after=150)
-    menu(8, 3)                       # City map: the box to the other corner
+    choose("Maps")                   # the box to the other corner
     press("a", after=40)
     press("left,up", 60)
     press("a", after=200)
-    menu(3, 8)
+    choose("Testing", "Follow")
     press("a", after=150)
     press("a", after=200)            # the bulldozer
-    menu(2, 3)                       # a tornado: each frame 1 in 500 goes
-    press("right")
+    choose("Disasters", "Tornado")   # each frame 1 in 500 goes
     press("a", after=60)
-    menu(3, 2)
     # The last kind: it, or an explosion. Or, if chance has taken it already,
     # another one that goes in time.
-    press("left")
+    choose("Testing", "Follow", last=["left"])
     press("a", after=20000)
     code, text, said = play("follows", items + [
         "--frames", str(t), "--until", "play: follow ends: gone",
@@ -1318,21 +1404,21 @@ def played(_):
     """The player's own disc: the menu, a scenario, a monster, the pace."""
     # First the cursor: Left for 2 seconds. A step at once, the next after 14
     # blanks, then one every 4, and from the 60th on every 2: 42 tiles.
-    presses = ["--press", "2200:120:left"]
-    more, t = pressed(2400, ["p", "a"] + keys_to(5)[:-1])
+    presses, menu = ["--press", "2200:120:left"], Menu()
+    more, t = pressed(2400, menu.to("Choose City!") + keys_to(5)[:-1])
     presses += more + ["--press", "%d:4:a" % (t + 40)]
     # When it loads isn't known exactly, so there are pictures all through.
     loads = ["%s/loading-%d.rgb555" % (WORK, i) for i in range(8)]
     for i, shot in enumerate(loads):
         presses += ["--shot", "%d:%s" % (t + 46 + 6 * i, shot)]
     t += 400
-    for button in ("p", "down", "down", "a"):     # the monster is first
+    for button in menu.to("Disasters", "Monster"):
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 30
     presses += ["--shot", "%d:%s/tokyo.rgb555" % (t + 600, WORK)]
     # The city map, from a running city, for 3 seconds. Then it goes on.
     t += 620
-    for button in ["p"] + ["down"] * 6 + ["a"]:
+    for button in menu.to("Maps"):
         presses += ["--press", "%d:4:%s" % (t, button)]
         t += 20
     presses += ["--press", "%d:4:c" % (t + 180)]
@@ -1381,7 +1467,7 @@ def played(_):
 
 def buttons(_):
     """The buttons and menu lines that the other runs don't use."""
-    items, t = [], 2400
+    items, t, menu = [], 2400, Menu()
 
     def press(keys, length=4, after=26):
         nonlocal t
@@ -1391,10 +1477,9 @@ def buttons(_):
     def shot(name):
         items.extend(["--shot", "%d:%s/buttons-%s.rgb555" % (t, WORK, name)])
 
-    # Up from the first line is the city map, then the overlay, Pause,
-    # Figures, Pictures, Follow, Disaster and Speed.
-    for key in ("p", "up", "up", "up", "a", "up", "up", "left", "up", "up",
-                "up", "left", "p"):
+    for key in menu.to("Speed", "Pause") + ["p"] + menu.to(
+            "Speed", "Slow") + ["p"] + menu.to("Testing", "Pictures")[:-1] + [
+                "left", "p"]:
         press(key)
     # Pictures is now 15 a second: one for each 4 blanks, so each of these
     # is held for exactly one picture, and moves the cursor one tile. The
@@ -1415,9 +1500,10 @@ def buttons(_):
     # The box looks the same moved to a place, by way of the map's edge, as
     # opened there. "two left" is two pictures, so that the last of all is on
     # the other of the two screens than when the map has just opened.
-    for key in ("p", "up", "up", "a", "up", "far right", "two left",
-                "map-moved", "a", "p", "a", "map-opened", "right", "down", "map-on", "c",
-                "c", "p", "a", "left", "a", "c"):
+    for key in menu.to("Maps") + [
+            "up", "far right", "two left", "map-moved", "a", "p", "a",
+            "map-opened", "right", "down", "map-on", "c", "c", "p", "a", "left",
+            "a", "c"]:
         if key.startswith("map"):
             shot(key)
             t += 10
@@ -1429,8 +1515,8 @@ def buttons(_):
             press(key)
     # Tokyo starts zoomed out, with the same middle.
     press("c")
-    for key in ["p"] + ["up"] * 7 + ["right"] + ["down"] * 5 + [
-            "right"] + ["down"] * 3 + ["a"]:
+    for key in menu.to("Speed", "Normal") + ["p"] + menu.to(
+            "Speed", "Pause") + ["p"] + menu.to("Choose City!"):
         press(key)
     # No monster: its explosions are sprites too, and end while the view
     # follows.
@@ -1439,12 +1525,12 @@ def buttons(_):
     t += 840
     # The menu's Follow, first zoomed out. Then the next sprite, and not. The
     # D-pad ends that.
-    for key in ("p", "down", "down", "down"):
+    for key in menu.to("Testing", "Follow")[:-1]:
         press(key)
     press("a", after=260)
     press("left", after=100)
     press("c")
-    for key in ("p", "right"):
+    for key in menu.to("Testing", "Follow")[:-1] + ["right"]:
         press(key)
     press("a", after=260)
     press("left", after=200)
@@ -1534,10 +1620,8 @@ def buttons(_):
 
 
 def chosen(_):
-    """Choosing overlays, on the city map and in the menu."""
-    # Up from the first line is the city map, and the overlay is above it.
-    keys = ["p", "up", "a", "r", "r", "l", "l", "l", "c",
-            "p", "a", "l", "a", "p", "up", "right", "right", "p"]
+    """Choosing overlays on the city map."""
+    keys = ["p", "a", "r", "r", "l", "l", "l", "c", "p", "a", "l", "a"]
     presses, t = [], 2400
     for key in keys:
         presses += ["--press", "%d:4:%s" % (t, key)]
@@ -1548,7 +1632,7 @@ def chosen(_):
         return "FAILED chosen: oprun %d: %s %s" % (code, text, said[-300:])
     kinds = [int(k) for k in re.findall(r"play: overlay (\d+)", said)]
     # C takes the views' overlay back, and A keeps the map's.
-    want = [1, 2, 1, 0, 13, 0, 13, 0, 1]
+    want = [1, 2, 1, 0, 13, 0, 13]
     if kinds != want:
         return "FAILED chosen: overlays %s, want %s" % (kinds, want)
     visits = said.split("play: city map left")
@@ -1562,7 +1646,212 @@ def chosen(_):
                 i, visits[i][-600:])
     if len(visits) != 3 or "frames in us" not in visits[2]:
         return "FAILED chosen: the city didn't go on"
-    return "chosen: L, R, C and A on the city map, and the menu's overlay"
+    return "chosen: L, R, C and A on the city map"
+
+
+def menus(_):
+    """Every line of the menu and what is beside it, against the design's own
+    drawing, with the same map around all of them."""
+    presses, wants, t, asks = [], [], 2400, []
+    bits = [on for _, on in options("deadwood.cty")]
+    now = {"entry": "Maps", "options": bits, "priority": 2, "paused": False}
+
+    def press(*keys, after=30, **change):
+        nonlocal t
+        for key in keys:
+            presses.extend(["--press", "%d:4:%s" % (t, key)])
+            t += after
+        now.update(change)
+        if now.get("closed"):
+            return
+        path = "%s/menus-%d.rgb555" % (WORK, len(wants))
+        presses.extend(["--shot", "%d:%s" % (t - 2, path)])
+        s = mockups.Screen()
+        s.px = [[None] * 320 for _ in range(240)]
+        Menu.draw(s, **{k: v for k, v in now.items() if k != "closed"})
+        wants.append((path, sum(s.px, []), now["entry"] == "Testing" and
+                      now.get("beside")))
+
+    def enter(key="a"):
+        press(key, beside=True, at=0)
+
+    def leave(key="c"):
+        press(key, beside=False, asking=False)
+
+    lines = [v for v in Menu.LINES if v not in Menu.DIM]
+    press("p")
+    for entry in lines[1:] + lines[:1] + lines[:0:-1]:
+        at = lines.index(now["entry"])
+        press("down" if lines[(at + 1) % 6] == entry else "up", entry=entry)
+    for name in ("left", "b"):       # Left does nothing, and B closes
+        press(name, closed=name == "b")
+    now["closed"], opened = False, len(wants)
+    press("p", after=40)             # where it was left: Disasters
+    enter()
+    for n in list(range(1, 6)) + [0, 5]:
+        press("up" if n == 5 and now["at"] == 0 else "down", at=n)
+    for n in range(5, -1, -1):
+        press("a", asking=True, yes=0)
+        press("down", yes=1)
+        press("down", yes=0)         # round the end
+        if n % 3 == 0:
+            press("up", yes=1)
+            press("b" if n else "c", asking=False)
+        else:
+            press("a", asking=False)           # No way!
+        if n:
+            press("up", at=n - 1)
+    press("a", "a", "a", "c", asking=False)    # twice: No way! is first
+    leave()
+    press("down", entry="Options")
+    enter("right")
+    for n in range(8):
+        for _ in range(2 if n % 3 else 1):
+            bits = bits[:]
+            bits[n] ^= 1
+            asks.append((9, 2 * n + bits[n]))
+            press("a", options=bits)
+        press("down", at=(n + 1) % 8)
+    leave("b")
+    press("down", entry="Speed")
+    enter()
+    for n in range(5):
+        asks.append((2, 4 - n))
+        press("a", priority=4 - n)
+        press("down", at=n + 1)
+    for paused in (True, False):
+        asks.append((3, int(paused)))
+        press("a", paused=paused)
+    leave()
+    press("down", "down", entry="Testing")
+    # What moves in Deadwood now is up to chance, so its name isn't looked at.
+    now["tests"] = "", "30/20", "Off"
+    enter()
+    press("down", at=1)
+    for key, rate in (("a", "20/20"), ("right", "30/15"), ("left", "20/20"),
+                      ("left", "30/20"), ("left", "15/15"), ("a", "30/20")):
+        press(key, tests=("", rate, "Off"))
+    press("down", at=2)
+    for key, on in (("a", "On"), ("left", "Off")):
+        press(key, tests=("", "30/20", on))
+    press("down", at=0)
+    press("up", at=2)
+    press("p", closed=True)
+    # Taps of 2 blanks, which the longest drawing mustn't miss. At Super Slow
+    # it is half a second to the next frame, but the menu opens at once.
+    t += 12                          # early in that time
+    for key in Menu("Testing").to("Options")[:-1] + ["a", "down", "a", "p"]:
+        presses.extend(["--press", "%d:2:%s" % (t, key)])
+        t += 12
+    asks.append((9, 2 + (1 - bits[1])))
+    t += 300
+    code, text, said = play("menus", presses + ["--frames", str(t)])
+    asked = [(int(k), int(a)) for k, a in re.findall(
+        r"play: request (\d+) (\d+)", said)][1:]
+    if code or "fatal" in said or asked != asks:
+        return "FAILED menus: oprun %d: requests %s, want %s" % (
+            code, asked, asks)
+    around = {}
+    for n, (path, want, times) in enumerate(wants):
+        if n == opened:              # the city went on in between
+            around = {}
+        data = struct.unpack(">76800H", open(path, "rb").read())
+        png(path)
+        wrong = 0
+        for i, (a, b) in enumerate(zip(data, want)):
+            if b is None:            # the map, the same in every picture
+                wrong += around.setdefault(i, a) != a
+            elif times and i % 320 >= 210 and not (
+                    Y_RATE <= i // 320 < Y_RATE + 32):
+                wrong += a not in (mockups.PANEL, mockups.SELECT, mockups.EDGE,
+                                   mockups.GREEN, b)
+            else:
+                wrong += a != b
+        if wrong:
+            return "FAILED menus: %s: %d pixels differ" % (path, wrong)
+    held = re.findall(r"play: menu (open|left), frame (\d+)", said)
+    if [h for h, _ in held] != ["open", "left"] * 3 or any(
+            held[i][1] != held[i + 1][1] for i in (0, 2, 4)) or \
+            not int(held[0][1]) < int(held[2][1]) < int(held[4][1]):
+        return "FAILED menus: the city didn't hold and go on: %s" % held
+    whole, lines = ([int(v) for v in re.findall(
+        r"play: menu drawn in (\d+) us%s\n" % end, said)]
+        for end in (", everything", ""))
+    return "menus: %d pictures of the menu are the design's, opened in %d us " \
+        "at most and a line in %d" % (len(wants), max(whole), max(lines))
+
+
+# The rows of Pictures and Figures, beside Testing.
+Y_RATE = 190 - 16 * len(Menu.TESTS) + 6 + 16
+
+
+def settings(_):
+    """Everything the menu sets, and a disaster, at the frames where the city
+    got it. The original does the same there. At the end its tiles stand
+    still: Animation is off."""
+    presses, t, menu = [], 900, Menu()
+    for what in ([("Options", o) for o, _ in mockups.OPTIONS] +
+                 [("Speed", "Pause"), ("Options", "Auto Budget"),
+                  ("Speed", "Pause"), ("Speed", "Super Slow"),
+                  ("Speed", "Slow"), ("Speed", "Super Fast"),
+                  ("Disasters", "Flood"), ("Speed", "Fast"),
+                  ("Speed", "Normal"), ("Disasters", "Fire"),
+                  ("Options", "Disasters")]):
+        keys = menu.to(*what) + (["p"] if what[0] != "Disasters" else [])
+        for key in keys:
+            presses += ["--press", "%d:4:%s" % (t, key)]
+            # The menu is there once the frame that runs has ended.
+            t += 36 if key == "p" else 12
+    place, seed, frame, tick = "deadwood.cty", 9, 1500, 3
+    line = "%d %d %d 16 48 %d 4 0 0" % (places().index(place), seed, frame,
+                                        tick)
+    code, text, said = opera("settings", disc("settings", line), presses + [
+        "--frames", "20000", "--until", "play: held"])
+    asked = [tuple(int(v) for v in m) for m in re.findall(
+        r"play: (?:request|tool) (\d+) (\d+),? frame (\d+)", said)]
+    words = {2: lambda a: "priority %d" % a,
+             3: lambda a: "pause" if a else "resume",
+             4: lambda a: "disaster " + DISASTERS[a],
+             9: lambda a: "option %s %d" % (options(place)[a // 2][0], a % 2)}
+    events = [(f, words[k](a)) for k, a, f in asked if k in words]
+    kinds = [k for k, _, _ in asked if k in words]
+    want = [9] * 8 + [3, 9, 3, 2, 2, 2, 4, 2, 2, 4, 9]
+    if code or kinds != want or len({f for f, _ in events}) < 15:
+        return "FAILED settings: oprun %d, %s: %s" % (code, events, said[-300:])
+    state, calls, d = original("settings", place, seed, frame, events)
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
+    got = m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3))
+    if got != (state, calls, frame):
+        return "FAILED settings: state, calls, frame: 3DO %s, original %s" % (
+            got, (state, calls, frame))
+    return "settings: %d settings and disasters from the menu, state %s, " \
+        "calls %s" % (len(events), state, calls)
+
+
+def still(_):
+    """With Animation off the tiles stand still, and with it on they move."""
+    menu, t = Menu(), 2400
+    presses, shots = [], []
+    # What the city itself does still shows, so not every picture is the same.
+    for turn in range(2):
+        if turn:
+            for key in menu.to("Options", "Animation") + ["p"]:
+                presses += ["--press", "%d:4:%s" % (t, key)]
+                t += 16
+        t += 60
+        for i in range(6):
+            shots.append("%s/still-%d.rgb555" % (WORK, len(shots)))
+            presses += ["--shot", "%d:%s" % (t, shots[-1])]
+            t += 7
+    code, text, said = play("still", presses + ["--frames", str(t + 60)],
+                            place="kobe.cty")
+    data = [open(s, "rb").read() for s in shots]
+    sizes = [sum(a[i:i + 2] != b[i:i + 2] for i in range(0, len(a), 2))
+             for a, b in zip(data, data[1:])]
+    if code or "fatal" in said or min(sizes[:5]) < 200 or sorted(sizes[6:])[2] > 0:
+        return "FAILED still: oprun %d, pixels that changed: %s" % (code, sizes)
+    return "still: %s pixels changed, and with Animation off %s" % (
+        sizes[:5], sizes[6:])
 
 
 EVERYWHERE = 4                       # runs, which each take a part
@@ -1575,9 +1864,9 @@ def everywhere(nth):
     # as it was left, so R goes on from there.
     first = nth % 3
     want = want[nth::EVERYWHERE] + [(0, (first + i) % 3) for i in (1, 2, 3)]
-    presses, t = [], 2400
+    presses, t, menu = [], 2400, Menu()
     for place, _ in want:
-        more, t = pressed(t, ["p", "a"] + (keys_to(place) if place else
+        more, t = pressed(t, menu.to("Choose City!") + (keys_to(place) if place else
                                            ["r", "a"]))
         presses += more
         t += 300
@@ -1700,7 +1989,8 @@ def begin(_):
     press("a", 500)
     game = places().index(row - 1) + 256 * level
     # A again before the Start screen shows, and just after, starts nothing.
-    press("p", 30)
+    for key in Menu().to("Choose City!")[:-1]:
+        press(key, 30)
     press("a", 12)
     press("a", 10)
     press("a", 60)
@@ -1747,8 +2037,9 @@ def unreadable(_):
 
     presses, wants = [], []
     t = 2400
+    city = Menu().to("Choose City!")
     for keys, f, args, name in (
-            (["p", "a"] + keys_to(4)[:-1], mockups.start, (5, 0, None, True),
+            (city + keys_to(4)[:-1], mockups.start, (5, 0, None, True),
              "Bern"),
             (["down", "a"], mockups.start, (6, 0, None, True), "Tokyo"),
             (["b", "p", "a"] + keys_to("kobe.cty"), mockups.load,
@@ -1827,6 +2118,9 @@ def main():
         jobs += [(everywhere, n) for n in range(EVERYWHERE)]
     if not only or "begin" in only:
         jobs.append((begin, None))
+    for job in (menus, settings, still):
+        if not only or job.__name__ in only:
+            jobs.append((job, None))
     if not only or "stopped" in only:
         jobs.append((stopped, None))
     if not only or "unreadable" in only:

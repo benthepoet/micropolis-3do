@@ -60,7 +60,7 @@ const LivePlace live_places[] = {
 const int live_nplaces = (int)(sizeof live_places / sizeof live_places[0]);
 
 const char *const live_disasters[] = {
-    "Monster", "Tornado", "Earthquake", "Fire", "Flood", "Meltdown"
+    "Monster", "Fire", "Flood", "Meltdown", "Tornado", "Earthquake"
 };
 const int live_ndisasters =
     (int)(sizeof live_disasters / sizeof live_disasters[0]);
@@ -120,28 +120,28 @@ set_option(int option, int on)
     }
 }
 
+/* They are in the city, and a city's file has some, so they are asked of the
+ * core each time. */
+static int
+options_now(void)
+{
+    return (autoBudget != 0) | (GameAutoGoto() != 0) << 1 |
+           (autoBulldoze != 0) << 2 | (NoDisasters == 0) << 3 |
+           (UserSoundOn != 0) << 4 | (DoAnimation != 0) << 5 |
+           (DoMessages != 0) << 6 | (DoNotices != 0) << 7;
+}
+
 /* A script's header sets every option, so a run that is to be compared with
  * one must make the same calls. They change no option. */
 void
 live_header(int priority, int speed, const int *options)
 {
-    int now[LIVE_OPTIONS], i;
+    int now = options_now(), i;
 
-    if (options == NULL) {
-        now[0] = autoBudget;
-        now[1] = 0;
-        now[2] = autoBulldoze;
-        now[3] = !NoDisasters;
-        now[4] = UserSoundOn;
-        now[5] = DoAnimation;
-        now[6] = DoMessages;
-        now[7] = DoNotices;
-        options = now;
-    }
     GamePriority(priority);
     GameSpeed(speed);
     for (i = 0; i < LIVE_OPTIONS; i++)
-        set_option(i, options[i]);
+        set_option(i, options != NULL ? options[i] : now >> i & 1);
     answer();
 }
 
@@ -321,11 +321,11 @@ live_request(int kind, int arg)
     else if (kind == LIVE_DISASTER) {
         switch (arg) {
         case 0: GameMonster(); break;
-        case 1: MakeTornado(); break;
-        case 2: MakeEarthquake(); break;
-        case 3: MakeFire(); break;
-        case 4: MakeFlood(); break;
-        case 5: MakeMeltdown(); break;
+        case 1: MakeFire(); break;
+        case 2: MakeFlood(); break;
+        case 3: MakeMeltdown(); break;
+        case 4: MakeTornado(); break;
+        case 5: MakeEarthquake(); break;
         }
     }
     answer();
@@ -394,6 +394,8 @@ live_show(LiveShown *to)
     to->funds = (long)TotalFunds;
     to->people = (long)CityPop;
     to->stopped = live_stopped();
+    to->priority = GamePriorityNow();
+    to->options = options_now();
     to->lost = game_lost;
     to->tool = editor_view->tool_state;
     to->tax = CityTax;

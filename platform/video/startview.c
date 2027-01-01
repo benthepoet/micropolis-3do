@@ -17,6 +17,7 @@
 #include "bars.h"
 #include "citymap.h"
 #include "mapview.h"
+#include "panels.h"
 #include "text.h"
 #include "startart.h"
 
@@ -49,9 +50,6 @@
 #define FLAGS (CCB_NPABS | CCB_SPABS | CCB_PPABS | CCB_LDSIZE | \
                CCB_LDPRS | CCB_LDPPMP | CCB_CCBPRE | CCB_YOXY | CCB_ACW | \
                CCB_ACCW | CCB_ACE | CCB_BGND | CCB_NOBLK)
-/* Half of the screen's pixel, and nothing of the cel's. */
-#define HALF (PPMPC_1S_CFBD | PPMPC_MS_CCB | PPMPC_MF_4 | PPMPC_SF_8 | \
-              PPMPC_2S_0)
 
 static u32 *small;                   /* a word is two pixels of a row */
 static u32 panel[2] = { (u32)BARS_PANEL << 16, 0 };
@@ -103,14 +101,6 @@ static void swap(u32 *c, int i, u32 by)
                (c[i / 2] & 0xFFFF) | by << 16;
 }
 
-static CCB *add(CCB *last, CCB *c)
-{
-    if (last != NULL)
-        last->ccb_NextPtr = c;
-    c->ccb_Flags &= ~CCB_LAST;
-    return c;
-}
-
 static void draw(Item bitmap, CCB *first, CCB *last)
 {
     last->ccb_Flags |= CCB_LAST;
@@ -127,9 +117,7 @@ Err sp_init(const char **what)
     *what = "";
     bars_plain(&cover, panel);
     bars_stretch(&cover, SP_BACK_X, KEYS_Y, 320 - SP_BACK_X, KEYS_H);
-    bars_plain(&shade, panel);
-    bars_stretch(&shade, 0, 0, 320, 240);
-    shade.ccb_PIXC = (u32)HALF << 16 | HALF;
+    pn_shade(&shade, 0, 0, 320, 240);
     bars_plain(&pic, small);
     pic.ccb_XPos = (Coord)(SMALL_X * 65536L);
     pic.ccb_YPos = (Coord)(SMALL_Y * 65536L);
@@ -191,15 +179,15 @@ void sp_list(Item bitmap, const SpList *l)
                       sp_rows[l->row];
 
     part(&back, p, p->colours, 0, 0, (int)p->w, (int)p->h);
-    last = add(NULL, &back);
+    last = pn_link(NULL, &back);
     if (l->small)
-        last = add(last, &pic);
+        last = pn_link(last, &pic);
     for (i = 0; i < 8; i++)
         picked[i] = unmarked[i] = p->colours[i];
     swap(picked, C_PANEL, colour(p->colours, C_SELECT));
     swap(picked, C_GREY, colour(p->colours, C_YELLOW));
     part(&row, p, picked, ROW_X, y - 2, ROW_W, ROW_H);
-    last = add(last, &row);
+    last = pn_link(last, &row);
     if (!l->cities) {
         swap(unmarked, C_WHITE, colour(p->colours, C_DIM));
         swap(unmarked, C_YELLOW, colour(p->colours, C_PANEL));
@@ -207,14 +195,14 @@ void sp_list(Item bitmap, const SpList *l)
             if (i != l->level) {
                 part(&level[n], p, unmarked, LEVEL_X, sp_levels[i], LEVEL_W,
                      LEVEL_H);
-                last = add(last, &level[n++]);
+                last = pn_link(last, &level[n++]);
             }
         if (!l->way_back)
-            last = add(last, &cover);
+            last = pn_link(last, &cover);
     }
     text_write(&error, l->error);
     if (l->error[0] != 0)
-        last = add(last, &error.cel);
+        last = pn_link(last, &error.cel);
     draw(bitmap, &back, last);
 }
 
@@ -226,6 +214,6 @@ void sp_brief(Item bitmap, const Picture *brief, const unsigned short *map)
     mv_follow(NULL);
     mv_draw(bitmap, map, BRIEF_AT, BRIEF_AT);
     part(&back, brief, brief->colours, 0, 0, (int)brief->w, (int)brief->h);
-    add(add(NULL, &shade), &back);
+    pn_link(pn_link(NULL, &shade), &back);
     draw(bitmap, &shade, &back);
 }

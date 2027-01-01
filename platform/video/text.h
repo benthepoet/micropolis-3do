@@ -15,6 +15,8 @@
 #define TX_GREY 0x52B7
 #define TX_YELLOW 0x7F6A
 #define TX_RED 0x7D8B
+#define TX_GREEN 0x338E
+#define TX_DIM 0x35D1
 #define TX_BLACK 0x0421
 #define TX_X0 16
 #define TX_X1 296

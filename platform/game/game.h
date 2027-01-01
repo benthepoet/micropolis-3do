@@ -76,11 +76,13 @@ void GameToolDown(int constrain, int x, int y);
 void GameToolDrag(int x, int y);
 void GameToolUp(int x, int y);
 void GamePriority(int priority);
+int GamePriorityNow(void);       /* as last chosen */
 void GameSpeed(int speed);
 void GameTogglePause(void);
 void GameMonster(void);
 /* The editor's own auto-goto, not the core's autoGo. */
 void GameEditorAutoGoto(int on);
+int GameAutoGoto(void);
 /* The budget screen (docs/STUB_SPEC.md, section 3). */
 extern int budget_open;
 void BudgetOpen(void);

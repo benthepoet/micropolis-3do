@@ -60,6 +60,7 @@ the drawing time.
 | 16 | Save, when there is not enough space |
 | 17 | City map, or any of the original's special maps |
 | 18 | Load City (new in M6, for the owner to see) |
+| 19 | The question before a disaster (new in M6, for the owner to see) |
 
 **The special maps** are the original's, 14 of its 15, with its titles
 (spelling included). Left out is the last, the dynamic filter, which needs a
@@ -117,6 +118,16 @@ for the owner to see):
 one, and up or down to the nearest icon. L and R do what Left and Right do. The
 frame around the chosen icon is whole. In the row of small icons the next one
 would cover its side.
+
+**The menu**, as built in M6. These weren't in the approved pictures:
+
+- Before a disaster comes the original's question, in the look of a notice (picture
+  19), with "No way!" chosen first. The original asks it in a window.
+- Lines that don't work yet, or not in a lost game, are dim and passed over.
+- Pause says "On" while the game is paused. The star stays at the speed.
+- "Testing" is a tenth line until the game is done. It has what the FZ-1's checks
+  need.
+- Auto Goto starts off, as in the original, where picture 07 has it on.
 
 **The screens before a game**, as built in M6. These weren't in the approved
 pictures:

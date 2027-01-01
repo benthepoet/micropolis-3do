@@ -32,6 +32,8 @@ typedef struct LiveShown {
     long funds;
     long people;                 /* the evaluation's, or -1 before one */
     int stopped;                 /* paused, or lost */
+    int priority;                /* 0 to 4 */
+    int options;                 /* a bit each, in live_header's order */
     int lost;                    /* a scenario was lost */
     int tool;                    /* the core's */
     int tax;                     /* percent */
@@ -58,8 +60,8 @@ typedef struct LiveShown {
 #define LIVE_DOWN 6
 #define LIVE_DRAG 7
 #define LIVE_UP 8
-/* Only for a test script's sake: the game itself doesn't ask for these yet. */
 #define LIVE_OPTION 9            /* twice live_header's option, and 1 for on */
+/* Only for a test script's sake: the game itself doesn't ask for these yet. */
 #define LIVE_PAN 10              /* LIVE_AT: a script's pan to that tile */
 #define LIVE_BUDGET 11           /* its "budget open" */
 #define LIVE_TAX 12
@@ -67,6 +69,7 @@ typedef struct LiveShown {
 #define LIVE_TILES_X 120               /* the map's size in tiles */
 #define LIVE_TILES_Y 100
 #define LIVE_AT(x, y) ((x) * LIVE_TILES_Y + (y))
+/* The original's menu (whead.tcl), in its order. */
 extern const char *const live_disasters[];
 extern const int live_ndisasters;
 
@@ -82,6 +85,7 @@ void live_start(int place, int level);
  * after live_start. options: its 8, in docs/SCRIPT_FORMAT.md's order, or NULL
  * to leave them as they are. */
 #define LIVE_OPTIONS 8
+#define LIVE_ANIMATION 5         /* which of them that is */
 void live_header(int priority, int speed, const int *options);
 /* The original's size of a tool, in tiles. The bigger ones reach a tile up and
  * left of the cursor's. */

@@ -35,6 +35,7 @@
 #include "../video/text.h"
 #include "../video/hud.h"
 #include "../video/toolview.h"
+#include "../video/menuview.h"
 #include "../video/startview.h"
 #include "../input/cursor.h"
 #include "../video/anim.h"
@@ -42,35 +43,21 @@
 #include "begin.h"
 #include "host.h"
 #include "live.h"
+#include "menu.h"
 #include "pace.h"
 #include "replay.h"
 
 /* platform/runner/statehash.h, whose <stdio.h> isn't the 3DO's. */
 extern unsigned long state_hash(void);
 
-static const char *const speeds[5] = {
-    "Super Slow", "Slow", "Normal", "Fast", "Super Fast"
-};
-/* Blanks between two pictures: while the view moves, and while it doesn't.
- * The owner chooses (docs/TIMESLICE.md, "How often to draw"). */
-static const struct {
-    int moving, still;
-    const char *name;
-} rates[] = {
-    { 2, 3, "30 a second, 20 still" },
-    { 3, 3, "20 a second" },
-    { 2, 4, "30 a second, 15 still" },
-    { 4, 4, "15 a second" }
-};
-#define NRATES ((int)(sizeof rates / sizeof rates[0]))
-#define SPRITE_TYPES 8                /* the original's, from 1 */
 #define ANIM_BLANKS 6                /* an animated tile's frame: 10 a second */
 
 /* A test's disc has check.txt (playcheck.py): one line of numbers, in this
  * order. The city runs to a frame and stops there. The screen shows the map
  * from sx, sy, with the animation held at tick, and over it nothing, the
- * figures (over 1) or the menu (2), the city map instead (3), the HUD (5), or
- * the tools (6), with map as the tool that is chosen. zoom 1 shows the zoomed-out view,
+ * figures (over 1) or the menu (2), with map as what it shows (mn_show), the
+ * city map instead (3), the HUD (5), or the tools (6), with map as the tool
+ * that is chosen. zoom 1 shows the zoomed-out view,
  * whose pixels sx and sy then are. zoom 2 ends the same, but until then each
  * picture is of another part of the map, every third the normal view, and
  * the animation and the overlays run too. map is the overlay (overlay.h), or
@@ -83,6 +70,9 @@ static const struct {
  *
  * replay.txt, if it is there, has button presses that the city's task makes
  * itself (replay.h). */
+#define WITH_FIGURES 1
+#define WITH_MENU 2
+#define WITH_MAP 3
 #define PLAYER 4
 #define WITH_HUD 5
 #define WITH_TOOLS 6
@@ -122,8 +112,10 @@ static const char *volatile broken;
 #define QUEUE 64
 static struct { int kind, arg; } queue[QUEUE];
 static volatile int asked, taken;
-static volatile int menu_open;       /* the city holds */
-static volatile int tools_open;      /* and for this */
+/* What covers the map: asked for, and once the city holds, on the screen. */
+#define ASKED 1
+#define SHOWN 2
+static volatile int menu_open, tools_open, map_open;
 static volatile int holding;         /* and is between two frames */
 static volatile long frames_run;
 
@@ -163,18 +155,17 @@ static unsigned long blanks_now(Item vbl)
 #define SAFE_Y 16
 #define ROW_H 10
 #define ROWS 3                       /* of the figures */
-#define MENU_ROWS 10
 #define UNDER_HUD 40                 /* where they go then */
 #define ST_W (36 * 8)                /* the cel's width */
 #define ST_BW 320                    /* the bitmap's (docs/DRAWING.md) */
-#define ST_H (MENU_ROWS * ROW_H)
+#define ST_H (ROWS * ROW_H)
 #define ST_EVERY 8                   /* pictures between two readings */
 
 static ScreenContext sc;
 static u16 *st_buf;
 static Item st_bm = -1;
 static CCB st_cel;
-static char st_text[MENU_ROWS][64];  /* what the bitmap shows */
+static char st_text[ROWS][64];  /* what the bitmap shows */
 
 static int st_init(void)
 {
@@ -198,21 +189,21 @@ static int st_init(void)
     st_cel.ccb_PRE1 = PRE1_LRFORM | PRE1_TLLSB_PDC0 |
                       ((ST_BW - PRE1_WOFFSET_PREFETCH) << PRE1_WOFFSET10_SHIFT) |
                       ((ST_W - PRE1_TLHPCNT_PREFETCH) << PRE1_TLHPCNT_SHIFT);
+    st_cel.ccb_PRE0 = PRE0_LINEAR | PRE0_BPP_16 |
+                      ((ST_H / 2 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
     st_cel.ccb_Width = ST_W;
+    st_cel.ccb_Height = ST_H;
     return 0;
 }
 
-/* Draws up to most of the rows that changed (docs/DRAWING.md, section 2). */
-static void st_redraw(char rows[MENU_ROWS][64], int nrows, int most)
+/* Draws one of the rows that changed (docs/DRAWING.md, section 2). */
+static void st_redraw(char rows[ROWS][64])
 {
     GrafCon gc;
     int i;
 
     memset(&gc, 0, sizeof gc);
-    st_cel.ccb_PRE0 = PRE0_LINEAR | PRE0_BPP_16 |
-                      ((nrows * ROW_H / 2 - PRE0_VCNT_PREFETCH) << PRE0_VCNT_SHIFT);
-    st_cel.ccb_Height = nrows * ROW_H;
-    for (i = 0; i < nrows && most > 0; i++) {
+    for (i = 0; i < ROWS; i++) {
         if (strcmp(rows[i], st_text[i]) == 0)
             continue;
         memset(st_buf + (long)i * ROW_H * ST_BW, 0, (size_t)ST_BW * ROW_H * 2);
@@ -221,7 +212,7 @@ static void st_redraw(char rows[MENU_ROWS][64], int nrows, int most)
         MoveTo(&gc, 0, i * ROW_H);
         DrawText8(&gc, st_bm, (const u8 *)rows[i]);
         strcpy(st_text[i], rows[i]);
-        most--;
+        return;
     }
 }
 
@@ -239,8 +230,8 @@ static const struct { const char *name, *price; } tools[CU_TOOLS] = {
 static Cursor cursor;                /* the display's */
 
 /* What the times are, for the FZ-1's checks (docs/DRAWING.md, section 1). */
-static void figure_rows(char rows[MENU_ROWS][64], const LiveShown *now,
-                        unsigned long draw_us, int rate)
+static void figure_rows(char rows[ROWS][64], const LiveShown *now,
+                        unsigned long draw_us)
 {
     if (now->people < 0)
         strcpy(rows[0], "People not counted");
@@ -250,7 +241,7 @@ static void figure_rows(char rows[MENU_ROWS][64], const LiveShown *now,
             frame_us / 1000UL, frame_worst / 1000UL, frames_a_second);
     sprintf(rows[2], "Drawing %lu.%lu ms worst, %d/%d",
             draw_us / 1000UL, draw_us % 1000UL / 100UL,
-            60 / rates[rate].moving, 60 / rates[rate].still);
+            60 / mn_rates[mn_rate].moving, 60 / mn_rates[mn_rate].still);
 }
 
 /* What the player must know now, in place of the tool, or NULL. */
@@ -292,24 +283,6 @@ static void hud_set(HudShown *h, int place, const LiveShown *now, int show)
     bars_bottom = show || h->alarm;
 }
 
-/* ---- the menu ------------------------------------------------------------ */
-
-/* It stands in for the game's own menu, and goes when that is built. */
-#define M_PLACE 0
-#define M_SPEED 1
-#define M_DISASTER 2
-#define M_FOLLOW 3
-#define M_RATE 4
-#define M_FIGURES 5
-#define M_PAUSE 6
-#define M_OVERLAY 7
-#define M_MAP 8
-#define M_ENTRIES 9
-
-static struct {
-    int entry, speed, disaster, follow, rate, figures;
-} menu = { 0, 2, 0, 0, 0, 0 };
-
 /* The overlay on the views, and what the city map shows. The titles are the
  * original's, spelling and all (micropolis.tcl, MapTitles). */
 static const char *const overlays[OV_COUNT] = {
@@ -331,11 +304,6 @@ static void choose(int kind)
         kprintf("play: overlay %d\n", kind);
 }
 
-/* The kinds of sprite, by the original's numbers (sim.h, TRA and on). */
-static const char *const kinds[SPRITE_TYPES + 1] = {
-    "nothing is moving", "train", "helicopter", "airplane", "ship", "monster",
-    "tornado", "explosion", "bus"
-};
 static int following;                /* the kind the view stays with, or 0 */
 
 static void stop_following(const char *why)
@@ -345,135 +313,9 @@ static void stop_following(const char *why)
     following = 0;
 }
 
-/* The tools' screen: asked for, and once the city holds, on the screen. */
-#define TOOLS_ASKED 1
-#define TOOLS_SHOWN 2
-
-/* The city map: asked for, once the city holds, and then on the screen. */
-#define MAP_ASKED 1
-#define MAP_SHOWN 2
-static int map_open;
-/* us: to make its picture, and the longest drawing of everything and of what
- * moves. The menu shows them after the first time. */
-static unsigned long map_made, map_whole, map_moved;
-/* The same of the lists before a game, and of a briefing. */
-static unsigned long start_drawn, brief_drawn;
-
-static void menu_rows(char rows[MENU_ROWS][64], int stopped)
-{
-    int i;
-
-    strcpy(rows[M_PLACE], "  Another city");
-    if (start_drawn != 0)
-        sprintf(rows[M_PLACE], "  Another city: %lu.%lu ms, %lu.%lu",
-                start_drawn / 1000UL, start_drawn % 1000UL / 100UL,
-                brief_drawn / 1000UL, brief_drawn % 1000UL / 100UL);
-    sprintf(rows[M_SPEED], "  Speed: %s", speeds[menu.speed]);
-    sprintf(rows[M_DISASTER], "  Disaster: %s", live_disasters[menu.disaster]);
-    sprintf(rows[M_FOLLOW], "  Follow: %s", kinds[menu.follow]);
-    sprintf(rows[M_RATE], "  Pictures: %s", rates[menu.rate].name);
-    sprintf(rows[M_FIGURES], "  Figures: %s", menu.figures ? "yes" : "no");
-    sprintf(rows[M_PAUSE], "  Pause: %s", stopped ? "yes" : "no");
-    sprintf(rows[M_OVERLAY], "  Overlay: %s", overlays[overlay.kind]);
-    strcpy(rows[M_MAP], "  City map");
-    if (map_made != 0)
-        sprintf(rows[M_MAP], "  City map: %lu ms, %lu.%lu, then %lu.%lu",
-                map_made / 1000UL, map_whole / 1000UL,
-                map_whole % 1000UL / 100UL, map_moved / 1000UL,
-                map_moved % 1000UL / 100UL);
-    strcpy(rows[M_ENTRIES], "Left, right: change. A: do. P: back");
-    for (i = 0; i < M_ENTRIES; i++)
-        if (i == menu.entry)
-            rows[i][0] = '*';
-}
-
 static int turn(int v, int by, int n)
 {
     return (v + by + n) % n;
-}
-
-/* The kind of sprite after this one (by 1) or before it (-1) of those there
- * are, by number: the same if there is no other, and 0 if there are none.
- * by 0: this one, or the one after. */
-static int next_type(const LiveShown *now, int type, int by)
-{
-    int n, i;
-
-    if (type == 0)
-        type = 1;
-    for (n = 0; n < SPRITE_TYPES + 1; n++) {
-        int t = turn(type - 1, by == 0 ? n : by * (n + 1),
-                     SPRITE_TYPES * (SPRITE_TYPES + 1)) % SPRITE_TYPES + 1;
-
-        for (i = 0; i < now->nsprites; i++)
-            if (now->sprites[i].type == t)
-                return t;
-    }
-    return 0;
-}
-
-static void menu_keys(u32 pressed, const LiveShown *now)
-{
-    int by = (pressed & ControlRight) ? 1 : (pressed & ControlLeft) ? -1 : 0;
-
-    if (pressed & ControlDown)
-        menu.entry = turn(menu.entry, 1, M_ENTRIES);
-    if (pressed & ControlUp)
-        menu.entry = turn(menu.entry, -1, M_ENTRIES);
-    switch (menu.entry) {
-    case M_PLACE:
-        if (pressed & ControlA) {
-            bg_open(BG_START, 1);
-            menu_open = 0;
-        }
-        break;
-    case M_SPEED:
-        if (by != 0) {
-            menu.speed = turn(menu.speed, by, 5);
-            ask(LIVE_PRIORITY, menu.speed);
-        }
-        break;
-    case M_DISASTER:
-        menu.disaster = turn(menu.disaster, by, live_ndisasters);
-        if (pressed & ControlA) {
-            ask(LIVE_DISASTER, menu.disaster);
-            menu_open = 0;
-        }
-        break;
-    case M_FOLLOW:
-        menu.follow = next_type(now, menu.follow, by);
-        if ((pressed & ControlA) && menu.follow != 0) {
-            int i;
-            unsigned have = 0;
-
-            for (i = 0; i < now->nsprites; i++)
-                have |= 1U << now->sprites[i].type;
-            kprintf("play: kinds %u\n", have);
-            following = menu.follow;
-            kprintf("play: follow %d\n", following);
-            menu_open = 0;
-        }
-        break;
-    case M_RATE:
-        menu.rate = turn(menu.rate, by, NRATES);
-        break;
-    case M_FIGURES:
-        if (by != 0 || (pressed & ControlA))
-            menu.figures = !menu.figures;
-        break;
-    case M_PAUSE:
-        if (by != 0 || (pressed & ControlA))
-            ask(LIVE_PAUSE, !now->stopped);
-        break;
-    case M_OVERLAY:
-        if (by != 0)
-            choose(turn(overlay.kind, by, OV_COUNT));
-        break;
-    case M_MAP:
-        if (pressed & ControlA)
-            map_open = MAP_ASKED;
-        break;
-    }
 }
 
 /* ---- the display's task --------------------------------------------------- */
@@ -681,7 +523,7 @@ static void draw_map(Item bm, const View *v, int whole)
 /* The D-pad on the city map: the box moves 2 of its pixels, a tile, a blank. */
 static void map_keys(u32 buttons, View *v)
 {
-    int step = (v->zoom ? 8 : 16) * rates[menu.rate].moving;
+    int step = (v->zoom ? 8 : 16) * mn_rates[mn_rate].moving;
 
     if (buttons & ControlLeft)
         v->sx -= step;
@@ -735,10 +577,10 @@ static int wander(View *v, LiveShown *now, int n, int after)
 
 static void display(void)
 {
-    static char rows[MENU_ROWS][64];
+    static char rows[ROWS][64];
     static LiveShown now;            /* the last whole copy */
     Item vbl, timer;
-    unsigned long t, worst = 0, shown_worst = 0, since;
+    unsigned long t, drew, worst = 0, shown_worst = 0, since;
     unsigned long began;             /* the blank this picture began at */
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
@@ -760,7 +602,7 @@ static void display(void)
     if (checking) {
         place = check.place;
         show_hud = playing || check.over == WITH_HUD;
-        menu.figures = check.over == 1;
+        mn_figures = check.over == WITH_FIGURES;
     }
     view_place(&view, place);
     /* A task can draw only on screens it made itself. */
@@ -803,23 +645,23 @@ static void display(void)
             view_place(&view, place);
             stop_following("another city");
         }
-        if (held && (check.over == 2 || check.over == 3)) {
-            menu_open = 1;
-            menu.follow = next_type(&now, menu.follow, 0);
-        }
         /* Nothing holds a city that broke down, and its status says why. */
-        if (broken != NULL && map_open != MAP_SHOWN)
+        if (broken != NULL && map_open != SHOWN)
             map_open = menu_open = tools_open = 0;
         if (broken != NULL && bg_screen() != BG_NONE)
             bg_open(BG_NONE, 0);
         if (held && check.over == WITH_TOOLS && !tools_open) {
             wander(&view, &now, 0, 0);
-            tools_open = TOOLS_ASKED;
+            tools_open = ASKED;
         }
-        if (held && check.over == 3 && !map_open) {
+        if (held && check.over == WITH_MENU && !menu_open) {
+            wander(&view, &now, 0, 0);
+            menu_open = ASKED;
+        }
+        if (held && check.over == WITH_MAP && !map_open) {
             wander(&view, &now, 0, 0);
             box = view;
-            map_open = MAP_ASKED;
+            map_open = ASKED;
         }
         /* Each overlay in turn, by the clock, for a test's pictures. */
         if (said && check.map == OV_COUNT) {
@@ -827,22 +669,23 @@ static void display(void)
 
             if (nth % OV_COUNT != overlay.kind && nth <= OV_COUNT) {
                 choose(nth % OV_COUNT);
-                again = map_open == MAP_SHOWN;
+                again = map_open == SHOWN;
             }
         } else if (held && check.map == OV_COUNT && overlay.kind != OV_ALL)
             choose(OV_ALL);
         /* Once it is open, the city still holds for another. */
-        if ((map_open == MAP_ASKED && holding) || again) {
+        if ((map_open == ASKED && holding) || again) {
             again = 0;
             t = now_us(timer);
             cm_read(live_map(), &overlay);
             if (live_chalk() != NULL)
                 cm_chalk(live_chalk()->at);
-            map_made = now_us(timer) - t;
-            kprintf("play: city map made in %lu us, frame %ld\n", map_made,
+            mn_times.map_made = now_us(timer) - t;
+            kprintf("play: city map made in %lu us, frame %ld\n",
+                    mn_times.map_made,
                     frames_run);
             stale = whole = 2;
-            map_open = MAP_SHOWN;
+            map_open = SHOWN;
             pressed = 0;
         }
         /* What is down when the map comes back was pressed for something
@@ -871,7 +714,7 @@ static void display(void)
             t = now_us(timer);
             if (bg_draw(bm)) {
                 unsigned long *longest = bg_screen() == BG_BRIEF ?
-                                         &brief_drawn : &start_drawn;
+                                         &mn_times.brief : &mn_times.start;
 
                 t = now_us(timer) - t;
                 DisplayScreen(sc.sc_Screens[cur], 0);
@@ -880,10 +723,10 @@ static void display(void)
                     *longest = t;
                 kprintf("play: screen %d drawn in %lu us\n", bg_screen(), t);
             }
-            WaitVBL(vbl, rates[menu.rate].moving);
+            WaitVBL(vbl, mn_rates[mn_rate].moving);
             continue;
         }
-        if (map_open == MAP_SHOWN) {
+        if (map_open == SHOWN) {
             int bx = box.sx, by = box.sy;
 
             if (pressed & (ControlA | ControlC)) {
@@ -899,7 +742,8 @@ static void display(void)
                     choose(back);
                 kprintf("play: city map left for %d %d", view.sx, view.sy);
                 kprintf(", frame %ld\n", frames_run);
-                map_open = menu_open = 0;
+                map_open = 0;
+                count = ST_EVERY;
                 since = now_us(timer);
                 began = blanks_now(vbl);
                 continue;
@@ -916,7 +760,8 @@ static void display(void)
                 stale = 2;
             /* Both screens get everything once, and then what moves. */
             if (stale > 0) {
-                unsigned long *longest = whole ? &map_whole : &map_moved;
+                unsigned long *longest = whole ? &mn_times.map_whole :
+                                         &mn_times.map_moved;
 
                 t = now_us(timer);
                 draw_map(bm, &box, whole > 0);
@@ -935,21 +780,85 @@ static void display(void)
                 toured = now_us(timer);
                 kprintf("play: held\n");
             }
-            WaitVBL(vbl, rates[menu.rate].moving);
+            WaitVBL(vbl, mn_rates[mn_rate].moving);
+            continue;
+        }
+        if (menu_open == ASKED && holding) {
+            menu_open = SHOWN;
+            pressed = 0;
+            mn_open(&now);
+            if (held)
+                mn_show(check.pick, &now);
+            if (!checking)
+                kprintf("play: menu open, frame %ld\n", frames_run);
+        }
+        if (menu_open == SHOWN) {
+            int due, does = mn_buttons(pressed, &now, ask);
+
+            /* The next of them first, so that the city doesn't go on. */
+            if (does == MN_MAP) {
+                map_open = ASKED;
+                box = view;
+                back = overlay.kind;
+            } else if (does == MN_START)
+                bg_open(BG_START, 1);
+            else if (does == MN_FOLLOW) {
+                int i;
+                unsigned have = 0;
+
+                for (i = 0; i < now.nsprites; i++)
+                    have |= 1U << now.sprites[i].type;
+                kprintf("play: kinds %u\n", have);
+                following = mn_follow;
+                kprintf("play: follow %d\n", following);
+            }
+            if (does != MN_STAY) {
+                menu_open = 0;
+                if (!checking)
+                    kprintf("play: menu left, frame %ld\n", frames_run);
+                count = ST_EVERY;
+                since = now_us(timer);
+                began = blanks_now(vbl);
+                continue;
+            }
+            due = mn_due(&now);
+            if (due != MN_SAME) {
+                t = now_us(timer);
+                if (due == MN_ALL) {
+                    bars_top = bars_bottom = 0;
+                    draw_view(bm, &view, &now, held ? check.tick : tick, &hud,
+                              0);
+                }
+                mn_draw(bm, &now, due);
+                t = now_us(timer) - t;
+                DisplayScreen(sc.sc_Screens[cur], 0);
+                cur = !cur;
+                if (t > mn_times.menu)
+                    mn_times.menu = t;
+                if (!checking)
+                    kprintf("play: menu drawn in %lu us%s\n", t,
+                            due == MN_ALL ? ", everything" : "");
+            } else if (checking && !playing && !said) {
+                said = 1;
+                kprintf("play: held\n");
+            }
+            /* The next one draws on the screen that goes now. And a tap must
+             * not be over before it is seen. */
+            WaitVBL(vbl, 1);
             continue;
         }
         /* The frame that was running may have lost the game. */
-        if (tools_open == TOOLS_ASKED && now.lost)
+        if (tools_open == ASKED && now.lost)
             tools_open = 0;
-        if (tools_open == TOOLS_ASKED && holding) {
-            tools_open = TOOLS_SHOWN;
+        if (tools_open == ASKED && holding) {
+            tools_open = SHOWN;
             pick = held ? check.pick : cursor.tool;
             stale = whole = 2;
             pressed = 0;
             if (!checking)
                 kprintf("play: tools open, frame %ld\n", frames_run);
         }
-        if (tools_open == TOOLS_SHOWN) {
+        if (tools_open == SHOWN) {
             int chose = pick;
 
             /* The city takes requests while it holds, so there is room. */
@@ -994,31 +903,22 @@ static void display(void)
                 said = 1;
                 kprintf("play: held\n");
             }
-            WaitVBL(vbl, rates[menu.rate].moving);
+            WaitVBL(vbl, mn_rates[mn_rate].moving);
             continue;
         }
-        if (map_open || tools_open)
+        if (map_open || tools_open || menu_open)
             ;                        /* the view stays until then */
         else if (loading || broken != NULL || held)
             ;                        /* the city can't be asked for anything */
         else if ((pressed & ControlStart) || menu_due) {
             /* The city must hear first that the tool's button is up. */
             menu_due = !cu_release(&cursor, ask);
-            if (!menu_due) {
-                menu_open = !menu_open;
-                menu.follow = next_type(&now, menu.follow, 0);
-            }
-        } else if (!menu_open && !now.lost &&
-                   ((pressed & ControlB) || tools_due)) {
+            if (!menu_due)
+                menu_open = ASKED;
+        } else if (!now.lost && ((pressed & ControlB) || tools_due)) {
             tools_due = !cu_release(&cursor, ask);
             if (!tools_due)
-                tools_open = TOOLS_ASKED;
-        } else if (menu_open) {
-            menu_keys(pressed, &now);
-            if (map_open) {
-                box = view;
-                back = overlay.kind;
-            }
+                tools_open = ASKED;
         } else {
             /* A lost game takes no tools. */
             cu_buttons(&cursor, cursor_keys(buttons) & (now.lost ?
@@ -1060,44 +960,35 @@ static void display(void)
 
         hud_set(&hud, place, &now, show_hud);
         alarmed = hud.alarm && (!checking || playing);
-        /* The menu takes its place, and a test's picture may have none. */
-        if (menu_open || (checking && !show_hud && !playing))
+        /* A test's picture may have none. */
+        if (checking && !show_hud && !playing)
             bars_top = bars_bottom = 0;
         t = now_us(timer);
         draw_view(bm, &view, &now, tick, &hud, !checking || playing);
-        if (!menu_open) {
-            unsigned long d = now_us(timer) - t;
-
-            sum += d;
-            if (d > most)
-                most = d;
-        }
-        if (menu.figures || menu_open) {
-            if (menu_open)
-                menu_rows(rows, now.stopped);
-            else if (++count >= ST_EVERY && !said) {
-                figure_rows(rows, &now, shown_worst, menu.rate);
+        drew = now_us(timer) - t;
+        sum += drew;
+        if (drew > most)
+            most = drew;
+        if (mn_figures) {
+            if (++count >= ST_EVERY && !said) {
+                figure_rows(rows, &now, shown_worst);
                 count = 0;
             }
-            /* The city holds while the menu shows, so that can take long. */
-            st_redraw(rows, menu_open ? MENU_ROWS : ROWS,
-                      menu_open ? MENU_ROWS : 1);
+            st_redraw(rows);
             st_cel.ccb_YPos = (Coord)((bars_top ? UNDER_HUD : SAFE_Y) * 65536L);
             DrawCels(bm, &st_cel);
         }
         DisplayScreen(sc.sc_Screens[cur], 0);
         cur = !cur;
         t = now_us(timer) - t;
-        if (menu_open)
-            count = ST_EVERY;
-        else if (t > worst)
+        if (t > worst)
             worst = t;
         if (now_us(timer) - since >= 1000000UL) {
             shown_worst = worst;
             worst = 0;
             since = now_us(timer);
         }
-        if (!menu_open && ++pictures == 500) {
+        if (++pictures == 500) {
             kprintf("play: 500 maps in us: average %lu, worst %lu, late %d\n",
                     sum / 500UL, most, late);
             sum = most = 0;
@@ -1111,7 +1002,7 @@ static void display(void)
         if (held)
             after++;
         if (after >= 2 * ST_EVERY + 4 && !said &&
-            (!menu.figures || menu_open || count == ST_EVERY - 2)) {
+            (!mn_figures || count == ST_EVERY - 2)) {
             int i;
 
             said = 1;
@@ -1123,7 +1014,7 @@ static void display(void)
                 kprintf(", core's tool %d, lit %d", now.tool, cursor.building);
                 kprintf(", HUD %d\n", show_hud);
             }
-            for (i = 0; i < (check.over == 2 ? MENU_ROWS : ROWS); i++)
+            for (i = 0; i < ROWS; i++)
                 kprintf("play: row %s\n", rows[i]);
             kprintf("play: held\n");
         }
@@ -1134,8 +1025,9 @@ static void display(void)
             kprintf("play: cursor %d %d\n", cursor.x, cursor.y);
         }
         moving = view.sx != ox || view.sy != oy || cursor.held > 0;
-        wait = moving ? rates[menu.rate].moving : rates[menu.rate].still;
-        if (!now.stopped && !menu_open)
+        wait = moving ? mn_rates[mn_rate].moving : mn_rates[mn_rate].still;
+        /* The menu's Animation: tiles stand still, and sprites don't. */
+        if (!now.stopped && (now.options & 1 << LIVE_ANIMATION))
             blanks = (blanks + wait) % (ANIM_BLANKS * ANIM_FRAMES);
         /* The wait counts from the blank this picture began at, so that one
          * which took longer than a blank doesn't put off the next. It is one
@@ -1216,8 +1108,9 @@ static int requests(void)
         } else {
             live_request(kind, arg);
             /* Not the tools in play: a drag has many, and this takes time. */
-            if (kind < LIVE_TOOL)
-                kprintf("play: request %d %d\n", kind, arg);
+            if (kind < LIVE_TOOL || kind == LIVE_OPTION)
+                kprintf("play: request %d %d, frame %ld\n", kind, arg,
+                        frames_run);
             else if (playing)
                 kprintf("play: tool %d %d frame %ld\n", kind, arg, frames_run);
             if (kind == LIVE_PLACE) {
@@ -1236,6 +1129,31 @@ static int requests(void)
         loading = 0;
     }
     return any;
+}
+
+/* Something covers the map, so the city holds (docs/STUB_SPEC.md, section 2). */
+static int covered(void)
+{
+    return menu_open || tools_open || map_open || bg_screen() != BG_NONE;
+}
+
+/* A blank of holding, between two frames. */
+static void hold(void)
+{
+    holding = 1;
+    WaitVBL(city_vbl, 1);
+    holding = 0;
+    elapsed();
+}
+
+/* Between two frames: what the display wants done. It isn't lateness. */
+static void serve(void)
+{
+    int any = requests();
+
+    any |= bg_serve();
+    if (any)
+        elapsed();
 }
 
 /* The figures, over 64 frames. work is the time a frame took,
@@ -1317,7 +1235,7 @@ static void read_check(void)
     check.over = (int)v[6];
     check.zoom = (int)v[7];
     check.map = (int)v[8];
-    if (check.over == WITH_TOOLS) {
+    if (check.over == WITH_TOOLS || check.over == WITH_MENU) {
         check.pick = check.map;
         check.map = 0;
     }
@@ -1361,6 +1279,7 @@ int main(int argc, char **argv)
     }
     cv_init();
     hud_init();
+    mu_init();
     lines = (Chalk *)AllocMem((s32)(2 * sizeof(Chalk)), MEMTYPE_VRAM);
     if (lines == NULL || ck_init() < 0) {
         kprintf("play: no memory for the chalk\n");
@@ -1422,20 +1341,10 @@ int main(int argc, char **argv)
                 held = holding = 1;
                 idle();
             }
-        } else {
-            int any = requests();
-
-            any |= bg_serve();
-            if (any)
-                elapsed();           /* loading a city isn't lateness */
-        }
-        /* Holding (docs/STUB_SPEC.md, section 2). */
-        if (menu_open || tools_open || bg_screen() != BG_NONE ||
-            live_stopped()) {
-            holding = 1;
-            WaitVBL(city_vbl, 1);
-            holding = 0;
-            elapsed();
+        } else
+            serve();
+        if (covered() || live_stopped()) {
+            hold();
             measure(0, 0, 0);
             continue;
         }
@@ -1457,11 +1366,11 @@ int main(int argc, char **argv)
             /* This is between two frames too, and long at the slow speeds. A
              * test's last frame is before anything that follows it. */
             if (!(playing && done >= check.frame)) {
-                int any = requests();
-
-                any |= bg_serve();
-                if (any)
-                    elapsed();
+                serve();
+                while (covered()) {
+                    hold();
+                    serve();
+                }
             }
         }
         measure((unsigned long)work, (unsigned long)waited, length);
