@@ -151,6 +151,11 @@ $(OUT)/begintest: $(HERE)/begintest.c $(HERE)/begin.c $(wildcard $(HERE)/pcstub/
 	@mkdir -p $(@D)
 	gcc $(PCFLAGS) -O2 -DMV_BARS -I$(HERE)/pcstub -I$(GEN) $(HERE)/begintest.c $(HERE)/begin.c -o $@
 
+# The menu, with a city that takes its time.
+$(OUT)/menutest: $(HERE)/menutest.c $(HERE)/menu.c $(wildcard $(HERE)/pcstub/*.h) $(HDRS)
+	@mkdir -p $(@D)
+	gcc $(PCFLAGS) -I$(HERE)/pcstub $(HERE)/menutest.c $(HERE)/menu.c -o $@
+
 # The controller with a city that can't always take a request.
 $(OUT)/cursortest: $(HERE)/cursortest.c $(UP)/platform/input/cursor.c $(HDRS)
 	@mkdir -p $(@D)
@@ -161,10 +166,11 @@ $(OUT)/overlaytest: $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c $(UP)/p
 	gcc $(PCFLAGS) $(HERE)/overlaytest.c $(UP)/platform/video/overlay.c -o $@
 
 OPERA_CORE ?= /opt/opera/opera_libretro.so
-check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest $(OUT)/begintest
+check: $(ISO) $(OUT)/pacetest $(OUT)/zoomtest $(OUT)/chalktest $(OUT)/overlaytest $(OUT)/inputtest $(OUT)/inputtest-few $(OUT)/cursortest $(OUT)/begintest $(OUT)/menutest
 	$(OUT)/pacetest
 	$(OUT)/cursortest
 	$(OUT)/begintest
+	$(OUT)/menutest
 	$(OUT)/zoomtest
 	$(OUT)/chalktest
 	$(OUT)/overlaytest > $(OUT)/overlays.txt

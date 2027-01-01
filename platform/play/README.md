@@ -45,7 +45,7 @@ and P closes the menu. It opens at the line where it was left.
 
 Auto Goto, Sound, Messages and Notices are set in the city, but there is nothing
 to see or hear of them before M7 and M9. With Animation off, tiles stand still,
-and sprites go on. After a lost scenario, Disasters and Options are dim too.
+and sprites go on. After a lost scenario, Disasters and Options are dim too, and so is Pause.
 
 Beside Testing, Left and Right change these, and the other four lines only show
 times:
@@ -256,7 +256,8 @@ pictures must be the design's drawing, with the same map around all of them, and
 the city must be asked for exactly what was chosen. Another run sets everything
 and sends two disasters while the city goes on, and the original does the same at
 the same frames: the state and the calls must be equal. A third sees that
-Animation stops the tiles.
+Animation stops the tiles. `menutest.c` runs the menu on the PC with a city that
+takes its time, which Opera's doesn't: both screens must end up saying what is true.
 
 More runs are of a player: one starts a second new city; one loses Hamburg, and
 then no tool works; one scrolls, starts Tokyo and sends the monster; one tries
@@ -433,11 +434,11 @@ too many, unnoticed. In Kobe that was 22 to 31 of 500 pictures moving in the
 normal view, and 68 to 92 zoomed out. The display now counts the blanks
 themselves, and so does the count of late pictures: none, in all of the above.
 
-**The menu** (Opera, 2027-01-01): 27 to 36 ms for everything, the map behind it
-and the dark over it included, and 41.5 at worst: Kobe, zoomed out, with
-pollution. A step from line to line takes 8 at most. Each is
+**The menu** (Opera, 2027-01-01): 27 to 34 ms for everything, the map behind it
+and the dark over it included. The worst is Kobe, zoomed out, with pollution. A step
+from line to line takes 7 ms, and 12 at most when more lines come beside one. Each is
 drawn twice, once for each screen. Everything is drawn when the menu opens and when
-something beside it comes or goes. The city holds meanwhile, so nothing is late for
+something goes from over the map. The city holds meanwhile, so nothing is late for
 it. The darkening mixes with the whole screen, like a briefing's: the FZ-1 has to
 show what that takes. The text menu it replaces had 45 KB of video memory, which is
 free again.

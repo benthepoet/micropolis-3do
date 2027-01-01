@@ -21,8 +21,9 @@ void mu_init(void);
 
 /* The menu, with the line at pick chosen, and beside it that line's own n
  * lines, if there are any, with the one at line chosen. whole: with everything
- * around it, over the map just drawn. Otherwise that must be there, and from
- * the same menu: the same pick if n isn't 0, and the same n. */
+ * around it, over the map just drawn. Otherwise the last thing on this screen
+ * must be the menu with nothing beside it, or with the same n at the same
+ * pick. */
 void mu_lines(Item bitmap, int whole, const MuLine *all, int nall, int pick,
               const MuLine *own, int n, int line);
 /* The question before a disaster. action is how it ends. */

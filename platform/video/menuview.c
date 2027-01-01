@@ -4,8 +4,8 @@
  *
  * The map behind it is made darker by mixing with the screen, which is slow
  * (docs/DRAWING.md). That is done when the menu opens and when something goes
- * from over the map, once for each of the two screens. Going from line to line
- * draws only the panels again.
+ * from over the map, once for each of the two screens. Otherwise only the panels
+ * are drawn again.
  */
 #include "menuview.h"
 #include "bars.h"
@@ -141,6 +141,7 @@ void mu_lines(Item bitmap, int whole, const MuLine *all, int nall, int pick,
 
             name->cel.ccb_YPos = value->cel.ccb_YPos =
                 (Coord)((y + 10 + LINE_H * i) * 65536L);
+            text_colour(name, own[i].dim ? TX_DIM : TX_WHITE);
             text_colour(value, own[i].on ? TX_GREEN : TX_DIM);
             text_write(name, own[i].text);
             text_write(value, own[i].value);

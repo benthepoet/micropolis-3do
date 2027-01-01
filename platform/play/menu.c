@@ -78,7 +78,7 @@ static int stale, whole;
 static long drawn;                   /* what they show of the city */
 
 /* Before the screens of M7 and M8. And a lost game takes only a speed
- * (live_request). */
+ * or a place (live_request). */
 static int dim(int e, const LiveShown *now)
 {
     return e == E_BUDGET || e == E_EVALUATION || e == E_GRAPH || e == E_SAVE ||
@@ -92,9 +92,10 @@ static int lines_of(int e)
            e == E_SPEED ? SPEEDS + 1 : e == E_TESTING ? T_LINES : 0;
 }
 
-static int choices_of(int e)
+static int choices_of(int e, const LiveShown *now)
 {
-    return e == E_TESTING ? T_CHOICES : lines_of(e);
+    return e == E_TESTING ? T_CHOICES :
+           e == E_SPEED && now->lost ? SPEEDS : lines_of(e);
 }
 
 static int turn(int v, int by, int n)
@@ -214,7 +215,7 @@ int mn_buttons(u32 pressed, const LiveShown *now, int (*ask)(int, int))
     }
     if (beside) {
         if (by != 0)
-            line = turn(line, by, choices_of(entry));
+            line = turn(line, by, choices_of(entry, now));
         else if (back) {
             beside = 0;
             all_anew();
@@ -231,9 +232,8 @@ int mn_buttons(u32 pressed, const LiveShown *now, int (*ask)(int, int))
     else if (a && entry == E_CITY)
         return MN_START;
     else if ((a || side > 0) && lines_of(entry) > 0) {
-        beside = 1;
+        beside = 1;                  /* over what is there */
         line = 0;
-        all_anew();
     }
     return MN_STAY;
 }
@@ -275,6 +275,7 @@ static void fill(MuLine *l, const LiveShown *now)
         } else if (entry == E_SPEED) {
             l->text = speeds[i];
             l->on = 1;
+            l->dim = i == SPEEDS && now->lost;
             if (i == SPEEDS)
                 l->value = now->stopped ? "On" : "";
             else if (now->priority == SPEEDS - 1 - i)

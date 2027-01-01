@@ -1131,6 +1131,31 @@ static int requests(void)
     return any;
 }
 
+/* Something covers the map, so the city holds (docs/STUB_SPEC.md, section 2). */
+static int covered(void)
+{
+    return menu_open || tools_open || map_open || bg_screen() != BG_NONE;
+}
+
+/* A blank of holding, between two frames. */
+static void hold(void)
+{
+    holding = 1;
+    WaitVBL(city_vbl, 1);
+    holding = 0;
+    elapsed();
+}
+
+/* Between two frames: what the display wants done. It isn't lateness. */
+static void serve(void)
+{
+    int any = requests();
+
+    any |= bg_serve();
+    if (any)
+        elapsed();
+}
+
 /* The figures, over 64 frames. work is the time a frame took,
  * the pictures drawn during it included, and waited the time after it that
  * the city waited for the clock. virtual_us of 0 starts again. */
@@ -1316,20 +1341,10 @@ int main(int argc, char **argv)
                 held = holding = 1;
                 idle();
             }
-        } else {
-            int any = requests();
-
-            any |= bg_serve();
-            if (any)
-                elapsed();           /* loading a city isn't lateness */
-        }
-        /* Holding (docs/STUB_SPEC.md, section 2). */
-        if (menu_open || tools_open || map_open || bg_screen() != BG_NONE ||
-            live_stopped()) {
-            holding = 1;
-            WaitVBL(city_vbl, 1);
-            holding = 0;
-            elapsed();
+        } else
+            serve();
+        if (covered() || live_stopped()) {
+            hold();
             measure(0, 0, 0);
             continue;
         }
@@ -1351,11 +1366,11 @@ int main(int argc, char **argv)
             /* This is between two frames too, and long at the slow speeds. A
              * test's last frame is before anything that follows it. */
             if (!(playing && done >= check.frame)) {
-                int any = requests();
-
-                any |= bg_serve();
-                if (any)
-                    elapsed();
+                serve();
+                while (covered()) {
+                    hold();
+                    serve();
+                }
             }
         }
         measure((unsigned long)work, (unsigned long)waited, length);

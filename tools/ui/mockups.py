@@ -609,7 +609,7 @@ def menu_over(s, pick, items=(), at=0, lines=MENU, dim=()):
         y = y0 + 10 + 16 * i
         if i == at:
             s.fill(SX0 + 122, y - 4, 146, 16, SELECT)
-        s.text(SX0 + 130, y, t, WHITE, SX0 + 230)
+        s.text(SX0 + 130, y, t, DIM if t in dim else WHITE, SX0 + 230)
         if value:
             s.textr(SX0 + 262, y, value, GREEN if on else DIM)
     menu_keys(s)

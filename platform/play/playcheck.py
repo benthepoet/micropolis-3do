@@ -1278,7 +1278,7 @@ def lost(_):
     shots = [WORK + "/lost-%s.rgb555" % n
              for n in ("before", "after", "moved", "hidden", "last")]
     code, text, said = play("lost", presses + [
-        "--frames", "60000", "--until", "play: lost", "--tail", "800",
+        "--frames", "60000", "--until", "play: lost", "--tail", "860",
         "--shot", "+120:" + shots[0], "--press", "+130:4:r",
         "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
         "--press", "+285:4:b",
@@ -1286,7 +1286,10 @@ def lost(_):
         "--shot", "+400:" + shots[2], "--press", "+410:4:x",
         "--shot", "+450:" + shots[3], "--press", "+460:200:down",
         "--shot", "+700:" + shots[4], "--press", "+710:4:p",
-        "--press", "+750:4:up", "--shot", "+780:" + WORK + "/lost-menu.rgb555"],
+        "--press", "+740:4:a", "--press", "+760:4:up",
+        "--shot", "+780:" + WORK + "/lost-speeds.rgb555",
+        "--press", "+790:4:c",
+        "--press", "+810:4:up", "--shot", "+840:" + WORK + "/lost-menu.rgb555"],
         place=3)
     if code or "fatal" in said:
         return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
@@ -1309,14 +1312,19 @@ def lost(_):
         if error:
             return "FAILED lost: " + error
     # Of the menu only what such a game takes is left: Up from Speed is Maps.
-    s = mockups.Screen()
-    s.px = [[None] * 320 for _ in range(240)]
-    Menu.draw(s, "Maps", dim=Menu.DIM | {"Disasters", "Options"})
-    data = struct.unpack(">76800H", open(WORK + "/lost-menu.rgb555",
-                                         "rb").read())
-    png(WORK + "/lost-menu.rgb555")
-    if any(b not in (None, a) for a, b in zip(data, sum(s.px, []))):
-        return "FAILED lost: the menu isn't the design's"
+    # And up from the first speed is the last, because Pause is dim.
+    for name, entry, more in (
+            ("speeds", "Speed", {"beside": True, "at": 4, "priority": 4,
+                                 "paused": True}), ("menu", "Maps", {})):
+        s = mockups.Screen()
+        s.px = [[None] * 320 for _ in range(240)]
+        Menu.draw(s, entry, dim=Menu.DIM | {"Disasters", "Options", "Pause"},
+                  **more)
+        path = "%s/lost-%s.rgb555" % (WORK, name)
+        data = struct.unpack(">76800H", open(path, "rb").read())
+        png(path)
+        if any(b not in (None, a) for a, b in zip(data, sum(s.px, []))):
+            return "FAILED lost: the menu isn't the design's: " + path
     top = 320 * 34 * 2
     if sum(hidden[i:i + 2] != moved[i:i + 2] for i in range(0, top, 2)) < \
             320 * 34 * 3 // 4:
@@ -1729,10 +1737,12 @@ def menus(_):
     press("down", at=0)
     press("up", at=2)
     press("p", closed=True)
-    # A tap of 2 blanks, which the longest drawing mustn't miss.
+    # Taps of 2 blanks, which the longest drawing mustn't miss. At Super Slow
+    # it is half a second to the next frame, but the menu opens at once.
+    t += 12                          # early in that time
     for key in Menu("Testing").to("Options")[:-1] + ["a", "down", "a", "p"]:
         presses.extend(["--press", "%d:2:%s" % (t, key)])
-        t += 36 if key == "p" else 12
+        t += 12
     asks.append((9, 2 + (1 - bits[1])))
     t += 300
     code, text, said = play("menus", presses + ["--frames", str(t)])
