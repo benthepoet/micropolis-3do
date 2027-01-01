@@ -29,6 +29,7 @@ static int old_road, old_fire, old_police, old_tax;
 static int editor_auto_goto;
 int budget_open;
 int game_lost;
+int game_wins;
 
 /* The editor's TrackState: a constrained drag that has not yet chosen its
  * way, and where it started. */

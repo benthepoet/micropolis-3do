@@ -61,6 +61,7 @@ the drawing time.
 | 17 | City map, or any of the original's special maps |
 | 18 | Load City (new in M6, for the owner to see) |
 | 19 | The question before a disaster (new in M6, for the owner to see) |
+| 20 | Losing a scenario (new in M6, for the owner to see). Winning is 14 |
 
 **The special maps** are the original's, 14 of its 15, with its titles
 (spelling included). Left out is the last, the dynamic filter, which needs a
@@ -109,7 +110,7 @@ The simulation holds while the menu or any other screen covers the map
 for the owner to see):
 
 - "Paused" is in the middle of the bottom bar.
-- Loading, a file that can't be read, and a lost scenario are red text in place
+- Loading, and a file that can't be read, are red text in place
   of the tool. Like messages, they show with the HUD hidden too.
 - With the HUD, the map scrolls 20 pixels further at the top and 16 at the
   bottom. Otherwise its first and last rows would always be behind the bars.
@@ -123,7 +124,7 @@ would cover its side.
 
 - Before a disaster comes the original's question, in the look of a notice (picture
   19), with "No way!" chosen first. The original asks it in a window.
-- Lines that don't work yet, or not in a lost game, are dim and passed over.
+- Lines that don't work yet are dim and passed over.
 - Pause says "On" while the game is paused. The star stays at the speed.
 - "Testing" is a tenth line until the game is done. It has what the FZ-1's checks
   need.

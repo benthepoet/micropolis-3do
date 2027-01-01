@@ -77,12 +77,10 @@ static int asking, yes;              /* a disaster's question */
 static int stale, whole;
 static long drawn;                   /* what they show of the city */
 
-/* Before the screens of M7 and M8. And a lost game takes only a speed
- * or a place (live_request). */
-static int dim(int e, const LiveShown *now)
+/* Before the screens of M7 and M8. */
+static int dim(int e)
 {
-    return e == E_BUDGET || e == E_EVALUATION || e == E_GRAPH || e == E_SAVE ||
-           (now->lost && (e == E_DISASTERS || e == E_OPTIONS));
+    return e == E_BUDGET || e == E_EVALUATION || e == E_GRAPH || e == E_SAVE;
 }
 
 /* How many lines an entry has beside it, and how many of them one can be on. */
@@ -92,10 +90,9 @@ static int lines_of(int e)
            e == E_SPEED ? SPEEDS + 1 : e == E_TESTING ? T_LINES : 0;
 }
 
-static int choices_of(int e, const LiveShown *now)
+static int choices_of(int e)
 {
-    return e == E_TESTING ? T_CHOICES :
-           e == E_SPEED && now->lost ? SPEEDS : lines_of(e);
+    return e == E_TESTING ? T_CHOICES : lines_of(e);
 }
 
 static int turn(int v, int by, int n)
@@ -103,11 +100,11 @@ static int turn(int v, int by, int n)
     return (v + by + n) % n;
 }
 
-static void go(int by, const LiveShown *now)
+static void go(int by)
 {
     do
         entry = turn(entry, by, ENTRIES);
-    while (dim(entry, now));
+    while (dim(entry));
 }
 
 /* The kind of sprite after this one (by 1) or before it (-1) of those there
@@ -138,8 +135,6 @@ static void all_anew(void)
 void mn_open(const LiveShown *now)
 {
     beside = asking = 0;
-    if (dim(entry, now))
-        go(1, now);
     mn_follow = next_type(now, mn_follow, 0);
     all_anew();
 }
@@ -215,7 +210,7 @@ int mn_buttons(u32 pressed, const LiveShown *now, int (*ask)(int, int))
     }
     if (beside) {
         if (by != 0)
-            line = turn(line, by, choices_of(entry, now));
+            line = turn(line, by, choices_of(entry));
         else if (back) {
             beside = 0;
             all_anew();
@@ -224,7 +219,7 @@ int mn_buttons(u32 pressed, const LiveShown *now, int (*ask)(int, int))
         return MN_STAY;
     }
     if (by != 0)
-        go(by, now);
+        go(by);
     else if (back)
         return MN_LEFT;
     else if (a && entry == E_MAPS)
@@ -265,7 +260,7 @@ static void fill(MuLine *l, const LiveShown *now)
 
     for (i = 0; i < n; i++, l++) {
         l->value = "";
-        l->on = l->dim = 0;
+        l->on = 0;
         if (entry == E_DISASTERS)
             l->text = live_disasters[i];
         else if (entry == E_OPTIONS) {
@@ -275,7 +270,6 @@ static void fill(MuLine *l, const LiveShown *now)
         } else if (entry == E_SPEED) {
             l->text = speeds[i];
             l->on = 1;
-            l->dim = i == SPEEDS && now->lost;
             if (i == SPEEDS)
                 l->value = now->stopped ? "On" : "";
             else if (now->priority == SPEEDS - 1 - i)
@@ -312,7 +306,7 @@ void mn_draw(Item bitmap, const LiveShown *now, int due)
             all[i].text = entries[i];
             all[i].value = "";
             all[i].on = 0;
-            all[i].dim = dim(i, now);
+            all[i].dim = dim(i);
         }
         if (beside)
             fill(own, now);

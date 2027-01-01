@@ -70,7 +70,7 @@ $(GEN)/tools.icons $(GEN)/tools.plut $(GEN)/toolart.h &: $(UP)/tools/ui/toolart.
 	python3 $(UP)/tools/ui/toolart.py $(REF) $(GEN)
 
 # The title, the Start screen, its list of cities and the briefings.
-PICS := $(addsuffix .pic,title start load1 load2 $(addprefix brief,1 2 3 4 5 6 7 8))
+PICS := $(addsuffix .pic,title start load1 load2 won lost $(addprefix brief,1 2 3 4 5 6 7 8))
 $(addprefix $(GEN)/,$(PICS)) $(GEN)/startart.h &: $(UP)/tools/ui/startart.py $(UP)/tools/ui/mockups.py $(UP)/tools/ui/font.py
 	python3 $(UP)/tools/ui/startart.py $(REF) $(GEN)
 

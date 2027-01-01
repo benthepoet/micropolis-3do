@@ -354,6 +354,17 @@ live_frame(void)
     return length;
 }
 
+int
+live_ending(void)
+{
+    static int wins, lost;
+    int how = game_lost && !lost ? LIVE_LOST : game_wins != wins ? LIVE_WON : 0;
+
+    wins = game_wins;
+    lost = game_lost;
+    return how;
+}
+
 const unsigned short *
 live_map(void)
 {
@@ -396,7 +407,6 @@ live_show(LiveShown *to)
     to->stopped = live_stopped();
     to->priority = GamePriorityNow();
     to->options = options_now();
-    to->lost = game_lost;
     to->tool = editor_view->tool_state;
     to->tax = CityTax;
     to->demand[0] = gauge(RValve);

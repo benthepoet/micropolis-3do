@@ -781,9 +781,7 @@ def disaster_notice(s, o):
     notice(s, o, 43, SX0, None, SX1 - SX0, (("A", "Close"), ("C", "Go there")))
 
 
-def win(s, o):
-    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
-    s.shade()
+def win_over(s, o):
     # The picture's own background is the original window's grey.
     back = rgb("b0b0b0")
     key = [[None if p == back else p for p in row]
@@ -791,6 +789,23 @@ def win(s, o):
     s.panel(SX0 + 60, 14, 168, 64)
     s.image(SX0 + 77, 18, key)
     notice(s, o, 100, SX0, 84, SX1 - SX0, (("A", "Close"),))
+
+
+def win(s, o):
+    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
+    s.shade()
+    win_over(s, o)
+
+
+def lose_over(s, o):
+    """The original's answer to it is "Ok"."""
+    notice(s, o, 200, SX0, None, SX1 - SX0, (("A", "Ok"),))
+
+
+def lose(s, o):
+    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
+    s.shade()
+    lose_over(s, o)
 
 
 QX = 108                        # left edge of the query box
@@ -901,7 +916,7 @@ SCREENS = (("00-title", title), ("01-start", start),
            ("13-notice", disaster_notice), ("14-win", win),
            ("15-query", query), ("16-save", save),
            ("17-city-map", overlay_map), ("18-load", load),
-           ("19-disaster-question", question))
+           ("19-disaster-question", question), ("20-lose", lose))
 
 
 # ---- every original string ----

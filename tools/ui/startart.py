@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The title, the Start screen, its list of cities and the briefings for the
-3DO (platform/video/startview.c), drawn by mockups.py. What changes on them is
+"""The title, the Start screen, its list of cities, the briefings and how a
+scenario ends, for the 3DO (platform/video/startview.c), drawn by mockups.py. What changes on them is
 left out, or drawn in a way that other colours change (startview.c).
 
-  title.pic, start.pic, load1.pic, load2.pic, brief1.pic to brief8.pic:
+  title.pic, start.pic, load1.pic, load2.pic, brief1.pic to brief8.pic,
+  won.pic, lost.pic:
     big-endian words: the width, height, x, y and bits a pixel (4 or 16), then
     16 colours of 16 bits, 0RRRRRGGGGGBBBBB, and then the rows, each padded to
     a whole word. The colours of the lists are LISTS, in that order.
@@ -77,6 +78,15 @@ def main():
         y = m.SY0 + (m.SY1 - m.SY0 - h) // 2
         write("%s/brief%d.pic" % (out, n),
               [r[m.SX0:m.SX0 + w] for r in s.px[y:y + h]], m.SX0, y)
+    for name, f in (("won", m.win_over), ("lost", m.lose_over)):
+        # What stays 0 shows the map.
+        s = m.Screen()
+        f(s, o)
+        ys = [y for y, r in enumerate(s.px) if any(r)]
+        write("%s/%s.pic" % (out, name),
+              [r[m.SX0:m.SX1] for r in s.px[ys[0]:ys[-1] + 1]], m.SX0, ys[0])
+        if any(v for r in s.px for v in r[:m.SX0] + r[m.SX1:]):
+            sys.exit("startart.py: %s is too wide" % name)
     with open(out + "/startart.h", "w") as f:
         f.write("/* By tools/ui/startart.py. */\n"
                 "#define SP_PAGES %d\n#define SP_CITIES %d\n"

@@ -234,7 +234,7 @@ class Menu:
 
     @staticmethod
     def draw(s, entry, beside=False, at=0, asking=False, yes=0, options=(),
-             priority=2, paused=False, tests=("", "", ""), dim=DIM):
+             priority=2, paused=False, tests=("", "", "")):
         """tests: what is beside the first of them. The times aren't drawn."""
         if asking:
             mockups.question_over(s, ORIGINAL, at, yes)
@@ -252,7 +252,7 @@ class Menu:
                             zip(Menu.TESTS, tuple(tests) + ("",) * 4)],
             }[entry]
         mockups.menu_over(s, Menu.LINES.index(entry), items, at, Menu.LINES,
-                          dim)
+                          Menu.DIM)
 
 
 def request(event):
@@ -1268,73 +1268,157 @@ def picked(_):
         % len(keys)
 
 
+def notice_error(path, over):
+    """What is wrong with a notice over the city, or None."""
+    s = mockups.Screen()
+    over(s, ORIGINAL)
+    data = struct.unpack(">76800H", open(path, "rb").read())
+    png(path)
+    # Around it, and where it is see-through, every pixel is half as bright.
+    wrong = sum(a != b if b else a & ~0x3def != 0 for a, b in
+                zip(data, sum(s.px, [])))
+    # The HUD's line under its bar would be there, without the map over it.
+    line = mockups.EDGE >> 1 & 0x3def
+    if all(data[320 * y + x] == line for y in (34, 35) for x in range(16)):
+        return "the HUD is behind it: " + path
+    return wrong and "%d pixels aren't the design's: %s" % (wrong, path)
+
+
 def lost(_):
-    """Hamburg, left alone until it is lost. Then L, R, A and B change nothing:
-    the cursor shows the tool that the city has, and isn't lit."""
-    presses, t = [], 2400
-    for key in Menu().to("Speed", "Super Fast") + ["p"]:
-        presses += ["--press", "%d:4:%s" % (t, key)]
-        t += 20
-    shots = [WORK + "/lost-%s.rgb555" % n
-             for n in ("before", "after", "moved", "hidden", "last")]
-    code, text, said = play("lost", presses + [
-        "--frames", "60000", "--until", "play: lost", "--tail", "860",
-        "--shot", "+120:" + shots[0], "--press", "+130:4:r",
-        "--press", "+160:4:r", "--press", "+190:4:l", "--press", "+220:200:a",
-        "--press", "+285:4:b",
-        "--shot", "+300:" + shots[1], "--press", "+320:4:left",
-        "--shot", "+400:" + shots[2], "--press", "+410:4:x",
-        "--shot", "+450:" + shots[3], "--press", "+460:200:down",
-        "--shot", "+700:" + shots[4], "--press", "+710:4:p",
-        "--press", "+740:4:a", "--press", "+760:4:up",
-        "--shot", "+780:" + WORK + "/lost-speeds.rgb555",
-        "--press", "+790:4:c",
-        "--press", "+810:4:up", "--shot", "+840:" + WORK + "/lost-menu.rgb555"],
-        place=3)
+    """Hamburg, left alone until it is lost. Its screen leads to the Start screen,
+    without a way back, and another game starts from there."""
+    # A test's disc, because with another seed it can be won.
+    line = "%d 8 6000 16 48 3 4 0 0" % places().index(3)
+    code, text, said = opera("lost-when", disc("lost-when", line), [
+        "--frames", "60000", "--until", "play: lost"])
+    m = re.search(r"until (\d+)", text)
+    if code or not m:
+        return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
+    # oprun looks at the log every 60 blanks, so it was lost in the 60 before.
+    # A and B go down all the while. A counts after a second, and B never.
+    end = int(m.group(1))
+    times = range(end - 60, end + 140, 4)
+    shots = ["%s/lost-%d.rgb555" % (WORK, t) for t in times]
+    extra = ["--frames", str(end + 500)]
+    for t, shot in zip(times, shots):
+        extra += ["--shot", "%d:%s" % (t, shot)]
+    for t in range(end - 60, end + 300, 10):
+        extra += ["--press", "%d:4:a,b" % t]
+    extra += ["--press", "%d:4:a" % (end + 330)]
+    code, text, said = opera("lost", disc("lost", line), extra)
     if code or "fatal" in said:
         return "FAILED lost: oprun %d: %s %s" % (code, text, said[-300:])
-    for shot in shots:
-        png(shot)
-    before, after, moved, hidden, _ = (open(p, "rb").read()
-                                       for p in shots)
+    s = mockups.Screen()
+    mockups.start(s, ORIGINAL, 0, 0, None, False)
+    start = struct.pack(">76800H", *sum(s.px, []))
+    errors = [notice_error(shot, mockups.lose_over) for shot in shots]
+    there = [t for t, e in zip(times, errors) if not e]
+    starts = [t for t, shot in zip(times, shots)
+              if open(shot, "rb").read() == start]
+    if not there:
+        return "FAILED lost: no notice: %s" % errors[-1]
+    if there != list(range(there[0], there[-1] + 4, 4)) or \
+            not 52 <= there[-1] - there[0] <= 84:
+        return "FAILED lost: the notice is there at %s" % there
+    if not starts or starts[0] < there[-1]:
+        return "FAILED lost: the Start screen isn't the design's"
+    after = said.split("play: lost")[1:]
+    if len(after) != 1 or not re.search(
+            r"play: request 1 32, .*play: started with 20000\n",
+            after[0], re.S) or "left" in after[0]:
+        return "FAILED lost: no new city after it: %s" % said[-300:]
+    return "lost: its screen for %d blanks, though A is tapped, then the " \
+        "Start screen, and a new city" % (there[-1] - there[0])
 
-    def differ(a, b):
-        return sum(a[2 * i:2 * i + 2] != b[2 * i:2 * i + 2]
-                   for i in range(320 * 240))
 
-    if differ(before, after) or not differ(after, moved):
-        return "FAILED lost: %d pixels changed, and %d for a move" % (
-            differ(before, after), differ(after, moved))
-    # Without the HUD, only the bar that says so stays.
-    for shot in shots:
-        error = bar_says(shot, ("This scenario is lost", mockups.RED), NOTHING,
-                         NOTHING)
-        if error:
-            return "FAILED lost: " + error
-    # Of the menu only what such a game takes is left: Up from Speed is Maps.
-    # And up from the first speed is the last, because Pause is dim.
-    for name, entry, more in (
-            ("speeds", "Speed", {"beside": True, "at": 4, "priority": 4,
-                                 "paused": True}), ("menu", "Maps", {})):
-        s = mockups.Screen()
-        s.px = [[None] * 320 for _ in range(240)]
-        Menu.draw(s, entry, dim=Menu.DIM | {"Disasters", "Options", "Pause"},
-                  **more)
-        path = "%s/lost-%s.rgb555" % (WORK, name)
-        data = struct.unpack(">76800H", open(path, "rb").read())
-        png(path)
-        if any(b not in (None, a) for a, b in zip(data, sum(s.px, []))):
-            return "FAILED lost: the menu isn't the design's: " + path
-    top = 320 * 34 * 2
-    if sum(hidden[i:i + 2] != moved[i:i + 2] for i in range(0, top, 2)) < \
-            320 * 34 * 3 // 4:
-        return "FAILED lost: X doesn't hide the top bar"
-    # The map's last row comes out from behind that bar.
-    ends = re.findall(r"play: view (-?\d+ -?\d+)\nplay: cursor (\d+ \d+)", said)
-    if not ends or ends[-1][0].split()[1] != str(1376 + DOWN) or \
-            ends[-1][1].split()[1] != "99":
-        return "FAILED lost: the last view and cursor are %s" % ends[-1:]
-    return "lost: a lost game takes no tools, and its cursor still moves"
+def won(notices):
+    """Boston, left alone until it is won, with a tool in use. After its screen it
+    goes on, and the city is the original's. With Notices off there is none."""
+    name, place, seed, frame, tick = "won-%d" % notices, 7, 7, 4300, 3
+    line = "%d %d %d 16 48 %d 4 0 0" % (places().index(place), seed, frame,
+                                        tick)
+    shots = [WORK + "/won-%s.rgb555" % n for n in ("notice", "early")]
+    extra, events = ["--frames", "60000"], []
+    if notices:
+        # A is down nearly all the time, then, and its next press closes it.
+        # The score is close: with Query in use all along, which only changes
+        # the clock, it is lost. So it begins 300 blanks before the end.
+        by = ORDER.index(inputcheck.TOOLS.index("query")) - ORDER.index(DOZER)
+        for n in range(abs(by)):
+            extra += ["--press", "%d:4:%s" % (6700 + 20 * n,
+                                              "r" if by > 0 else "l")]
+        for t in range(6840, 9000, 200):
+            extra += ["--press", "%d:190:a" % t]
+        extra += ["--until", "play: won", "--tail", "4000",
+                  "--shot", "+30:" + shots[0], "--press", "+40:20:b,c",
+                  "--shot", "+62:" + shots[1]]
+    else:
+        line += " 5 9 14"
+        events = [(5, "option notices 0")]
+        extra += ["--until", "play: held"]
+    code, text, said = opera(name, disc(name, line), extra)
+    if code or "fatal" in said:
+        return "FAILED won: oprun %d: %s %s" % (code, text, said[-300:])
+    ends = re.findall(r"play: (won|lost), frame (\d+)", said)
+    did = [tuple(int(v) for v in m) for m in re.findall(
+        r"play: tool (\d+) (\d+) frame (\d+)", said)]
+    if [e for e, _ in ends] != ["won"] * notices:
+        return "FAILED won: the ends are %s" % ends
+    if notices:
+        at = int(ends[0][1])
+        for shot in shots:
+            error = notice_error(shot, mockups.win_over)
+            if error:
+                return "FAILED won: " + error
+        # The tool's button went up before the notice, and down again later.
+        last = [k for k, _, f in did if f <= at]
+        left = re.search(r"play: start screen left, frame (\d+)", said)
+        if last[-1] != 8 or did[len(last) - 1][2] != at or \
+                len(last) == len(did) or not left or int(left.group(1)) != at:
+            return "FAILED won: at %d, left %s, tools %s" % (at, left, did)
+        events = [(int(e.split()[0][1:]), e.split(" ", 1)[1])
+                  for e in inputcheck.mouse("".join(
+                      "R %d %d %d\n" % (f, k, a) for k, a, f in did))]
+    state, calls, d = original(name, place, seed, frame, events)
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", said)
+    got = m and (m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3)))
+    if got != (state, calls, frame):
+        return "FAILED won: state, calls, frame: 3DO %s, original %s" % (
+            got, (state, calls, frame))
+    # It was won, or the run without the notice would show nothing.
+    if d["ScoreWait"] or not d["ScoreType"] or d["SimSpeed"] == 0:
+        return "FAILED won: the original has no score yet"
+    return "won, %s: %sstate %s, calls %s at frame %d" % (
+        "with its screen" if notices else "with Notices off",
+        "at frame %d, and it goes on: " % at if notices else "", state, calls,
+        frame)
+
+
+def dropped(key):
+    """Boston is won, and the menu or the tools are asked for while its last frame
+    runs. They don't open, then or after the notice, and the city goes on."""
+    name, place, seed, frame = "dropped-" + key, 7, 7, 4300
+    line = "%d %d %d 16 48 3 4 1 0" % (places().index(place), seed, frame)
+    # The log is looked at every 60 blanks, and the frame takes 120 more.
+    code, text, said = opera(name, disc(name, line), [
+        "--frames", "60000", "--until", "play: the last frame goes on",
+        "--tail", "3000", "--press", "+10:4:" + key, "--press", "+300:4:a"])
+    if code or "fatal" in said:
+        return "FAILED dropped: oprun %d: %s %s" % (code, text, said[-300:])
+    if not re.search(r"goes on\n(?:(?!play: won).)*play: a screen asked for is "
+                     r"dropped\n(?:(?!play: won).)*play: won", said, re.S):
+        return "FAILED dropped: %s wasn't asked for in time: %s" % (
+            key, said[-300:])
+    after = said.split("play: won")[1]
+    state, calls, _ = original(name, place, seed, frame, [])
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", after)
+    got = m and (m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3)))
+    # A screen that was open would hold it before that frame.
+    if got != (state, calls, frame):
+        return "FAILED dropped: after %s: %s, original %s" % (
+            key, got, (state, calls, frame))
+    return "%s during a scenario's last frame opens nothing, and the city " \
+        "goes on" % {"b": "B", "p": "P"}[key]
 
 
 def follows(_):
@@ -2108,6 +2192,8 @@ def main():
         jobs.append((follows, None))
     if not only or "lost" in only:
         jobs.append((lost, None))
+    if not only or "won" in only:
+        jobs += [(won, 1), (won, 0), (dropped, "b"), (dropped, "p")]
     if not only or "played" in only:
         jobs.append((played, None))
     if not only or "buttons" in only:

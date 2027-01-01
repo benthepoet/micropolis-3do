@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
- * The screens before a game (begin.h).
+ * The screens before a game and after a scenario (begin.h).
  */
 #include "begin.h"
 
@@ -29,6 +29,8 @@
 #define P_START 2
 #define P_CITIES 3
 #define P_BRIEF (P_CITIES + SP_PAGES)
+#define P_WON (P_BRIEF + SCENARIOS)
+#define P_LOST (P_WON + 1)
 
 /* The display writes what it wants, and the city's task has it when both are
  * the same: then it leaves the files alone, and the display may use them. What
@@ -72,7 +74,10 @@ static void want(void)
     } else if (screen == BG_BRIEF) {
         p = P_BRIEF + row - ROW_FIRST;
         map = LIVE_SCENARIO(row - ROW_FIRST + 1);
-    }
+    } else if (screen == BG_WON)
+        p = P_WON;
+    else if (screen == BG_LOST)
+        p = P_LOST;
     want_picture = p;
     want_map = map;
     stale = 2;
@@ -101,6 +106,11 @@ static int turn(int v, int by, int n)
     return (v + by + n) % n;
 }
 
+static int ended(void)
+{
+    return screen == BG_WON || screen == BG_LOST;
+}
+
 int bg_buttons(u32 pressed)
 {
     int by = (pressed & ControlDown) ? 1 : (pressed & ControlUp) ? -1 : 0;
@@ -113,10 +123,20 @@ int bg_buttons(u32 pressed)
      * buttons were pressed for that. A counts only for the row that shows. */
     if (shown != screen)
         return BG_NOTHING;
-    if (stale == 2 || looks < BG_LOOKS)
+    if (stale == 2 || looks < (ended() ? BG_LOOKS_END : BG_LOOKS))
         pressed &= ~ControlA;
-    if (looks < BG_LOOKS)
+    if (looks < BG_LOOKS_END)
         looks++;
+    if (ended()) {
+        if (!(pressed & ControlA))
+            return BG_NOTHING;
+        if (screen == BG_LOST) {
+            bg_open(BG_START, 0);
+            return BG_NOTHING;
+        }
+        bg_open(BG_NONE, 0);
+        return BG_LEFT;
+    }
     if (screen == BG_TITLE) {
         if (pressed & ControlStart)
             bg_open(BG_START, 0);
@@ -192,6 +212,11 @@ static void draw_black(Item bitmap)
     DrawCels(bitmap, &cel);
 }
 
+int bg_behind(void)
+{
+    return ended() && have_picture == want_picture && stale > 0;
+}
+
 int bg_draw(Item bitmap)
 {
     static char error[48];
@@ -218,6 +243,8 @@ int bg_draw(Item bitmap)
     blank = 0;
     if (screen == BG_TITLE)
         sp_title(bitmap, picture);
+    else if (ended())
+        sp_over(bitmap, picture);
     else if (screen == BG_BRIEF) {
         bars_top = bars_bottom = 0;
         sp_brief(bitmap, picture,
@@ -251,8 +278,10 @@ static void read_picture(int n)
         sprintf(name, "m1/start.pic");
     else if (n < P_BRIEF)
         sprintf(name, "m1/load%d.pic", n - P_CITIES + 1);
-    else
+    else if (n < P_WON)
         sprintf(name, "m1/brief%d.pic", n - P_BRIEF + 1);
+    else
+        sprintf(name, n == P_WON ? "m1/won.pic" : "m1/lost.pic");
     picture = (const Picture *)LoadFile(name, &size, MEMTYPE_VRAM);
     if (picture == NULL || !sp_whole(picture, (long)size))
         GameFatal("can't read the disc");
