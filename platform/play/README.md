@@ -3,7 +3,7 @@
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
 the city map and the overlays, and M5 the cursor, the tools with their screen, and the HUD.
-M6 adds the title, the Start screen and the scenarios' briefings.
+M6 adds the title, the Start screen, the scenarios' briefings and the menu.
 The other screens, saving and sound come in later milestones.
 
 ```sh
@@ -29,19 +29,34 @@ On the map:
 | X | Hides or shows the HUD |
 | P | Opens and closes the menu. The city holds while it is open |
 
-**The menu stands in for the game's own** (`docs/INTERFACE.md`). Up and Down choose a line, and Left and Right change it.
+**The menu** is the approved design's (`docs/INTERFACE.md`, 07 to 09). Up and
+Down choose a line and A opens or does it; Right opens it too. C or B goes back,
+and P closes the menu. It opens at the line where it was left.
 
 | Line | Does |
 | --- | --- |
-| Another city | A opens the Start screen |
-| Speed | The original's five |
-| Disaster | A starts it: monster, tornado, earthquake, fire, flood, meltdown |
-| Follow | Left and Right choose one of the kinds of sprite there are now, and A keeps the view on it: until it is gone, or you move, go somewhere with the city map, or build |
+| Budget, Evaluation, Graph, Save City | Dim, and passed over, until M7 and M8 build their screens |
+| Maps | The city map: the whole city on one screen, 2 pixels a tile. It also chooses the overlay for the views |
+| Disasters | The original's six, each after its question. "No way!" comes first |
+| Options | The original's eight. A changes one |
+| Speed | The original's five, and Pause. A new speed doesn't end a pause, as in the original |
+| Choose City! | Opens the Start screen |
+| Testing | Not the original's. It is for the checks, and goes when the game is done |
+
+Auto Goto, Sound, Messages and Notices are set in the city, but there is nothing
+to see or hear of them before M7 and M9. With Animation off, tiles stand still,
+and sprites go on. After a lost scenario, Disasters and Options are dim too.
+
+Beside Testing, Left and Right change these, and the other four lines only show
+times:
+
+| Line | Does |
+| --- | --- |
+| Follow | The next or last kind of sprite there is now. A goes to it, and the view stays with it until you move or build |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Figures | Three lines under the HUD, for the checks: the last evaluation's population, the average and longest time a frame took (the pictures drawn meanwhile included) and frames a second, and the slowest drawing of the last second |
-| Pause | |
-| Overlay | One of the original's special maps, on both views: power, traffic, pollution and so on. The first is none |
-| City map | A opens it: the whole city on one screen, 2 pixels a tile |
+| Menu, Start, Briefing ms | The longest drawing of each so far |
+| Map ms | To make the city map's picture, and its longest drawing of everything and of what moves |
 
 On the city map the D-pad moves the yellow box, which is what the view shows.
 L and R change the map to another of the special ones. A goes to the box, and
@@ -67,6 +82,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
 | `begin.c`, `../video/startview.c` | The title, the Start screen, its list of cities and the briefings: the buttons and files, and the drawing. |
+| `menu.c`, `../video/menuview.c`, `../video/panels.c` | The menu: its lines and buttons, and the drawing. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
 | `../video/chalkview.c` | The chalk's lines. `live.c` lists them (`../video/chalk.h`). |
@@ -195,8 +211,8 @@ script and writes its state at that frame. Then:
 The 18 cases have a train, helicopter, plane, ship, monster, tornado and
 explosions, the menu's other disasters, pause and two of the speeds, a yearly
 budget, bolts, the four kinds of factory with and without power, and two
-corners of the map. Two show the figures and the menu, whose text is
-read from the picture. The original's own shaking isn't kept
+corners of the map. One shows the figures, whose text is read from the
+picture. Four show the menu over the map. The original's own shaking isn't kept
 anywhere, so that picture takes it from the 3DO's log; the state hash covers
 the random numbers behind it.
 
@@ -234,9 +250,17 @@ seconds, so a double tap on "Another city" doesn't end the city.
 interruptions: the display's task comes in while the city's is reading. What it
 draws from must be there, and be the right one. Opera reads too fast for that.
 
+**The menu.** One run goes to every line, beside it and back, asks for each
+disaster, and changes every option, speed and testing line. Each of its 108
+pictures must be the design's drawing, with the same map around all of them, and
+the city must be asked for exactly what was chosen. Another run sets everything
+and sends two disasters while the city goes on, and the original does the same at
+the same frames: the state and the calls must be equal. A third sees that
+Animation stops the tiles.
+
 More runs are of a player: one starts a second new city; one loses Hamburg, and
 then no tool works; one scrolls, starts Tokyo and sends the monster; one tries
-the other buttons and menu lines; one chooses overlays; four start every city,
+the other buttons; one chooses overlays; four start every city,
 scenario and level in turn; one has three bad files; and one has a picture
 missing.
 `pacetest.c` checks the pace on the PC.
@@ -282,7 +306,7 @@ each Kobe run: the first one.
 **The city map** (Opera, 2026-12-30): 44.7 ms to make the picture, once each
 time it opens. Then two pictures of everything, one for each of the two
 screens, of up to 15.4 ms. After that nothing is drawn unless the box moves: 5.9 ms a
-picture, and one more when it stops. The menu's line shows the last opening's
+picture, and one more when it stops. The menu's Map line, beside Testing, shows the last opening's
 making, and the longest of each kind of picture, for the FZ-1.
 The city holds meanwhile, so none of this is taken from it.
 With the overlays, making it takes 80 ms, and 90 to 124 ms for a special map.
@@ -409,9 +433,28 @@ too many, unnoticed. In Kobe that was 22 to 31 of 500 pictures moving in the
 normal view, and 68 to 92 zoomed out. The display now counts the blanks
 themselves, and so does the count of late pictures: none, in all of the above.
 
+**The menu** (Opera, 2027-01-01): 27 to 36 ms for everything, the map behind it
+and the dark over it included, and 41.5 at worst: Kobe, zoomed out, with
+pollution. A step from line to line takes 8 at most. Each is
+drawn twice, once for each screen. Everything is drawn when the menu opens and when
+something beside it comes or goes. The city holds meanwhile, so nothing is late for
+it. The darkening mixes with the whole screen, like a briefing's: the FZ-1 has to
+show what that takes. The text menu it replaces had 45 KB of video memory, which is
+free again.
+
 ## On the FZ-1
 
-The figures are in the menu now: turn on its Figures line for a photo of them.
+The figures are in the menu, beside Testing: turn on Figures for a photo of them.
+
+M6's checklist, for the menu:
+
+1. **Reading it:** is all of it easy to read, the dim lines and "Off" too? Is it
+   clear which line is chosen?
+2. **Speed:** open and close the menu, and go in and out of Disasters, in Kobe. Does
+   it answer at once? Opening it makes the whole map darker by mixing with the
+   screen, whose cost the emulator doesn't show. A photo of the lines beside
+   Testing after that, please.
+3. **A disaster:** is the question right, and hard to answer by mistake?
 
 M6's checklist, for the screens before a game:
 
@@ -421,9 +464,9 @@ M6's checklist, for the screens before a game:
    long does each small map take to come, and does the list still answer at once?
 3. **The list of cities:** the same. Is it easy to use, and are the names fine?
 4. **A briefing**, then A: how long until the city is there?
-5. **The drawing times:** after a briefing, open the menu in the game. Its first
-   line has the longest drawing of the title and lists, and of a briefing. A
-   photo of it, please: the briefing mixes with the whole screen, whose cost the
+5. **The drawing times:** after a briefing, open the menu and Testing. Its lines
+   have the longest drawing of the title and lists, and of a briefing. A
+   photo of them, please: the briefing mixes with the whole screen, whose cost the
    emulator doesn't show.
 
 M5's checklist, for the HUD:
@@ -465,10 +508,10 @@ M3's checklist (PORT_PLAN, "Milestones").
 2. **The picture:** is everything inside the safe area, and are the colours
    right? Any flicker or tearing while it scrolls, or while it stands still?
 3. **Moving things:** in Tokyo, send the monster from the menu, then follow it
-   with the menu's Follow line. The same for the others: train, helicopter,
+   with Follow, beside Testing. The same for the others: train, helicopter,
    ship, plane. In Bern, send a tornado. In Boston, an earthquake: the picture
    shakes for about 3 seconds.
-4. **Pictures a second:** scroll with each of the menu's four choices. Which
+4. **Pictures a second:** scroll with each of Pictures' four choices, beside Testing. Which
    is the slowest that still looks good?
 5. **The controller:** do the view and the menu answer at once?
 6. **The figures:** photos of them after a minute at Normal in
@@ -491,9 +534,9 @@ And for the city map (P, Up, A):
 2. **The box:** does it move at a good speed? Does A go where it was, from the
    normal view and from the zoomed-out one, and does C go back?
 3. **The figures:** move the box about, close the map, open the menu again and
-   take a photo of its City map line.
+   take a photo of Map, beside Testing.
 
-And for the overlays (the menu's Overlay line, or L and R on the city map):
+And for the overlays (Maps in the menu, then L and R, and A to keep one):
 
 1. **The tints:** in Kobe, look at traffic, pollution and crime on the city map
    and on both views. Any rainbows or shimmer? Can you tell the four colours

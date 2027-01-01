@@ -254,6 +254,15 @@ class Original:
                                 braces(tcl, i)[0])
         i = tcl.index("set MapTitles ") + len("set MapTitles ")
         self.maptitles = re.findall(r"\{([^}]*)\}", braces(tcl, i)[0])
+        body = braces(tcl, tcl.index("{", tcl.index("proc UIDisaster {win")
+                                     + len("proc UIDisaster {win cmd action} ")))[0]
+        self.question = re.search(
+            r'"([^"]*)" \\\n\s*"([^"]*) \$action" \\\n\s*"\{([^}]*)\}[^"]*"'
+            r' \\\n\s*"" \\\n\s*"\{([^}]*)\}', body).groups()
+        self.question = (*self.question[:2], self.question[2:])
+        head = open(os.path.join(ref, "res", "whead.tcl")).read()
+        self.actions = dict(re.findall(
+            r'-label \{(.*)\}\\\n\s*-command "UIDisaster .* \\"(.*)\\""', head))
 
     def stri(self, n):
         p = os.path.join(self.ref, "res", "stri.%d" % n)
@@ -584,28 +593,38 @@ DISASTERS = ("Monster", "Fire", "Flood", "Meltdown", "Tornado", "Earthquake")
 SPEEDS = ("Super Fast", "Fast", "Normal", "Slow", "Super Slow", "Pause")
 
 
-def menu_with(s, o, pick, items):
-    c = o.city("cities/kamakura.cty")
-    draw_map(s, o, c, *VIEW)
-    s.shade()
-    s.panel(SX0, 24, 116, 14 + 16 * len(MENU))
-    for i, m in enumerate(MENU):
+def menu_over(s, pick, items=(), at=0, lines=MENU, dim=()):
+    """The menu's panels. items: what is beside the chosen line, if anything."""
+    s.panel(SX0, 24, 116, 14 + 16 * len(lines))
+    for i, m in enumerate(lines):
         y = 34 + 16 * i
         if i == pick:
             s.fill(SX0 + 2, y - 4, 112, 16, SELECT)
-        s.text(SX0 + 10, y, m, WHITE, SX0 + 112)
-    y0 = min(24 + 16 * pick, 190 - 16 * len(items))
-    y0 = max(y0, 24)
-    s.panel(SX0 + 120, y0, 150, 14 + 16 * len(items))
+        s.text(SX0 + 10, y, m, DIM if m in dim else WHITE, SX0 + 112)
+    if items:
+        y0 = min(24 + 16 * pick, 190 - 16 * len(items))
+        y0 = max(y0, 24)
+        s.panel(SX0 + 120, y0, 150, 14 + 16 * len(items))
     for i, (t, on, value) in enumerate(items):
         y = y0 + 10 + 16 * i
-        if i == 0:
+        if i == at:
             s.fill(SX0 + 122, y - 4, 146, 16, SELECT)
         s.text(SX0 + 130, y, t, WHITE, SX0 + 230)
         if value:
             s.textr(SX0 + 262, y, value, GREEN if on else DIM)
+    menu_keys(s)
+
+
+def menu_keys(s):
     s.fill(0, 206, W, 34, PANEL)
     keys(s, 212, (("A", "Choose"), ("C", "Back"), ("P", "Close")))
+
+
+def menu_with(s, o, pick, items):
+    c = o.city("cities/kamakura.cty")
+    draw_map(s, o, c, *VIEW)
+    s.shade()
+    menu_over(s, pick, items)
 
 
 def menu(s, o):
@@ -619,6 +638,26 @@ def disasters(s, o):
 def speed(s, o):
     menu_with(s, o, 6, [(t, t == "Normal", "*" if t == "Normal" else "")
                         for t in SPEEDS])
+
+
+def question_over(s, o, n, yes=0):
+    """What the original asks before the nth of DISASTERS (UIDisaster)."""
+    title_, text, answers = o.question
+    s.panel(46, 64, 220, 92)
+    s.fill(48, 66, 216, 15, RED)
+    s.text(56, 69, title_, BLACK, 262)
+    s.text(56, 88, text, WHITE, 262)
+    s.text(56, 99, o.actions[DISASTERS[n]], WHITE, 262)
+    s.fill(48, 116 + 16 * yes, 216, 16, SELECT)
+    for i, t in enumerate(answers):
+        s.text(56, 120 + 16 * i, t, WHITE, 262)
+    menu_keys(s)
+
+
+def question(s, o):
+    draw_map(s, o, o.city("cities/kamakura.cty"), *VIEW)
+    s.shade()
+    question_over(s, o, 0)
 
 
 def budget(s, o):
@@ -861,7 +900,8 @@ SCREENS = (("00-title", title), ("01-start", start),
            ("11-evaluation", evaluation), ("12-graphs", graphs),
            ("13-notice", disaster_notice), ("14-win", win),
            ("15-query", query), ("16-save", save),
-           ("17-city-map", overlay_map), ("18-load", load))
+           ("17-city-map", overlay_map), ("18-load", load),
+           ("19-disaster-question", question))
 
 
 # ---- every original string ----
@@ -901,6 +941,8 @@ def fit(o):
     for t in o.stri(356):
         if t:
             try_("tool string", lambda: Screen().text(SX0, 196, t))
+    for i, t in enumerate(DISASTERS):
+        try_("question " + t, lambda: question_over(Screen(), o, i))
     for t in o.maptitles:
         try_("map title", lambda: Screen().text(SX0, 12, t))
     print("%d original strings tried, %d do not fit" % (n, bad))

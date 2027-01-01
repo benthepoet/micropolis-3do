@@ -499,6 +499,12 @@ GamePriority(int index)
     set_priority(index);
 }
 
+int
+GamePriorityNow(void)
+{
+    return priority;
+}
+
 /* SetSpeedTime */
 void
 GameSpeed(int speed)
@@ -528,4 +534,10 @@ void
 GameEditorAutoGoto(int on)
 {
     editor_auto_goto = on;
+}
+
+int
+GameAutoGoto(void)
+{
+    return editor_auto_goto;
 }

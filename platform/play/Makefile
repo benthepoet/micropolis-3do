@@ -33,9 +33,9 @@ STACKSIZE := 32768
 # disc the player gets too, so that both are the same program.
 SRCS := $(wildcard $(UP)/core/*.c $(UP)/platform/game/*.c) \
         $(UP)/platform/runner/statehash.c \
-        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c startview.c anim.c) \
+        $(addprefix $(UP)/platform/video/,mapview.c zoomview.c citymap.c overlay.c spriteview.c cursorview.c chalk.c chalkview.c bars.c text.c hud.c toolview.c startview.c panels.c menuview.c anim.c) \
         $(UP)/platform/input/cursor.c \
-        $(addprefix $(HERE)/,main.c begin.c live.c host.c pace.c replay.c)
+        $(addprefix $(HERE)/,main.c begin.c menu.c live.c host.c pace.c replay.c)
 OBJS := $(patsubst $(UP)/%.c,$(OUT)/%.o,$(SRCS)) \
         $(OUT)/softfp.o $(OUT)/norcroft_abi.o
 HDRS := $(wildcard $(UP)/core/*.h $(UP)/platform/game/*.h $(UP)/platform/video/*.h \
@@ -80,7 +80,7 @@ $(OUT)/core/rand.o: EXTRA := -Dstatic= -Dnext=ref_rand_next
 $(OUT)/platform/runner/statehash.o: EXTRA := -Dfprintf=host_no_dump
 # The other discs with these have no overlays and no bars.
 $(OUT)/platform/video/mapview.o: EXTRA := -DMV_OVERLAYS -DMV_BARS
-$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o chalkview.o bars.o text.o hud.o toolview.o startview.o) $(addprefix $(OUT)/platform/play/,main.o begin.o): EXTRA := -DMV_BARS
+$(addprefix $(OUT)/platform/video/,zoomview.o spriteview.o cursorview.o chalkview.o bars.o text.o hud.o toolview.o startview.o panels.o menuview.o) $(addprefix $(OUT)/platform/play/,main.o begin.o menu.o): EXTRA := -DMV_BARS
 $(OUT)/%.o: $(UP)/%.c $(HDRS) $(GEN)/sprites.h $(GEN)/toolart.h $(GEN)/startart.h $(HERE)/Makefile
 	@mkdir -p $(@D)
 	armcc $(INCFLAGS) $(CFLAGS) $(EXTRA) -c $< -o $@
