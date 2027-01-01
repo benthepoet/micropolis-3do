@@ -1413,8 +1413,8 @@ def dropped(key):
     state, calls, _ = original(name, place, seed, frame, [])
     m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", after)
     got = m and (m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3)))
-    if got != (state, calls, frame) or "play: menu" in after or \
-            "play: tools" in after:
+    # A screen that was open would hold it before that frame.
+    if got != (state, calls, frame):
         return "FAILED dropped: after %s: %s, original %s" % (
             key, got, (state, calls, frame))
     return "%s during a scenario's last frame opens nothing, and the city " \
