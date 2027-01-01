@@ -37,8 +37,10 @@ int bg_buttons(u32 pressed);
 /* A counts only after this many calls with a new screen there, about 0.4
  * seconds. Otherwise a second tap on "Another city" would start a new one. */
 #define BG_LOOKS 12
+/* Blanks from one call to the next. */
+#define BG_BLANKS 2
 /* On BG_WON and BG_LOST, which come when the player doesn't expect them and may
- * be building. About a second. */
+ * be building. A second. */
 #define BG_LOOKS_END 30
 /* Draws all of it, if something has changed since this screen had it. Call it
  * for the two screens in turn. Returns 0 if there was nothing to do. */

@@ -1394,6 +1394,33 @@ def won(notices):
         frame)
 
 
+def dropped(key):
+    """Boston is won, and the menu or the tools are asked for while its last frame
+    runs. They don't open, then or after the notice, and the city goes on."""
+    name, place, seed, frame = "dropped-" + key, 7, 7, 4300
+    line = "%d %d %d 16 48 3 4 1 0" % (places().index(place), seed, frame)
+    # The log is looked at every 60 blanks, and the frame takes 120 more.
+    code, text, said = opera(name, disc(name, line), [
+        "--frames", "60000", "--until", "play: the last frame goes on",
+        "--tail", "3000", "--press", "+10:4:" + key, "--press", "+300:4:a"])
+    if code or "fatal" in said:
+        return "FAILED dropped: oprun %d: %s %s" % (code, text, said[-300:])
+    if not re.search(r"goes on\n(?:(?!play: won).)*play: a screen asked for is "
+                     r"dropped\n(?:(?!play: won).)*play: won", said, re.S):
+        return "FAILED dropped: %s wasn't asked for in time: %s" % (
+            key, said[-300:])
+    after = said.split("play: won")[1]
+    state, calls, _ = original(name, place, seed, frame, [])
+    m = re.search(r"play: state (\w+) calls (\w+) frame (\d+)", after)
+    got = m and (m.group(1).zfill(8), m.group(2).zfill(8), int(m.group(3)))
+    if got != (state, calls, frame) or "play: menu" in after or \
+            "play: tools" in after:
+        return "FAILED dropped: after %s: %s, original %s" % (
+            key, got, (state, calls, frame))
+    return "%s during a scenario's last frame opens nothing, and the city " \
+        "goes on" % {"b": "B", "p": "P"}[key]
+
+
 def follows(_):
     """What ends the menu's Follow: the city map's A, A, and the sprite going.
     The D-pad is in buttons."""
@@ -2166,7 +2193,7 @@ def main():
     if not only or "lost" in only:
         jobs.append((lost, None))
     if not only or "won" in only:
-        jobs += [(won, 1), (won, 0)]
+        jobs += [(won, 1), (won, 0), (dropped, "b"), (dropped, "p")]
     if not only or "played" in only:
         jobs.append((played, None))
     if not only or "buttons" in only:

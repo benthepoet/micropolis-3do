@@ -66,7 +66,8 @@ extern unsigned long state_hash(void);
  *
  * Over 4 is a player's test: the buttons work and the cursor shows, but the
  * seed and the options are a script's. Each request for a tool is logged with
- * its frame. sx, sy and zoom mean nothing then.
+ * its frame. sx and sy mean nothing then. With zoom 1 the frame that ends a
+ * scenario takes LATE blanks more, so that a button can be pressed during it.
  *
  * replay.txt, if it is there, has button presses that the city's task makes
  * itself (replay.h). */
@@ -77,6 +78,7 @@ extern unsigned long state_hash(void);
 #define WITH_HUD 5
 #define WITH_TOOLS 6
 #define TOUR 120
+#define LATE 120
 #define MOST_EVENTS 8
 static struct {
     int place;
@@ -644,6 +646,8 @@ static void display(void)
         /* What was asked for while the last frame ran doesn't open. The city must
          * hear first that the tool's button is up. */
         if (ending != 0 && bg_screen() == BG_NONE && cu_release(&cursor, ask)) {
+            if (menu_open || tools_open || map_open || menu_due || tools_due)
+                kprintf("play: a screen asked for is dropped\n");
             menu_open = tools_open = map_open = menu_due = tools_due = 0;
             kprintf("play: %s, frame %ld\n",
                     ending == LIVE_WON ? "won" : "lost", frames_run);
@@ -732,7 +736,7 @@ static void display(void)
                     *longest = t;
                 kprintf("play: screen %d drawn in %lu us\n", bg_screen(), t);
             }
-            WaitVBL(vbl, mn_rates[mn_rate].moving);
+            WaitVBL(vbl, BG_BLANKS);
             continue;
         }
         if (map_open == SHOWN) {
@@ -1358,8 +1362,15 @@ int main(int argc, char **argv)
         done++;
         frames_run = done;
         /* A test without a player has nobody to close the screen. */
-        if (!checking || playing)
-            ending = live_ending();
+        if (!checking || playing) {
+            int how = live_ending();
+
+            if (how != 0 && checking && check.zoom == 1) {
+                kprintf("play: the last frame goes on\n");
+                WaitVBL(city_vbl, LATE);
+            }
+            ending = how;
+        }
         publish();
         pace_ran(&pace, length);
         /* The clock is read once a frame: a reading takes a while. */

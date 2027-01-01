@@ -56,7 +56,7 @@ times:
 | Follow | The next or last kind of sprite there is now. A goes to it, and the view stays with it until you move or build |
 | Pictures | How often the screen is drawn while the view moves, and while it doesn't. The owner chooses one (`docs/TIMESLICE.md`) |
 | Figures | Three lines under the HUD, for the checks: the last evaluation's population, the average and longest time a frame took (the pictures drawn meanwhile included) and frames a second, and the slowest drawing of the last second |
-| Menu, Start, Briefing ms | The longest drawing of each so far |
+| Menu, Start, Briefing ms | The longest drawing of each so far. Briefing is the notice of a scenario's end too |
 | Map ms | To make the city map's picture, and its longest drawing of everything and of what moves |
 
 On the city map the D-pad moves the yellow box, which is what the view shows.
@@ -468,6 +468,8 @@ M6's checklist, for the end of a scenario:
 2. **Winning:** the same with Boston, at Normal. Its score is close, so it may be lost
    too. Is the key clear? Does the city go on after A?
 3. **The wait** from the last move of the city to the notice, while the disc is read.
+4. **The drawing time:** after winning, "Briefing ms" under Testing. It is the longest
+   of the briefing and the notice (26 and 27 ms in Opera for the notice).
 
 M6's checklist, for the menu:
 
