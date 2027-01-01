@@ -243,6 +243,9 @@ void
 UIShowPicture(int id)
 {
     Call("UIShowPicture %d", id);
+    /* As UIShowPictureOn (micropolis.tcl). */
+    if (id == 100 && DoNotices)
+        game_wins++;
 }
 
 void

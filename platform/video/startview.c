@@ -7,7 +7,7 @@
  * levels that aren't. Everything is drawn each time something changes: about
  * a screen and a third of plain cels.
  *
- * The briefing makes the whole map darker by mixing with the screen, which
+ * The briefing, and a scenario's end, make the whole map darker by mixing with the screen, which
  * docs/DRAWING.md warns of. It is drawn twice, once for each screen, with no
  * city running, and then not again. A darker palette would have to be made for
  * each kind of tile cel, to save a wait of some ms that comes after a reading
@@ -214,6 +214,14 @@ void sp_brief(Item bitmap, const Picture *brief, const unsigned short *map)
     mv_follow(NULL);
     mv_draw(bitmap, map, BRIEF_AT, BRIEF_AT);
     part(&back, brief, brief->colours, 0, 0, (int)brief->w, (int)brief->h);
+    pn_link(pn_link(NULL, &shade), &back);
+    draw(bitmap, &shade, &back);
+}
+
+void sp_over(Item bitmap, const Picture *notice)
+{
+    part(&back, notice, notice->colours, 0, 0, (int)notice->w, (int)notice->h);
+    back.ccb_Flags &= ~CCB_BGND;     /* 0 is no colour */
     pn_link(pn_link(NULL, &shade), &back);
     draw(bitmap, &shade, &back);
 }

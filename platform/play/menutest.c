@@ -36,13 +36,13 @@ static void bad(const char *what)
     exit(1);
 }
 
-static void say(char *to, const MuLine *l, int n)
+static void say(char *to, const MuLine *l, int n, int dims)
 {
     int i;
 
     for (i = 0; i < n; i++)
         sprintf(to + strlen(to), "%s %s %d%d,", l[i].text, l[i].value,
-                l[i].on, l[i].dim);
+                l[i].on, dims && l[i].dim);
 }
 
 void mu_lines(Item bitmap, int whole, const MuLine *all, int nall, int pick,
@@ -57,8 +57,8 @@ void mu_lines(Item bitmap, int whole, const MuLine *all, int nall, int pick,
     s->pick = pick;
     s->n = n;
     sprintf(s->words, "%d %d:", pick, line);
-    say(s->words, all, nall);
-    say(s->words, own, n);
+    say(s->words, all, nall, 1);
+    say(s->words, own, n, 0);
 }
 
 void mu_question(Item bitmap, int whole, const char *action, int yes)
@@ -102,12 +102,8 @@ static int city(LiveShown *now)
                            (arg % 2) << arg / 2;
         else if (queue[first].kind == LIVE_PRIORITY)
             now->priority = arg;
-        else if (queue[first].kind == LIVE_PAUSE) {
-            if (now->lost)
-                bad("a lost game is asked to go on");
+        else if (queue[first].kind == LIVE_PAUSE)
             now->stopped = arg;
-        } else if (now->lost)
-            bad("a lost game is asked for a disaster");
         first = (first + 1) % ROOM;
         count--;
         any = 1;
@@ -132,7 +128,7 @@ int main(void)
         memset(&now, 0, sizeof now);
         now.options = rand() % 256;
         now.priority = rand() % 5;
-        now.lost = now.stopped = rand() % 4 == 0;
+        now.stopped = rand() % 4 == 0;
         now.nsprites = rand() % 4;
         for (steps = 0; steps < now.nsprites; steps++)
             now.sprites[steps].type = 1 + rand() % 8;

@@ -31,10 +31,9 @@ typedef struct LiveShown {
     int year, month;             /* month 0 to 11 */
     long funds;
     long people;                 /* the evaluation's, or -1 before one */
-    int stopped;                 /* paused, or lost */
+    int stopped;                 /* paused */
     int priority;                /* 0 to 4 */
     int options;                 /* a bit each, in live_header's order */
-    int lost;                    /* a scenario was lost */
     int tool;                    /* the core's */
     int tax;                     /* percent */
     int demand[3];               /* the original's gauge: -15 to 15 */
@@ -97,6 +96,11 @@ int live_stopped(void);
 /* Runs to the end of the next frame. Returns its virtual length in us, or
  * -1 if nothing is left to run. Not while live_stopped. */
 long live_frame(void);
+/* How the scenario ended since the last call, for its screen, or 0. A win
+ * without one, with Notices off, doesn't count. */
+#define LIVE_WON 1
+#define LIVE_LOST 2
+int live_ending(void);
 const unsigned short *live_map(void);
 /* The chalk's lines, or NULL if there are none. Ask anew for each picture. */
 const Chalk *live_chalk(void);

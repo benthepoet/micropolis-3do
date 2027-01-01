@@ -44,6 +44,10 @@ typedef struct SpList {
 
 void sp_list(Item bitmap, const SpList *l);
 
+/* A notice over what is on the bitmap, which gets darker. What is 0 in it, black, is
+ * see-through. */
+void sp_over(Item bitmap, const Picture *notice);
+
 /* The briefing over the scenario's map. */
 void sp_brief(Item bitmap, const Picture *brief, const unsigned short *map);
 

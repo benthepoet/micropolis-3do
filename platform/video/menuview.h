@@ -13,7 +13,7 @@
 typedef struct MuLine {
     const char *text, *value;        /* the value at the right, or "" */
     int on;                          /* its value is bright */
-    int dim;                         /* it can't be chosen */
+    int dim;                         /* it can't be chosen: the menu's own */
 } MuLine;
 
 /* After text_init. */

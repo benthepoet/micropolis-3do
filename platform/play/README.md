@@ -3,7 +3,8 @@
 The game's own program, begun in M3: a living city, with its animated tiles
 and moving sprites, at the original's pace. M4 adds the zoomed-out view,
 the city map and the overlays, and M5 the cursor, the tools with their screen, and the HUD.
-M6 adds the title, the Start screen, the scenarios' briefings and the menu.
+M6 adds the title, the Start screen, the scenarios' briefings,
+the menu, and the screens for a scenario that is won or lost.
 The other screens, saving and sound come in later milestones.
 
 ```sh
@@ -45,7 +46,7 @@ and P closes the menu. It opens at the line where it was left.
 
 Auto Goto, Sound, Messages and Notices are set in the city, but there is nothing
 to see or hear of them before M7 and M9. With Animation off, tiles stand still,
-and sprites go on. After a lost scenario, Disasters and Options are dim too, and so is Pause.
+and sprites go on.
 
 Beside Testing, Left and Right change these, and the other four lines only show
 times:
@@ -63,6 +64,13 @@ L and R change the map to another of the special ones. A goes to the box, and
 keeps that map as the views' overlay. C goes back to the view and the overlay
 as they were. The city holds.
 
+**A scenario ends** by itself: after 30 years for Dullsville, 10 for Bern, Detroit
+and Rio, and 5 for the rest. The original's notice comes over the map, and the city
+holds. After winning, A closes it and play goes on without an end. After losing, A
+leads to the Start screen, and the city is gone. A doesn't count in the first
+second, because the player may be building. With Notices off a win shows nothing, as
+in the original.
+
 The cursor is a frame around the tiles the tool would use: 1, 3 by 3, 4 by 4 or
 6 by 6. It is yellow while A is down.
 
@@ -71,7 +79,7 @@ city, tax rate and demand at the top, and the tool in hand with its price at the
 bottom. The names and prices are the original's, but the park shows the $10 it
 costs, not $20 (BUG-003). "Paused" stands between them. What the player must know
 comes in red in place of the tool, even with the HUD hidden: loading, a disc that
-can't be read, or a lost scenario. While the HUD is there the view goes 20 pixels
+can't be read. While the HUD is there the view goes 20 pixels
 further past the map's top and 16 past its bottom, so that no tile stays behind
 it. A red text in the bottom bar does the same at the bottom.
 
@@ -81,7 +89,7 @@ it. A red text in the bottom bar does the same at the bottom.
 | --- | --- |
 | `main.c` | The two tasks of `docs/TIMESLICE.md`. The city's task runs frames. The display's owns the screens and the controller, draws from the live map, and asks for everything else through a queue. |
 | `live.c` | The only file that calls the core while a city runs: starting a place, a frame, the player's requests, and the copy of what the display shows beside the map. |
-| `begin.c`, `../video/startview.c` | The title, the Start screen, its list of cities and the briefings: the buttons and files, and the drawing. |
+| `begin.c`, `../video/startview.c` | The title, the Start screen, its list of cities, the briefings and how a scenario ended: the buttons and files, and the drawing. |
 | `menu.c`, `../video/menuview.c`, `../video/panels.c` | The menu: its lines and buttons, and the drawing. |
 | `../input/cursor.c` | What the buttons mean on the map: where the cursor goes, and the tool, press, drag and release the city is asked for. |
 | `../video/bars.c`, `../video/hud.c` | The HUD: what is behind its bars, and what is in them. |
@@ -260,7 +268,8 @@ Animation stops the tiles. `menutest.c` runs the menu on the PC with a city that
 takes its time, which Opera's doesn't: both screens must end up saying what is true.
 
 More runs are of a player: one starts a second new city; one loses Hamburg, and
-then no tool works; one scrolls, starts Tokyo and sends the monster; one tries
+starts a new city from there; one wins Boston, goes on, and is compared with the
+original; one wins it with Notices off; one scrolls, starts Tokyo and sends the monster; one tries
 the other buttons; one chooses overlays; four start every city,
 scenario and level in turn; one has three bad files; and one has a picture
 missing.
@@ -434,6 +443,10 @@ too many, unnoticed. In Kobe that was 22 to 31 of 500 pictures moving in the
 normal view, and 68 to 92 zoomed out. The display now counts the blanks
 themselves, and so does the count of late pictures: none, in all of the above.
 
+**The end of a scenario** (Opera, 2027-01-01): 26 and 27 ms, once for each of the two
+screens, with the map behind it and the dark over it. Its picture takes 24 KB of video
+memory while it is there.
+
 **The menu** (Opera, 2027-01-01): 27 to 34 ms for everything, the map behind it
 and the dark over it included. The worst is Kobe, zoomed out, with pollution. A step
 from line to line takes 7 ms, and 12 at most when more lines come beside one. Each is
@@ -446,6 +459,15 @@ free again.
 ## On the FZ-1
 
 The figures are in the menu, beside Testing: turn on Figures for a photo of them.
+
+M6's checklist, for the end of a scenario:
+
+1. **Losing:** start Hamburg, choose Super Fast and wait, without building. Its five
+   years take a few minutes. Is the notice easy to read, and does it lead to the
+   Start screen?
+2. **Winning:** the same with Boston, at Normal. Its score is close, so it may be lost
+   too. Is the key clear? Does the city go on after A?
+3. **The wait** from the last move of the city to the notice, while the disc is read.
 
 M6's checklist, for the menu:
 

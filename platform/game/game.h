@@ -92,5 +92,7 @@ void BudgetCancel(void);
 /* Set when a scenario is lost: that game can't go on (section 4). Only
  * another game clears it. */
 extern int game_lost;
+/* How often the notice of a scenario won has been shown. */
+extern int game_wins;
 
 #endif

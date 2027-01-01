@@ -141,7 +141,6 @@ void mu_lines(Item bitmap, int whole, const MuLine *all, int nall, int pick,
 
             name->cel.ccb_YPos = value->cel.ccb_YPos =
                 (Coord)((y + 10 + LINE_H * i) * 65536L);
-            text_colour(name, own[i].dim ? TX_DIM : TX_WHITE);
             text_colour(value, own[i].on ? TX_GREEN : TX_DIM);
             text_write(name, own[i].text);
             text_write(value, own[i].value);

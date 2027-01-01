@@ -116,6 +116,9 @@ static volatile int asked, taken;
 #define ASKED 1
 #define SHOWN 2
 static volatile int menu_open, tools_open, map_open;
+/* A scenario ended (live_ending). The city's task says so and holds, until the
+ * display has opened the screen for it. */
+static volatile int ending;
 static volatile int holding;         /* and is between two frames */
 static volatile long frames_run;
 
@@ -253,8 +256,6 @@ static const char *alarm(const LiveShown *now)
         sprintf(text, "Stopped: %.36s", broken);
     else if (loading)
         return "Loading";
-    else if (now->lost)
-        return "This scenario is lost";
     else
         return NULL;
     return text;
@@ -585,7 +586,6 @@ static void display(void)
     unsigned long sum = 0, most = 0;
     int pictures = 0, late = 0, moving = 0;
     static HudShown hud;
-    int lost = 0;                    /* what the log says */
     int cur = 0, place = 0, seen = 0, count = ST_EVERY, blanks = 0;
     int since_keys = 2;              /* blanks */
     int menu_due = 0, tools_due = 0; /* P or B was pressed, but had to wait */
@@ -635,15 +635,20 @@ static void display(void)
         if (!writing)
             now = shown;
         /* The same place again is a new game too, with the bulldozer in hand. */
-        if (now.lost != lost) {
-            lost = now.lost;
-            kprintf("play: %s\n", lost ? "lost" : "a new game");
-        }
         if (games != seen) {
             seen = games;
             place = here;
             view_place(&view, place);
             stop_following("another city");
+        }
+        /* What was asked for while the last frame ran doesn't open. The city must
+         * hear first that the tool's button is up. */
+        if (ending != 0 && bg_screen() == BG_NONE && cu_release(&cursor, ask)) {
+            menu_open = tools_open = map_open = menu_due = tools_due = 0;
+            kprintf("play: %s, frame %ld\n",
+                    ending == LIVE_WON ? "won" : "lost", frames_run);
+            bg_open(ending == LIVE_WON ? BG_WON : BG_LOST, 0);
+            ending = 0;
         }
         /* Nothing holds a city that broke down, and its status says why. */
         if (broken != NULL && map_open != SHOWN)
@@ -712,8 +717,12 @@ static void display(void)
                 continue;
             }
             t = now_us(timer);
+            if (bg_behind()) {
+                bars_top = bars_bottom = 0;
+                draw_view(bm, &view, &now, tick, &hud, 0);
+            }
             if (bg_draw(bm)) {
-                unsigned long *longest = bg_screen() == BG_BRIEF ?
+                unsigned long *longest = bg_screen() >= BG_BRIEF ?
                                          &mn_times.brief : &mn_times.start;
 
                 t = now_us(timer) - t;
@@ -847,9 +856,6 @@ static void display(void)
             WaitVBL(vbl, 1);
             continue;
         }
-        /* The frame that was running may have lost the game. */
-        if (tools_open == ASKED && now.lost)
-            tools_open = 0;
         if (tools_open == ASKED && holding) {
             tools_open = SHOWN;
             pick = held ? check.pick : cursor.tool;
@@ -915,15 +921,12 @@ static void display(void)
             menu_due = !cu_release(&cursor, ask);
             if (!menu_due)
                 menu_open = ASKED;
-        } else if (!now.lost && ((pressed & ControlB) || tools_due)) {
+        } else if ((pressed & ControlB) || tools_due) {
             tools_due = !cu_release(&cursor, ask);
             if (!tools_due)
                 tools_open = ASKED;
         } else {
-            /* A lost game takes no tools. */
-            cu_buttons(&cursor, cursor_keys(buttons) & (now.lost ?
-                       CU_LEFT | CU_RIGHT | CU_UP | CU_DOWN : ~0U),
-                       since_keys, ask);
+            cu_buttons(&cursor, cursor_keys(buttons), since_keys, ask);
             view_follow(&view, since_keys);
             if (pressed & ControlX) {
                 show_hud = !show_hud;
@@ -1134,7 +1137,8 @@ static int requests(void)
 /* Something covers the map, so the city holds (docs/STUB_SPEC.md, section 2). */
 static int covered(void)
 {
-    return menu_open || tools_open || map_open || bg_screen() != BG_NONE;
+    return menu_open || tools_open || map_open || ending != 0 ||
+           bg_screen() != BG_NONE;
 }
 
 /* A blank of holding, between two frames. */
@@ -1353,6 +1357,9 @@ int main(int argc, char **argv)
             GameFatal("no frame is due");
         done++;
         frames_run = done;
+        /* A test without a player has nobody to close the screen. */
+        if (!checking || playing)
+            ending = live_ending();
         publish();
         pace_ran(&pace, length);
         /* The clock is read once a frame: a reading takes a while. */
